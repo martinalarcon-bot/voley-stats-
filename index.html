@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.1.44</title>
+  <title>Vóley Stats Live • v1.1.45</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,7 +81,7 @@
       </div>
 
       <p class="text-xs text-slate-400">
-        Acepta líneas sueltas (<code class="text-emerald-300">12 - Máximo Jaramillo - Punta</code>) o listas en bloque con o sin viñetas (<code class="text-emerald-300">- 1</code> / <code class="text-emerald-300">- Luciano Joaquin Heredia</code> / <code class="text-emerald-300">- 17 años</code>).
+        Acepta líneas sueltas (<code class="text-emerald-300">12 - Máximo Jaramillo - Opuesto</code>) o listas en bloque con o sin viñetas (<code class="text-emerald-300">- 1</code> / <code class="text-emerald-300">- Luciano Joaquin Heredia</code> / <code class="text-emerald-300">- 17 años</code>).
       </p>
 
       <textarea id="bulk-textarea" rows="8" placeholder="- 1&#10;- Luciano Joaquin Heredia&#10;- 17 años&#10;- 3&#10;- Lautaro Joel Mate&#10;- Líbero"
@@ -119,7 +119,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.1.44
+            v1.1.45
           </span>
         </div>
       </div>
@@ -136,7 +136,7 @@
             class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500" />
         </div>
         <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition">
-          Entrá a la cancha
+          Ingresar al Sistema
         </button>
       </form>
     </div>
@@ -154,7 +154,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.1.44
+                v1.1.45
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -354,7 +354,7 @@
           <div class="col-span-7 sm:col-span-3">
             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Puesto</label>
             <select id="add-player-pos" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
-              <option value="Punta">Punta</option>
+              <option value="Opuesto">Opuesto</option>
               <option value="Punta">Punta</option>
               <option value="Central">Central</option>
               <option value="Opuesto">Opuesto</option>
@@ -444,14 +444,14 @@
       <section class="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Paso 1 • Jugador Activo</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Paso 1 • Jugador Activo (6 + Líberos)</span>
             <h3 class="text-sm sm:text-base font-black text-white">Seleccioná quién ejecuta la acción</h3>
           </div>
           <button type="button" onclick="openSubstitutionModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold">
             🔄 Cambio / Banco
           </button>
         </div>
-        <div id="live-court-players" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2"></div>
+        <div id="live-court-players" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2"></div>
       </section>
 
       <!-- PASO 2: ACCIÓN TÁCTICA DETALLADA POR FUNDAMENTO -->
@@ -645,7 +645,8 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.1.44';
+    const APP_VERSION = '1.1.45';
+    const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v1';
     const DEFAULT_SUPABASE_URL = 'https://aevmoxgnptjreycgniks.supabase.co';
@@ -722,7 +723,7 @@
         currentUser: null,
         activeTab: 'inicio',
         users: [
-          { username: 'defeadmin', name: 'Administrador Club', password: 'Penna1610', role: 'admin' },
+          { username: 'defeadmin', name: 'Administrador Club', password: '123', role: 'admin' },
           { username: 'ciro', name: 'Ciro', password: '123', role: 'coach' }
         ],
         passwordNotifications: [],
@@ -737,7 +738,7 @@
             category: 'Sub-18',
             tournamentIds: ['t_metro'],
             players: [
-              { id: 'p1', number: 1, name: 'Luciano Joaquin Heredia', position: 'Punta', status: 'starter' },
+              { id: 'p1', number: 1, name: 'Luciano Joaquin Heredia', position: 'Opuesto', status: 'starter' },
               { id: 'p2', number: 3, name: 'Lautaro Joel Mate', position: 'Líbero', status: 'starter' },
               { id: 'p3', number: 5, name: 'Valentino Scavone', position: 'Armador', status: 'starter' },
               { id: 'p4', number: 7, name: 'Mateo Fernández', position: 'Punta', status: 'starter' },
@@ -1432,7 +1433,7 @@
       if (!team) return;
       const num = parseInt(document.getElementById('add-player-num')?.value, 10);
       const name = (document.getElementById('add-player-name')?.value || '').trim();
-      const position = document.getElementById('add-player-pos')?.value || 'Punta';
+      const position = document.getElementById('add-player-pos')?.value || 'Opuesto';
       if (!num || !name) return;
 
       const startersCount = team.players.filter(p => p.status === 'starter').length;
@@ -1441,7 +1442,7 @@
         number: num,
         name,
         position,
-        status: startersCount < 6 ? 'starter' : 'bench'
+        status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
       });
       team.players.sort((a, b) => a.number - b.number);
       document.getElementById('add-player-num').value = '';
@@ -1489,8 +1490,8 @@
       const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
       if (next === 'starter') {
         const currentStarters = team.players.filter(p => p.status === 'starter').length;
-        if (currentStarters >= 6) {
-          showToast('Ya hay 6 titulares en cancha. Pasá uno a Banco primero.', 'warning');
+        if (currentStarters >= MAX_COURT_PLAYERS) {
+          showToast(`Ya hay ${MAX_COURT_PLAYERS} activos en cancha (6 + líberos). Pasá uno a Banco primero.`, 'warning');
           return;
         }
       }
@@ -1565,8 +1566,7 @@
       if (low.includes('cen')) return 'Central';
       if (low.includes('opu')) return 'Opuesto';
       if (low.includes('pun')) return 'Punta';
-      if (low.includes('uni')) return 'Punta';
-      return null;
+           return null;
     }
 
     function processBulkPlayers() {
@@ -1600,20 +1600,20 @@
           parsedEntries.push({
             number: current.number,
             name: current.name.trim(),
-            position: current.position || 'Punta'
+            position: current.position || 'Opuesto'
           });
         }
         current = null;
       };
 
       cleanedLines.forEach(item => {
-        // Línea de una sola línea estilo "12 - Máximo Jaramillo - Punta"
+        // Línea de una sola línea estilo "12 - Máximo Jaramillo - Opuesto"
         const singleLineMatch = item.match(/^(\d{1,2})\s*[-–:|.]+\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s'.-]+?)(?:\s*[-–:|,]+\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s/]+))?$/);
         if (singleLineMatch && !/^\d{1,2}\s*(años?|a)$/i.test(item)) {
           commitCurrent();
           const num = parseInt(singleLineMatch[1], 10);
           let name = singleLineMatch[2].trim();
-          let pos = normalizePosName(singleLineMatch[3]) || 'Punta';
+          let pos = normalizePosName(singleLineMatch[3]) || 'Opuesto';
           for (const p of POSITIONS) {
             const rx = new RegExp(`\\s+${p}$`, 'i');
             if (rx.test(name)) {
@@ -1629,7 +1629,7 @@
         // Dorsal aislado (ej. "1", "3", "18")
         if (/^\d{1,2}$/.test(item)) {
           commitCurrent();
-          current = { number: parseInt(item, 10), name: '', position: 'Punta' };
+          current = { number: parseInt(item, 10), name: '', position: 'Opuesto' };
           return;
         }
 
@@ -1671,8 +1671,8 @@
           id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 999999),
           number: entry.number,
           name: entry.name,
-          position: entry.position || 'Punta',
-          status: startersCount < 6 ? 'starter' : 'bench'
+          position: entry.position || 'Opuesto',
+          status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
         });
         added++;
       });
@@ -1726,7 +1726,7 @@
       const out = team.players.filter(p => p.status === 'not_convoked').length;
 
       document.getElementById('roster-counters').innerHTML = `
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">Titulares: ${starters}/6</span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">Activos en cancha: ${starters}/${MAX_COURT_PLAYERS}</span>
         <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 font-bold">Banco: ${bench}</span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">No convocados: ${out}</span>
       `;
@@ -1958,8 +1958,8 @@
       if (player.status === 'starter') {
         player.status = 'bench';
       } else {
-        if (team.players.filter(p => p.status === 'starter').length >= 6) {
-          return showToast('Ya hay 6 jugadores en cancha.', 'warning');
+        if (team.players.filter(p => p.status === 'starter').length >= MAX_COURT_PLAYERS) {
+          return showToast(`Ya hay ${MAX_COURT_PLAYERS} activos en cancha (6 + líberos).`, 'warning');
         }
         player.status = 'starter';
       }
