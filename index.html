@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.1.47</title>
+  <title>Vóley Stats Live • v1.1.48</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -70,10 +70,12 @@
             <option value="Sub-12">Sub-12</option>
             <option value="Sub-13">Sub-13</option>
             <option value="Sub-14">Sub-14</option>
+            <option value="Sub-15">Sub-15</option>
             <option value="Sub-16">Sub-16</option>
             <option value="Sub-18">Sub-18</option>
             <option value="Sub-21">Sub-21</option>
             <option value="Primera">Primera</option>
+            <option value="División de Honor">División de Honor</option>
             <option value="Maxi / Senior">Maxi / Senior</option>
             <option value="Libre">Libre</option>
           </select>
@@ -119,7 +121,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.1.47
+            v1.1.48
           </span>
         </div>
       </div>
@@ -154,7 +156,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.1.47
+                v1.1.48
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -270,10 +272,12 @@
                 <option value="Sub-12">Sub-12</option>
                 <option value="Sub-13">Sub-13</option>
                 <option value="Sub-14">Sub-14</option>
+                <option value="Sub-15">Sub-15</option>
                 <option value="Sub-16">Sub-16</option>
                 <option value="Sub-18">Sub-18</option>
                 <option value="Sub-21">Sub-21</option>
                 <option value="Primera">Primera</option>
+                <option value="División de Honor">División de Honor</option>
                 <option value="Maxi / Senior">Maxi / Senior</option>
                 <option value="Libre">Libre</option>
               </select>
@@ -644,7 +648,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.1.47';
+    const APP_VERSION = '1.1.48';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v1';
@@ -1335,7 +1339,7 @@
 
       const teamsList = document.getElementById('teams-list');
       if (teamsList) {
-        const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'Maxi / Senior', 'Libre'];
+        const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'División de Honor', 'Maxi / Senior', 'Libre'];
         teamsList.innerHTML = appState.teams.map(team => {
           const isOpen = expandedTeamId === team.id;
           const isSelected = appState.activeTeamId === team.id;
