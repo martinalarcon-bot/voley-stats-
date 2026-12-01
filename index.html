@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.1.48</title>
+  <title>Vóley Stats Live • v1.2.0</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -121,7 +121,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.1.48
+            v1.2.0
           </span>
         </div>
       </div>
@@ -156,7 +156,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.1.48
+                v1.2.0
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -641,6 +641,35 @@
             </form>
             <div id="admin-users-list" class="space-y-2"></div>
           </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-violet-400">🛡️ Registro de Auditoría del Sistema</div>
+                <p class="text-[11px] text-slate-400">Historial de inicios de sesión, ABM de torneos/planteles/jugadores, partidos guardados y cambios de usuarios.</p>
+              </div>
+              <button type="button" onclick="clearAuditLogs()" class="text-[11px] text-slate-400 hover:text-rose-300 underline">
+                Limpiar auditoría
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="setAuditFilter('all')" data-audit-filter="all"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Todos</button>
+              <button type="button" onclick="setAuditFilter('auth')" data-audit-filter="auth"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Accesos / Logins</button>
+              <button type="button" onclick="setAuditFilter('teams')" data-audit-filter="teams"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">ABM Equipos / Torneos</button>
+              <button type="button" onclick="setAuditFilter('players')" data-audit-filter="players"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">ABM Jugadores</button>
+              <button type="button" onclick="setAuditFilter('matches')" data-audit-filter="matches"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Partidos</button>
+              <button type="button" onclick="setAuditFilter('users')" data-audit-filter="users"
+                class="audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Usuarios / Claves</button>
+            </div>
+
+            <div id="admin-audit-list" class="space-y-1.5 max-h-80 overflow-y-auto text-xs"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -648,20 +677,21 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.1.48';
+    const APP_VERSION = '1.2.0';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
-    const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v1';
-    const DEFAULT_SUPABASE_URL = 'https://aevmoxgnptjreycgniks.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_4fNdq9CWVz6yfhLGC3ewZA_s9qxjNrS';
+    const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
+    const DEFAULT_SUPABASE_URL = 'https://kghyfrjvhmnhnvykjqsn.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_q-l82F-g884N9r2hZ5w9hQ_j_p1b0m3';
 
-    let cloudPushTimer = null;
-    let isPullingCloud = false;
-    let statsSortMode = 'number';
     let expandedTournamentId = null;
     let expandedTeamId = null;
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
+    let auditFilter = 'all';
+    let statsSortMode = 'number';
+    let isPullingCloud = false;
+    let cloudPushTimer = null;
 
     const POSITIONS = ['Punta', 'Central', 'Opuesto', 'Armador', 'Líbero'];
     const STATUS_CYCLE = ['starter', 'bench', 'not_convoked'];
@@ -670,56 +700,121 @@
       {
         title: 'Saque',
         actions: [
-          { code: 'serve_ace', label: 'Ace (#)', sub: 'Punto directo', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'serve_pos', label: 'Saque +', sub: 'Dificulta pase', pts: 0, err: 0, tone: 'sky' },
-          { code: 'serve_err', label: 'Err. Saque', sub: 'Red o afuera', pts: 0, err: 1, tone: 'rose' }
+          { code: 'serve_ace', label: 'Ace / Punto (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'serve_pos', label: 'Saque Positivo (+)', sub: 'Dificulta recepción', pts: 0, err: 0, tone: 'sky' },
+          { code: 'serve_err', label: 'Error de Saque (E)', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Ataque / Remate',
         actions: [
-          { code: 'atk_pt', label: 'Punto (#)', sub: 'Remate ganador', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'atk_pos', label: 'Ataque +', sub: 'Defendido / sigue', pts: 0, err: 0, tone: 'sky' },
-          { code: 'atk_blk', label: 'Bloqueado', sub: 'Tapado rival', pts: 0, err: 1, tone: 'rose' },
-          { code: 'atk_err', label: 'Err. Ataque', sub: 'Afuera o red', pts: 0, err: 1, tone: 'rose' }
-        ]
-      },
-      {
-        title: 'Armado / Levantada',
-        actions: [
-          { code: 'set_perf', label: 'Perfecto (#)', sub: '1 bloque / solo', pts: 0, err: 0, tone: 'emerald' },
-          { code: 'set_good', label: 'Bueno (+)', sub: 'Jugable cómodo', pts: 0, err: 0, tone: 'sky' },
-          { code: 'set_bad', label: 'Malo (-)', sub: 'Incómodo / vendido', pts: 0, err: 0, tone: 'amber' },
-          { code: 'set_err', label: 'Err. Armado', sub: 'Doble / retención', pts: 0, err: 1, tone: 'rose' }
-        ]
-      },
-      {
-        title: 'Recepción',
-        actions: [
-          { code: 'rec_perf', label: 'Perfecta (#)', sub: 'Al armador ideal', pts: 0, err: 0, tone: 'emerald' },
-          { code: 'rec_good', label: 'Buena (+)', sub: 'Permite ataque', pts: 0, err: 0, tone: 'sky' },
-          { code: 'rec_bad', label: 'Mala (-)', sub: 'Free / vendida', pts: 0, err: 0, tone: 'amber' },
-          { code: 'rec_err', label: 'Err. Recep.', sub: 'Ace rival', pts: 0, err: 1, tone: 'rose' }
+          { code: 'atk_pt', label: 'Punto Ataque (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'atk_pos', label: 'Ataque Continúa (+)', sub: 'Defendido por rival', pts: 0, err: 0, tone: 'sky' },
+          { code: 'atk_blk', label: 'Bloqueado (B)', sub: '+1 Rival', pts: 0, err: 1, tone: 'amber' },
+          { code: 'atk_err', label: 'Error Ataque (E)', sub: 'Fuera / Red (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Bloqueo',
         actions: [
-          { code: 'blk_pt', label: 'Punto (#)', sub: 'Tapa directa', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'blk_pos', label: 'Toque +', sub: 'Amortigua pelota', pts: 0, err: 0, tone: 'sky' },
-          { code: 'blk_err', label: 'Red / Block', sub: 'Toque red / afuera', pts: 0, err: 1, tone: 'rose' }
+          { code: 'blk_pt', label: 'Punto Bloqueo (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'blk_pos', label: 'Toque / Amortigua (+)', sub: 'Continúa jugada', pts: 0, err: 0, tone: 'sky' },
+          { code: 'blk_err', label: 'Error Bloqueo (E)', sub: 'Red / Fuera (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
+        ]
+      },
+      {
+        title: 'Armado / Levantada',
+        actions: [
+          { code: 'set_perf', label: 'Armado Perfecto (#)', sub: 'Deja sin bloqueo', pts: 0, err: 0, tone: 'emerald' },
+          { code: 'set_good', label: 'Armado Positivo (+)', sub: 'Buena opción ataque', pts: 0, err: 0, tone: 'sky' },
+          { code: 'set_bad', label: 'Armado Impreciso (-)', sub: 'Exige al atacante', pts: 0, err: 0, tone: 'amber' },
+          { code: 'set_err', label: 'Error / Doble (E)', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
+        ]
+      },
+      {
+        title: 'Recepción',
+        actions: [
+          { code: 'rec_perf', label: 'Recepción Doble + (#)', sub: 'Ideal al armador', pts: 0, err: 0, tone: 'emerald' },
+          { code: 'rec_good', label: 'Recepción Positiva (+)', sub: 'Permite jugar', pts: 0, err: 0, tone: 'sky' },
+          { code: 'rec_bad', label: 'Recepción Negativa (-)', sub: 'Bola vendida', pts: 0, err: 0, tone: 'amber' },
+          { code: 'rec_err', label: 'Error Recepción (E)', sub: 'Ace rival (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Defensa & Equipo',
         actions: [
-          { code: 'def_pos', label: 'Defensa +', sub: 'Pelota levantada', pts: 0, err: 0, tone: 'sky' },
-          { code: 'def_neg', label: 'Defensa -', sub: 'No controla', pts: 0, err: 0, tone: 'amber' },
-          { code: 'opp_err', label: 'Error Rival', sub: '+1 punto propio', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'team_fault', label: 'Falta / Otro', sub: 'Invasión / rotación', pts: 0, err: 1, tone: 'rose' }
+          { code: 'def_pos', label: 'Defensa Positiva (+)', sub: 'Levanta remate', pts: 0, err: 0, tone: 'sky' },
+          { code: 'def_neg', label: 'Defensa sin control (-)', sub: 'No se recupera', pts: 0, err: 0, tone: 'amber' },
+          { code: 'opp_err', label: 'Error del Rival', sub: '+1 Punto nuestro', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'team_fault', label: 'Falta / Rotación', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
         ]
       }
     ];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    }
+
+    function openConfirmModal(title, htmlBody, onConfirm, confirmLabel = 'Confirmar', isDanger = false) {
+      const modal = document.getElementById('custom-modal');
+      const titleEl = document.getElementById('custom-modal-title');
+      const bodyEl = document.getElementById('custom-modal-body');
+      const actionsEl = document.getElementById('custom-modal-actions');
+      if (!modal || !titleEl || !bodyEl || !actionsEl) return;
+
+      titleEl.textContent = title;
+      bodyEl.innerHTML = htmlBody;
+      actionsEl.innerHTML = '';
+
+      if (onConfirm) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.onclick = closeCustomModal;
+        actionsEl.appendChild(cancelBtn);
+      }
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = isDanger
+        ? 'px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black'
+        : 'px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black';
+      okBtn.textContent = confirmLabel;
+      okBtn.onclick = () => {
+        closeCustomModal();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+      actionsEl.appendChild(okBtn);
+      modal.classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('custom-modal')?.classList.add('hidden');
+    }
 
     function buildDefaultState() {
       return {
@@ -730,6 +825,7 @@
           { username: 'ciro', name: 'Ciro', password: '123', role: 'coach' }
         ],
         passwordNotifications: [],
+        auditLogs: [],
         tournaments: [
           { id: 't_metro', name: 'Torneo Oficial FMV', season: '2026' }
         ],
@@ -774,27 +870,23 @@
       const def = buildDefaultState();
       if (!st || typeof st !== 'object') return def;
       if (!Array.isArray(st.users) || !st.users.length) st.users = def.users;
-      if (!st.users.some(u => u.username.toLowerCase() === 'defeadmin')) {
+      if (!st.users.some(u => (u.username || '').toLowerCase() === 'defeadmin')) {
         st.users.unshift(def.users[0]);
       }
       if (!Array.isArray(st.passwordNotifications)) st.passwordNotifications = [];
+      if (!Array.isArray(st.auditLogs)) st.auditLogs = [];
       if (!Array.isArray(st.tournaments) || !st.tournaments.length) st.tournaments = def.tournaments;
       if (!Array.isArray(st.teams) || !st.teams.length) st.teams = def.teams;
-      st.teams.forEach(t => {
-        if (!Array.isArray(t.players)) t.players = [];
-        t.players.forEach(p => {
-          if (!POSITIONS.includes(p.position)) p.position = 'Punta';
+      st.teams.forEach(tm => {
+        if (!Array.isArray(tm.players)) tm.players = [];
+        tm.players.forEach(pl => {
+          if (!POSITIONS.includes(pl.position)) pl.position = 'Punta';
         });
-        if (!Array.isArray(t.tournamentIds)) t.tournamentIds = [st.tournaments[0]?.id].filter(Boolean);
-        if (!t.branch) t.branch = 'Masculino';
-        if (!t.category) t.category = 'Primera';
       });
       if (!st.activeTeamId || !st.teams.some(t => t.id === st.activeTeamId)) {
         st.activeTeamId = st.teams[0].id;
       }
-      if (!st.currentMatch || typeof st.currentMatch !== 'object') {
-        st.currentMatch = def.currentMatch;
-      }
+      if (!st.currentMatch || typeof st.currentMatch !== 'object') st.currentMatch = def.currentMatch;
       if (!Array.isArray(st.currentMatch.events)) st.currentMatch.events = [];
       if (!Array.isArray(st.currentMatch.setsHistory)) st.currentMatch.setsHistory = [];
       if (!Array.isArray(st.savedMatches)) st.savedMatches = [];
@@ -805,128 +897,75 @@
     function loadInitialState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          return ensureStateDefaults(JSON.parse(raw));
-        }
-      } catch (e) {
-        console.warn('Error leyendo localStorage:', e);
-      }
+        if (raw) return ensureStateDefaults(JSON.parse(raw));
+      } catch (e) {}
       return buildDefaultState();
     }
 
     let appState = loadInitialState();
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    function getSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+        const saved = raw ? JSON.parse(raw) : {};
+        return {
+          url: (saved.url || DEFAULT_SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+          key: (saved.key || DEFAULT_SUPABASE_ANON_KEY || '').trim()
+        };
+      } catch (e) {
+        return {
+          url: (DEFAULT_SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+          key: (DEFAULT_SUPABASE_ANON_KEY || '').trim()
+        };
+      }
+    }
+
+    function setCloudStatusPill(state, text) {
+      const pill = document.getElementById('cloud-status-pill');
+      const cfgBadge = document.getElementById('cloud-config-status-badge');
+      const dotColor = state === 'ok' ? 'bg-emerald-400' : state === 'syncing' ? 'bg-sky-400 animate-pulse' : 'bg-amber-400';
+      const txtColor = state === 'ok' ? 'text-emerald-300' : state === 'syncing' ? 'text-sky-300' : 'text-amber-300';
+      if (pill) {
+        pill.className = `inline-flex items-center gap-1.5 font-semibold ${txtColor}`;
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span>${escapeHtml(text)}`;
+      }
+      if (cfgBadge) {
+        cfgBadge.textContent = text;
+        cfgBadge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 ${txtColor}`;
+      }
     }
 
     function isAdminUser() {
       return (appState.currentUser || '').toLowerCase() === 'defeadmin';
     }
 
+    function logAuditEvent(category, action, detail, overrideUser = null) {
+      if (!Array.isArray(appState.auditLogs)) appState.auditLogs = [];
+      const actor = overrideUser || appState.currentUser || 'sistema';
+      const now = new Date();
+      appState.auditLogs.unshift({
+        id: 'aud_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+        category,
+        user: actor,
+        action,
+        detail,
+        dateStr: now.toLocaleString('es-AR'),
+        ts: now.getTime()
+      });
+      if (appState.auditLogs.length > 300) {
+        appState.auditLogs = appState.auditLogs.slice(0, 300);
+      }
+    }
+
     function getActiveTeam() {
-      return appState.teams.find(t => t.id === appState.activeTeamId) || appState.teams[0];
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const colors = {
-        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
-        warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
-        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
-        info: 'bg-slate-900/95 border-slate-700 text-slate-100'
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md transition-opacity ${colors[type] || colors.info}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        setTimeout(() => el.remove(), 250);
-      }, 2800);
-    }
-
-    function openConfirmModal(title, htmlBody, onConfirm, confirmLabel = 'Confirmar', danger = false) {
-      const modal = document.getElementById('custom-modal');
-      document.getElementById('custom-modal-title').textContent = title;
-      document.getElementById('custom-modal-body').innerHTML = htmlBody;
-      const actions = document.getElementById('custom-modal-actions');
-      actions.innerHTML = '';
-
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold';
-      cancelBtn.textContent = 'Cancelar';
-      cancelBtn.onclick = closeCustomModal;
-
-      const okBtn = document.createElement('button');
-      okBtn.type = 'button';
-      okBtn.className = danger
-        ? 'px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black'
-        : 'px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black';
-      okBtn.textContent = confirmLabel;
-      okBtn.onclick = () => {
-        closeCustomModal();
-        if (typeof onConfirm === 'function') onConfirm();
-      };
-
-      actions.appendChild(cancelBtn);
-      actions.appendChild(okBtn);
-      modal.classList.remove('hidden');
-    }
-
-    function closeCustomModal() {
-      document.getElementById('custom-modal')?.classList.add('hidden');
-    }
-
-    /* ===================================================================== */
-    /* SINCRONIZACIÓN CON NUBE SUPABASE                                      */
-    /* ===================================================================== */
-    function getSupabaseConfig() {
-      let saved = {};
-      try {
-        saved = JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY) || '{}') || {};
-      } catch (e) {
-        saved = {};
-      }
-      const codeKey = (DEFAULT_SUPABASE_ANON_KEY || '').trim();
-      const hasRealCodeKey = codeKey && codeKey !== 'TU_ANON_PUBLIC_KEY_AQUI';
-      const savedKey = (saved.key || '').trim();
-      return {
-        url: ((saved.url || DEFAULT_SUPABASE_URL || '')).trim().replace(/\/+$/, ''),
-        key: hasRealCodeKey ? codeKey : savedKey
-      };
-    }
-
-    function setCloudStatusPill(state, text) {
-      const pill = document.getElementById('cloud-status-pill');
-      const badge = document.getElementById('cloud-config-status-badge');
-      const map = {
-        ok: { dot: 'bg-emerald-400', txt: 'text-emerald-400', bCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
-        syncing: { dot: 'bg-sky-400 animate-pulse', txt: 'text-sky-300', bCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' },
-        warn: { dot: 'bg-amber-400', txt: 'text-amber-300', bCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' }
-      };
-      const st = map[state] || map.warn;
-      if (pill) {
-        pill.className = `inline-flex items-center gap-1.5 font-semibold ${st.txt}`;
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full ${st.dot}"></span>${escapeHtml(text)}`;
-      }
-      if (badge) {
-        badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${st.bCls}`;
-        badge.textContent = text;
-      }
+      return appState.teams.find(t => t.id === appState.activeTeamId) || appState.teams[0] || null;
     }
 
     function extractSharedClubPayload(st) {
       return {
         users: st.users || [],
         passwordNotifications: st.passwordNotifications || [],
+        auditLogs: st.auditLogs || [],
         teams: st.teams || [],
         tournaments: st.tournaments || [],
         savedMatches: st.savedMatches || [],
@@ -942,6 +981,7 @@
       const curMatch = appState.currentMatch;
       if (Array.isArray(payload.users) && payload.users.length) appState.users = payload.users;
       if (Array.isArray(payload.passwordNotifications)) appState.passwordNotifications = payload.passwordNotifications;
+      if (Array.isArray(payload.auditLogs)) appState.auditLogs = payload.auditLogs;
       if (Array.isArray(payload.teams) && payload.teams.length) appState.teams = payload.teams;
       if (Array.isArray(payload.tournaments) && payload.tournaments.length) appState.tournaments = payload.tournaments;
       if (Array.isArray(payload.savedMatches)) appState.savedMatches = payload.savedMatches;
@@ -1120,20 +1160,25 @@
         u => u.username.toLowerCase() === uVal && String(u.password) === pVal
       );
       if (!found) {
+        logAuditEvent('auth', 'Intento de login fallido', `Usuario ingresado: "${uVal || 'vacío'}"`, uVal || 'anónimo');
+        saveState();
         showToast('Usuario o contraseña incorrectos.', 'warning');
         return;
       }
       appState.currentUser = found.username;
-      saveState(true);
+      logAuditEvent('auth', 'Inicio de sesión', `Ingreso exitoso (${found.name || found.username})`, found.username);
+      saveState();
       updateAuthVisibility();
       renderAll();
-      await pullFromSupabase(false);
       showToast(`Bienvenido, ${found.name || found.username}`, 'success');
     }
 
     function logoutUser() {
+      if (appState.currentUser) {
+        logAuditEvent('auth', 'Cierre de sesión', `Salió del sistema`, appState.currentUser);
+      }
       appState.currentUser = null;
-      saveState(true);
+      saveState();
       updateAuthVisibility();
     }
 
@@ -1169,6 +1214,7 @@
       const season = (seasonInp?.value || '').trim() || String(new Date().getFullYear());
       if (!name) return showToast('Ingresá un nombre para el torneo.', 'warning');
       appState.tournaments.push({ id: 't_' + Date.now(), name, season });
+      logAuditEvent('teams', 'Alta de Torneo', `${name} (${season})`);
       if (nameInp) nameInp.value = '';
       if (seasonInp) seasonInp.value = '';
       toggleNewTournamentForm(false);
@@ -1190,6 +1236,7 @@
       if (!nVal) return showToast('El nombre no puede estar vacío.', 'warning');
       t.name = nVal;
       t.season = sVal || t.season;
+      logAuditEvent('teams', 'Modificación de Torneo', `${t.name} (${t.season})`);
       saveState();
       renderAll();
       showToast('Torneo actualizado.', 'success');
@@ -1202,6 +1249,7 @@
         appState.tournaments = appState.tournaments.filter(x => x.id !== id);
         appState.teams.forEach(tm => { tm.tournamentIds = (tm.tournamentIds || []).filter(tid => tid !== id); });
         if (expandedTournamentId === id) expandedTournamentId = null;
+        logAuditEvent('teams', 'Baja de Torneo', `${t?.name || id}`);
         saveState();
         renderAll();
       }, 'Eliminar', true);
@@ -1244,6 +1292,7 @@
       });
       appState.activeTeamId = id;
       selectedPlayerIds.clear();
+      logAuditEvent('teams', 'Alta de Plantel', `${name} (${branchSel?.value || 'Masculino'} • ${catSel?.value || 'Primera'})`);
       if (nameInp) nameInp.value = '';
       toggleNewTeamForm(false);
       saveState();
@@ -1277,6 +1326,7 @@
       team.name = nVal;
       team.branch = document.getElementById(`edit-team-branch-${teamId}`)?.value || team.branch;
       team.category = document.getElementById(`edit-team-cat-${teamId}`)?.value || team.category;
+      logAuditEvent('teams', 'Modificación de Plantel', `${team.name} (${team.branch} • ${team.category})`);
       saveState();
       renderAll();
       showToast('Plantel guardado.', 'success');
@@ -1295,6 +1345,7 @@
         if (appState.activeTeamId === teamId) appState.activeTeamId = appState.teams[0].id;
         if (expandedTeamId === teamId) expandedTeamId = null;
         selectedPlayerIds.clear();
+        logAuditEvent('teams', 'Baja de Plantel', `${team?.name || teamId}`);
         saveState();
         renderAll();
       }, 'Eliminar', true);
@@ -1451,6 +1502,7 @@
         status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
       });
       team.players.sort((a, b) => a.number - b.number);
+      logAuditEvent('players', 'Alta de Jugador', `#${num} ${name} (${position}) en ${team.name}`);
       document.getElementById('add-player-num').value = '';
       document.getElementById('add-player-name').value = '';
       saveState();
@@ -1477,8 +1529,10 @@
         'Eliminar Jugadores Seleccionados',
         `¿Seguro que querés eliminar <strong>${count}</strong> jugador(es) seleccionado(s) del plantel?`,
         () => {
+          const deletedNames = team.players.filter(p => selectedPlayerIds.has(p.id)).map(p => `#${p.number} ${p.name}`).join(', ');
           team.players = team.players.filter(p => !selectedPlayerIds.has(p.id));
           selectedPlayerIds.clear();
+          logAuditEvent('players', 'Baja Múltiple de Jugadores', `${count} eliminado(s) en ${team.name}: ${deletedNames}`);
           saveState();
           renderAll();
           showToast(`${count} jugador(es) eliminado(s).`, 'info');
@@ -1533,6 +1587,7 @@
       player.position = posVal;
       team.players.sort((a, b) => a.number - b.number);
       editingPlayerId = null;
+      logAuditEvent('players', 'Modificación de Jugador', `#${numVal} ${nameVal} (${posVal}) en ${team.name}`);
       saveState();
       renderAll();
       showToast('Jugador actualizado.', 'success');
@@ -1545,6 +1600,7 @@
       openConfirmModal('Quitar Jugador', `¿Eliminar a <strong>#${player.number} ${escapeHtml(player.name)}</strong>?`, () => {
         team.players = team.players.filter(p => p.id !== playerId);
         selectedPlayerIds.delete(playerId);
+        logAuditEvent('players', 'Baja de Jugador', `#${player.number} ${player.name} de ${team.name}`);
         saveState();
         renderAll();
       }, 'Eliminar', true);
@@ -1691,6 +1747,7 @@
       });
 
       team.players.sort((a, b) => a.number - b.number);
+      logAuditEvent('players', 'Carga Masiva de Jugadores', `${added} jugador(es) importados en ${team.name} (${branch} • ${category})`);
       document.getElementById('bulk-textarea').value = '';
       closeBulkModal();
       saveState();
@@ -1924,6 +1981,7 @@
           events: [...(m.events || [])],
           rosterSnapshot: JSON.parse(JSON.stringify(team.players || []))
         });
+        logAuditEvent('matches', 'Partido Guardado', `${team.name} vs ${m.opponent || 'Rival'} (${m.ourSets || 0}-${m.oppSets || 0})`);
         appState.currentMatch = {
           teamId: team.id,
           tournamentId: m.tournamentId,
@@ -2225,16 +2283,76 @@
     }
 
     function deleteSavedMatch(matchId) {
+      const target = appState.savedMatches.find(m => m.id === matchId);
       openConfirmModal('Eliminar Partido Archivado', '¿Eliminar este partido del historial?', () => {
         appState.savedMatches = appState.savedMatches.filter(m => m.id !== matchId);
+        logAuditEvent('matches', 'Partido Eliminado', `${target?.teamName || ''} vs ${target?.opponent || ''} (${target?.date || ''})`);
         saveState();
         renderBiblioteca();
       }, 'Eliminar', true);
     }
 
     /* ===================================================================== */
-    /* CONFIGURACIÓN Y ABM DE PERFILES                                       */
+    /* CONFIGURACIÓN, AUDITORÍA Y ABM DE PERFILES                            */
     /* ===================================================================== */
+    function setAuditFilter(filterKey) {
+      auditFilter = filterKey;
+      renderAuditLogs();
+    }
+
+    function clearAuditLogs() {
+      if (!isAdminUser()) return;
+      openConfirmModal('Limpiar Registro de Auditoría', '¿Querés vaciar todo el historial de auditoría?', () => {
+        appState.auditLogs = [];
+        saveState();
+        renderAuditLogs();
+      }, 'Vaciar', true);
+    }
+
+    function renderAuditLogs() {
+      if (!isAdminUser()) return;
+      document.querySelectorAll('.audit-filter-btn').forEach(btn => {
+        const active = btn.getAttribute('data-audit-filter') === auditFilter;
+        btn.className = active
+          ? 'audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-black transition bg-violet-500 text-slate-950'
+          : 'audit-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+      });
+
+      const listEl = document.getElementById('admin-audit-list');
+      if (!listEl) return;
+
+      const catMeta = {
+        auth: { label: 'Acceso', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+        teams: { label: 'Equipos/Torneos', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+        players: { label: 'Jugadores', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+        matches: { label: 'Partidos', cls: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+        users: { label: 'Usuarios', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' }
+      };
+
+      const filtered = (appState.auditLogs || []).filter(item => auditFilter === 'all' || item.category === auditFilter);
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-3 rounded-lg bg-slate-900/70 text-slate-500">Sin eventos registrados para este filtro.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const meta = catMeta[item.category] || { label: 'Sistema', cls: 'bg-slate-800 text-slate-300 border-slate-700' };
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md border text-[10px] font-black uppercase ${meta.cls}">${meta.label}</span>
+                <strong class="text-white">${escapeHtml(item.action)}</strong>
+                <span class="text-slate-400">por <strong class="text-emerald-300">${escapeHtml(item.user)}</strong></span>
+              </div>
+              <div class="text-[11px] text-slate-300 break-words">${escapeHtml(item.detail)}</div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(item.dateStr)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderConfigPanel() {
       syncSupabaseConfigUI();
       const adminFlag = isAdminUser();
@@ -2242,6 +2360,8 @@
       document.getElementById('admin-only-config-panel')?.classList.toggle('hidden', !adminFlag);
       document.getElementById('config-notif-dot')?.classList.toggle('hidden', !(adminFlag && (appState.passwordNotifications || []).length > 0));
       if (!adminFlag) return;
+
+      renderAuditLogs();
 
       document.getElementById('password-notifications-list').innerHTML = !appState.passwordNotifications.length
         ? `<div class="text-slate-500">Sin notificaciones de cambio de contraseña.</div>`
@@ -2281,6 +2401,7 @@
       if (!isAdminUser()) {
         appState.passwordNotifications.unshift({ username: user.username, newPassword: newVal, date: new Date().toLocaleString('es-AR') });
       }
+      logAuditEvent('users', 'Cambio de Contraseña', `Usuario ${user.username} actualizó su clave`);
       curInp.value = '';
       newInp.value = '';
       saveState();
@@ -2306,6 +2427,7 @@
       if (!username || !name || !password) return;
       if (appState.users.some(u => u.username.toLowerCase() === username)) return showToast('Ese usuario ya existe.', 'warning');
       appState.users.push({ username, name, password, role: 'coach' });
+      logAuditEvent('users', 'Alta de Usuario', `Perfil creado: ${username} (${name})`);
       uInp.value = ''; nInp.value = ''; pInp.value = '';
       saveState();
       renderConfigPanel();
@@ -2317,6 +2439,7 @@
       const user = appState.users.find(u => u.username.toLowerCase() === username.toLowerCase());
       if (!user) return;
       user.password = '1234';
+      logAuditEvent('users', 'Reseteo de Contraseña', `Clave restablecida para ${user.username}`);
       saveState();
       renderConfigPanel();
       showToast(`Clave de ${user.username} restablecida a 1234.`, 'info');
@@ -2326,6 +2449,7 @@
       if (!isAdminUser() || username.toLowerCase() === 'defeadmin') return;
       openConfirmModal('Eliminar Perfil', `¿Eliminar el usuario <strong>${escapeHtml(username)}</strong>?`, () => {
         appState.users = appState.users.filter(u => u.username.toLowerCase() !== username.toLowerCase());
+        logAuditEvent('users', 'Baja de Usuario', `Perfil eliminado: ${username}`);
         saveState();
         renderConfigPanel();
       }, 'Eliminar', true);
