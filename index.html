@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.0</title>
+  <title>Vóley Stats Live • v1.2.1</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -110,6 +110,53 @@
     </div>
   </div>
 
+  <!-- MODAL PASE DE TEMPORADA (2026 -> 2027) -->
+  <div id="season-rollover-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 border border-slate-700 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Transición de Año • Historial Intacto</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">🗓️ Pase de Temporada (2026 → 2027)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Definí jugador por jugador quién continúa en el plantel, quién sube de categoría o cruza de tira (A ↔ B), y quién juega en dos categorías a la vez.</p>
+        </div>
+        <button type="button" onclick="closeSeasonRolloverModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/70">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">1. Plantel Origen a Procesar</label>
+          <select id="rollover-source-team" onchange="renderSeasonRolloverRows()"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">2. Nueva Temporada</label>
+          <input id="rollover-target-year" type="text" value="2027"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-slate-300 font-semibold">¿Todavía no creaste el plantel destino (ej. Sub-21 B)?</span>
+        <button type="button" onclick="closeSeasonRolloverModal(); toggleNewTeamForm(true);"
+          class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold">
+          + Crear Plantel Destino
+        </button>
+      </div>
+
+      <div id="rollover-players-list" class="space-y-2"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <span class="text-[11px] text-slate-400">Los partidos guardados en <strong>Biblioteca</strong> conservan la categoría y año original.</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSeasonRolloverModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Cancelar</button>
+          <button type="button" onclick="applySeasonRollover()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">
+            Confirmar Pases de Temporada
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- PANTALLA DE LOGIN -->
   <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-[#0b1120] to-slate-950">
     <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6">
@@ -121,7 +168,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.0
+            v1.2.1
           </span>
         </div>
       </div>
@@ -138,7 +185,7 @@
             class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500" />
         </div>
         <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition">
-          Ingresar al Sistema
+          Entrar a la cancha
         </button>
       </form>
     </div>
@@ -156,7 +203,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.0
+                v1.2.1
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -253,42 +300,15 @@
               <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Equipos del Club</span>
               <h2 class="text-lg font-black text-white">Planteles Cargados</h2>
             </div>
-            <button type="button" onclick="toggleNewTeamForm()"
-              class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">
-              + Nuevo Plantel
-            </button>
-          </div>
-
-          <div id="new-team-form" class="hidden p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input id="new-team-name" type="text" placeholder="Nombre (ej. Defensores A)"
-                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
-              <select id="new-team-branch" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
-                <option value="Masculino">Masculino</option>
-                <option value="Femenino">Femenino</option>
-                <option value="Mixto">Mixto</option>
-              </select>
-              <select id="new-team-category" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
-                <option value="Sub-12">Sub-12</option>
-                <option value="Sub-13">Sub-13</option>
-                <option value="Sub-14">Sub-14</option>
-                <option value="Sub-15">Sub-15</option>
-                <option value="Sub-16">Sub-16</option>
-                <option value="Sub-18">Sub-18</option>
-                <option value="Sub-21">Sub-21</option>
-                <option value="Primera">Primera</option>
-                <option value="División de Honor">División de Honor</option>
-                <option value="Maxi / Senior">Maxi / Senior</option>
-                <option value="Libre">Libre</option>
-              </select>
-            </div>
-            <div>
-              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Torneos donde participa este plantel:</span>
-              <div id="new-team-tournaments-checks" class="flex flex-wrap gap-2"></div>
-            </div>
-            <div class="flex justify-end gap-2">
-              <button type="button" onclick="toggleNewTeamForm(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
-              <button type="button" onclick="createTeam()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black">Crear Plantel</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openSeasonRolloverModal()"
+                class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-xs font-black transition">
+                🗓️ Pase de Temporada
+              </button>
+              <button type="button" onclick="toggleNewTeamForm()"
+                class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">
+                + Nuevo Plantel
+              </button>
             </div>
           </div>
 
@@ -677,7 +697,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.0';
+    const APP_VERSION = '1.2.1';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -878,6 +898,7 @@
       if (!Array.isArray(st.tournaments) || !st.tournaments.length) st.tournaments = def.tournaments;
       if (!Array.isArray(st.teams) || !st.teams.length) st.teams = def.teams;
       st.teams.forEach(tm => {
+        if (!tm.seasonYear) tm.seasonYear = '2026';
         if (!Array.isArray(tm.players)) tm.players = [];
         tm.players.forEach(pl => {
           if (!POSITIONS.includes(pl.position)) pl.position = 'Punta';
@@ -1287,6 +1308,7 @@
         name,
         branch: branchSel?.value || 'Masculino',
         category: catSel?.value || 'Primera',
+        seasonYear: String(new Date().getFullYear()),
         tournamentIds: checked.length ? checked : [appState.tournaments[0]?.id].filter(Boolean),
         players: []
       });
@@ -1406,7 +1428,7 @@
                     ${isSelected ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Activo</span>' : ''}
                   </div>
                   <div class="text-[11px] text-slate-400 mt-0.5">
-                    ${escapeHtml(team.branch)} • ${escapeHtml(team.category)} • ${(team.players || []).length} jugadores
+                    ${escapeHtml(team.branch)} • ${escapeHtml(team.category)} • Temp. ${escapeHtml(team.seasonYear || '2026')} • ${(team.players || []).length} jugadores
                   </div>
                   <div class="text-[10px] text-sky-300/90 mt-0.5">
                     Torneos: ${tourneyNames.length ? escapeHtml(tourneyNames.join(', ')) : 'Sin torneo asignado'}
@@ -1457,6 +1479,160 @@
           `;
         }).join('');
       }
+    }
+
+    /* ===================================================================== */
+    /* ASISTENTE PASE DE TEMPORADA (2026 -> 2027)                            */
+    /* ===================================================================== */
+    function openSeasonRolloverModal(preselectTeamId = null) {
+      const modal = document.getElementById('season-rollover-modal');
+      const srcSel = document.getElementById('rollover-source-team');
+      const yearInp = document.getElementById('rollover-target-year');
+      if (!modal || !srcSel) return;
+
+      const targetId = preselectTeamId || appState.activeTeamId || appState.teams[0]?.id;
+      srcSel.innerHTML = appState.teams.map(t =>
+        `<option value="${escapeHtml(t.id)}" ${t.id === targetId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.branch)} • ${escapeHtml(t.category)} • Temp. ${escapeHtml(t.seasonYear || '2026')})</option>`
+      ).join('');
+
+      const srcTeam = appState.teams.find(t => t.id === targetId);
+      const baseYr = parseInt(srcTeam?.seasonYear || '2026', 10);
+      if (yearInp) yearInp.value = String(isNaN(baseYr) ? 2027 : baseYr + 1);
+
+      renderSeasonRolloverRows();
+      modal.classList.remove('hidden');
+    }
+
+    function closeSeasonRolloverModal() {
+      document.getElementById('season-rollover-modal')?.classList.add('hidden');
+    }
+
+    function renderSeasonRolloverRows() {
+      const srcId = document.getElementById('rollover-source-team')?.value;
+      const srcTeam = appState.teams.find(t => t.id === srcId);
+      const listEl = document.getElementById('rollover-players-list');
+      if (!listEl) return;
+
+      if (!srcTeam || !(srcTeam.players || []).length) {
+        listEl.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">Este plantel no tiene jugadores cargados para transferir.</div>`;
+        return;
+      }
+
+      const otherTeams = appState.teams.filter(t => t.id !== srcTeam.id);
+
+      listEl.innerHTML = srcTeam.players.map(p => {
+        const destOptions = [
+          `<option value="stay">Se queda en ${escapeHtml(srcTeam.name)}</option>`,
+          ...otherTeams.map(ot => `<option value="move:${escapeHtml(ot.id)}">Pasa a → ${escapeHtml(ot.name)} (${escapeHtml(ot.category)})</option>`),
+          ...otherTeams.map(ot => `<option value="dual:${escapeHtml(ot.id)}">Juega en ambos: ${escapeHtml(srcTeam.name)} + ${escapeHtml(ot.name)}</option>`),
+          `<option value="drop">Baja / No continúa en el club</option>`
+        ].join('');
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-950/85 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center" data-rollover-player-id="${escapeHtml(p.id)}">
+            <div class="sm:col-span-5 flex items-center gap-2 min-w-0">
+              <input type="number" min="1" max="99" value="${p.number}" title="Dorsal para nueva temporada"
+                class="rollover-num-input w-12 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-black text-emerald-300 text-center shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(p.name)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(p.position)}</div>
+              </div>
+            </div>
+            <div class="sm:col-span-7">
+              <select onchange="checkRolloverNumberCollision(this)"
+                class="rollover-action-select w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-500">
+                ${destOptions}
+              </select>
+              <div class="rollover-collision-hint hidden text-[10px] font-bold text-amber-300 mt-1"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkRolloverNumberCollision(selectEl) {
+      const row = selectEl.closest('[data-rollover-player-id]');
+      if (!row) return;
+      const hintEl = row.querySelector('.rollover-collision-hint');
+      const numVal = parseInt(row.querySelector('.rollover-num-input')?.value, 10);
+      const val = selectEl.value || '';
+      if (!hintEl) return;
+
+      if (val.startsWith('move:') || val.startsWith('dual:')) {
+        const destId = val.split(':')[1];
+        const destTeam = appState.teams.find(t => t.id === destId);
+        const conflict = destTeam?.players.find(pl => pl.number === numVal);
+        if (conflict) {
+          hintEl.textContent = `⚠️ En ${destTeam.name} el #${numVal} ya lo usa ${conflict.name}. Podés cambiar el número a la izquierda.`;
+          hintEl.classList.remove('hidden');
+          return;
+        }
+      }
+      hintEl.classList.add('hidden');
+    }
+
+    function applySeasonRollover() {
+      const srcId = document.getElementById('rollover-source-team')?.value;
+      const targetYear = (document.getElementById('rollover-target-year')?.value || '').trim() || '2027';
+      const srcTeam = appState.teams.find(t => t.id === srcId);
+      if (!srcTeam) return;
+
+      const rows = Array.from(document.querySelectorAll('#rollover-players-list [data-rollover-player-id]'));
+      const remainingInSource = [];
+      let stayed = 0, moved = 0, dual = 0, dropped = 0;
+
+      rows.forEach(row => {
+        const pid = row.getAttribute('data-rollover-player-id');
+        const player = srcTeam.players.find(p => p.id === pid);
+        if (!player) return;
+        const newNum = parseInt(row.querySelector('.rollover-num-input')?.value, 10) || player.number;
+        const actionVal = row.querySelector('.rollover-action-select')?.value || 'stay';
+
+        player.number = newNum;
+
+        if (actionVal === 'stay') {
+          remainingInSource.push(player);
+          stayed++;
+        } else if (actionVal === 'drop') {
+          dropped++;
+        } else if (actionVal.startsWith('move:')) {
+          const destId = actionVal.split(':')[1];
+          const destTeam = appState.teams.find(t => t.id === destId);
+          if (destTeam) {
+            if (!destTeam.players.some(x => x.id === player.id)) {
+              destTeam.players.push({ ...player, status: 'bench' });
+              destTeam.players.sort((a, b) => a.number - b.number);
+            }
+            moved++;
+          } else {
+            remainingInSource.push(player);
+          }
+        } else if (actionVal.startsWith('dual:')) {
+          const destId = actionVal.split(':')[1];
+          const destTeam = appState.teams.find(t => t.id === destId);
+          remainingInSource.push(player);
+          if (destTeam && !destTeam.players.some(x => x.id === player.id)) {
+            destTeam.players.push({ ...player, status: 'bench' });
+            destTeam.players.sort((a, b) => a.number - b.number);
+          }
+          dual++;
+        }
+      });
+
+      srcTeam.players = remainingInSource.sort((a, b) => a.number - b.number);
+      srcTeam.seasonYear = targetYear;
+      selectedPlayerIds.clear();
+
+      logAuditEvent(
+        'teams',
+        `Pase de Temporada → ${targetYear}`,
+        `${srcTeam.name}: ${stayed} continúan, ${moved} promovidos/transferidos, ${dual} doble categoría, ${dropped} bajas`
+      );
+
+      saveState();
+      closeSeasonRolloverModal();
+      renderAll();
+      showToast(`Temporada ${targetYear} aplicada: ${stayed} siguen, ${moved} pasan, ${dual} en doble categoría.`, 'success');
     }
 
     /* ===================================================================== */
