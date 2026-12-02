@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.8</title>
+  <title>Vóley Stats Live • v1.2.9</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.8
+            v1.2.9
           </span>
         </div>
       </div>
@@ -232,7 +232,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.8
+                v1.2.9
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -346,12 +346,24 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-teams-filter-active" onclick="setTeamsArchiveFilter(false)"
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-teams-filter-all" onclick="setTeamsMainFilter('all')"
               class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-              Activos
+              Todos
             </button>
-            <button type="button" id="btn-teams-filter-archived" onclick="setTeamsArchiveFilter(true)"
+            <button type="button" id="btn-teams-filter-verde" onclick="setTeamsMainFilter('verde')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              🟢 DBANF Verde
+            </button>
+            <button type="button" id="btn-teams-filter-blanca" onclick="setTeamsMainFilter('blanca')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              ⚪ DBANF Blanca
+            </button>
+            <button type="button" id="btn-teams-filter-mayores" onclick="setTeamsMainFilter('mayores')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              🏆 DBANF Mayores
+            </button>
+            <button type="button" id="btn-teams-filter-archived" onclick="setTeamsMainFilter('archived')"
               class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
               📦 Archivados (0)
             </button>
@@ -778,7 +790,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.8';
+    const APP_VERSION = '1.2.9';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -787,7 +799,7 @@
 
     let expandedTournamentId = null;
     let expandedTeamId = null;
-    let showArchivedTeams = false;
+    let teamsMainFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores' | 'archived'
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
     let auditFilter = 'all';
@@ -1067,20 +1079,37 @@
       return appState.teams.find(t => t.id === appState.activeTeamId) || appState.teams.find(t => !t.archived) || appState.teams[0] || null;
     }
 
-    function getTeamClubTiraKey(teamName) {
-      const up = String(teamName || '').trim().toUpperCase();
-      const m = up.match(/^([A-ZÁÉÍÓÚÑ0-9]+)\s+(?:SUB[\s-]?\d+\s+|PRIMERA\s+|DIVISI[ÓO]N\s+DE\s+HONOR\s+|MAXI\s+|LIBRE\s+)?([A-D])(?:\s|$|[-_])/);
-      if (m) return `${m[1]} ${m[2]}`;
-      const tira = detectTeamTira(up);
-      const prefix = up.split(/\s+/)[0] || up;
-      return tira ? `${prefix} ${tira}` : prefix;
+    const MAYORES_CATEGORIES = new Set(['Primera', 'División de Honor', 'Maxi / Senior']);
+
+    function getTeamMainGroup(team) {
+      if (!team) return 'otros';
+      const upName = String(team.name || '').toUpperCase();
+      if (MAYORES_CATEGORIES.has(team.category) || /\bMAYORES\b/.test(upName)) {
+        return 'mayores';
+      }
+      if (/\bVERDE\b/.test(upName) || /\bDBANF\s+A\b/.test(upName)) {
+        return 'verde';
+      }
+      if (/\bBLANCA\b/.test(upName) || /\bBLANCO\b/.test(upName) || /\bDBANF\s+B\b/.test(upName)) {
+        return 'blanca';
+      }
+      return 'otros';
+    }
+
+    function getTeamMainGroupMeta(groupKey) {
+      const map = {
+        verde: { key: 'verde', label: '🟢 DBANF Verde', order: 1, badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
+        blanca: { key: 'blanca', label: '⚪ DBANF Blanca', order: 2, badgeCls: 'bg-slate-200/15 text-slate-200 border-slate-400/35' },
+        mayores: { key: 'mayores', label: '🏆 DBANF Mayores', order: 3, badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
+        otros: { key: 'otros', label: '🏐 Otros Planteles', order: 4, badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' }
+      };
+      return map[groupKey] || map.otros;
     }
 
     function compareTeamsSorted(a, b) {
-      const keyA = getTeamClubTiraKey(a.name);
-      const keyB = getTeamClubTiraKey(b.name);
-      const cmpTira = keyA.localeCompare(keyB, 'es', { sensitivity: 'base' });
-      if (cmpTira !== 0) return cmpTira;
+      const grpA = getTeamMainGroupMeta(getTeamMainGroup(a));
+      const grpB = getTeamMainGroupMeta(getTeamMainGroup(b));
+      if (grpA.order !== grpB.order) return grpA.order - grpB.order;
 
       const rankA = getCategoryRank(a.category);
       const rankB = getCategoryRank(b.category);
@@ -1095,8 +1124,8 @@
         .sort(compareTeamsSorted);
     }
 
-    function setTeamsArchiveFilter(showArchived) {
-      showArchivedTeams = Boolean(showArchived);
+    function setTeamsMainFilter(filterKey) {
+      teamsMainFilter = filterKey || 'all';
       renderInicio();
     }
 
@@ -1425,108 +1454,144 @@
       const activeTeams = getSortedTeams(false);
       const archivedTeams = getSortedTeams(true);
 
-      const btnAct = document.getElementById('btn-teams-filter-active');
-      const btnArc = document.getElementById('btn-teams-filter-archived');
-      if (btnAct && btnArc) {
-        btnAct.textContent = `Activos (${activeTeams.length})`;
-        btnArc.textContent = `📦 Archivados (${archivedTeams.length})`;
-        btnAct.className = !showArchivedTeams
-          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
-        btnArc.className = showArchivedTeams
-          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-amber-500/20 text-amber-300 border border-amber-500/40'
-          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
-      }
+      const countVerde = activeTeams.filter(t => getTeamMainGroup(t) === 'verde').length;
+      const countBlanca = activeTeams.filter(t => getTeamMainGroup(t) === 'blanca').length;
+      const countMayores = activeTeams.filter(t => getTeamMainGroup(t) === 'mayores').length;
 
-      const visibleTeams = showArchivedTeams ? archivedTeams : activeTeams;
+      const filterBtns = [
+        { id: 'btn-teams-filter-all', key: 'all', text: `Todos (${activeTeams.length})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
+        { id: 'btn-teams-filter-verde', key: 'verde', text: `🟢 DBANF Verde (${countVerde})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
+        { id: 'btn-teams-filter-blanca', key: 'blanca', text: `⚪ DBANF Blanca (${countBlanca})`, activeCls: 'bg-slate-200/20 text-white border border-slate-400/50' },
+        { id: 'btn-teams-filter-mayores', key: 'mayores', text: `🏆 DBANF Mayores (${countMayores})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' },
+        { id: 'btn-teams-filter-archived', key: 'archived', text: `📦 Archivados (${archivedTeams.length})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' }
+      ];
+
+      filterBtns.forEach(fb => {
+        const el = document.getElementById(fb.id);
+        if (!el) return;
+        el.textContent = fb.text;
+        const isSelected = teamsMainFilter === fb.key;
+        el.className = isSelected
+          ? `px-3 py-1.5 rounded-lg text-xs font-black transition ${fb.activeCls}`
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+      });
+
+      const visibleTeams = teamsMainFilter === 'archived'
+        ? archivedTeams
+        : activeTeams.filter(t => teamsMainFilter === 'all' || getTeamMainGroup(t) === teamsMainFilter);
+
+      const renderTeamCardHtml = (tm, categories) => {
+        const isOpen = expandedTeamId === tm.id;
+        const isActive = appState.activeTeamId === tm.id && !tm.archived;
+        const linkedIds = tm.tournamentIds || [];
+        const grpMeta = getTeamMainGroupMeta(getTeamMainGroup(tm));
+        return `
+          <div class="rounded-xl bg-slate-950/85 border ${isActive ? 'border-emerald-500/50' : 'border-slate-800'} overflow-hidden">
+            <div class="p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')" class="text-left flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-black text-white truncate">${escapeHtml(tm.name)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${grpMeta.badgeCls}">${grpMeta.label}</span>
+                  ${isActive ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Activo</span>` : ''}
+                  ${tm.archived ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Archivado</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">
+                  ${escapeHtml(tm.branch)} • ${escapeHtml(tm.category)} • Temp. ${escapeHtml(tm.seasonYear || '2026')} • ${(tm.players || []).length} jugadores
+                </div>
+              </button>
+              <div class="flex items-center gap-1.5">
+                ${!tm.archived ? `
+                  <button type="button" onclick="openTeamInPrepartido('${escapeHtml(tm.id)}')"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
+                    Abrir Plantel →
+                  </button>
+                ` : `
+                  <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
+                    class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-black">
+                    ♻️ Restaurar
+                  </button>
+                `}
+                <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
+                  ${isOpen ? '▲' : '▼'}
+                </button>
+              </div>
+            </div>
+            ${isOpen ? `
+              <div class="p-3.5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-900/40">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input id="edit-team-name-${escapeHtml(tm.id)}" type="text" value="${escapeHtml(tm.name)}"
+                    class="sm:col-span-5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                  <select id="edit-team-branch-${escapeHtml(tm.id)}" class="sm:col-span-3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                    ${['Masculino', 'Femenino', 'Mixto'].map(b => `<option value="${b}" ${tm.branch === b ? 'selected' : ''}>${b}</option>`).join('')}
+                  </select>
+                  <select id="edit-team-cat-${escapeHtml(tm.id)}" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                    ${categories.map(c => `<option value="${c}" ${tm.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select>
+                  <input id="edit-team-year-${escapeHtml(tm.id)}" type="number" min="2020" max="2040" value="${escapeHtml(tm.seasonYear || '2026')}" title="Año / Temporada"
+                    class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Torneos vinculados a este plantel:</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${appState.tournaments.map(tr => {
+                      const checked = linkedIds.includes(tr.id);
+                      return `
+                        <button type="button" onclick="toggleTeamTournament('${escapeHtml(tm.id)}', '${escapeHtml(tr.id)}')"
+                          class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${checked
+                            ? 'bg-sky-500/20 text-sky-200 border-sky-500/40'
+                            : 'bg-slate-900 text-slate-400 border-slate-800'}">
+                          ${checked ? '✓ ' : '+ '}${escapeHtml(tr.name)}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
+                      class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
+                      ${tm.archived ? '♻️ Desarchivar' : '📦 Archivar Temporada'}
+                    </button>
+                    <button type="button" onclick="deleteTeam('${escapeHtml(tm.id)}')"
+                      class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
+                  </div>
+                  <button type="button" onclick="saveTeamEdit('${escapeHtml(tm.id)}')"
+                    class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black">Guardar Cambios</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      };
 
       if (teamsList) {
         if (!visibleTeams.length) {
-          teamsList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">${showArchivedTeams ? 'No hay planteles archivados.' : 'No hay planteles activos cargados.'}</div>`;
+          const emptyMsg = teamsMainFilter === 'archived'
+            ? 'No hay planteles archivados.'
+            : 'No hay planteles cargados en este filtro.';
+          teamsList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">${emptyMsg}</div>`;
         } else {
-        const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'División de Honor', 'Maxi / Senior', 'Libre'];
-        teamsList.innerHTML = visibleTeams.map(tm => {
-          const isOpen = expandedTeamId === tm.id;
-          const isActive = appState.activeTeamId === tm.id && !tm.archived;
-          const linkedIds = tm.tournamentIds || [];
-          return `
-            <div class="rounded-xl bg-slate-950/85 border ${isActive ? 'border-emerald-500/50' : 'border-slate-800'} overflow-hidden">
-              <div class="p-3.5 flex flex-wrap items-center justify-between gap-2">
-                <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')" class="text-left flex-1 min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-black text-white truncate">${escapeHtml(tm.name)}</span>
-                    ${isActive ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Activo</span>` : ''}
-                    ${tm.archived ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Archivado</span>` : ''}
+          const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'División de Honor', 'Maxi / Senior', 'Libre'];
+          if (teamsMainFilter === 'all') {
+            const groupOrder = ['verde', 'blanca', 'mayores', 'otros'];
+            teamsList.innerHTML = groupOrder.map(gKey => {
+              const items = visibleTeams.filter(t => getTeamMainGroup(t) === gKey);
+              if (!items.length) return '';
+              const meta = getTeamMainGroupMeta(gKey);
+              return `
+                <div class="space-y-2 pt-1">
+                  <div class="flex items-center justify-between px-1">
+                    <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">${meta.label}</span>
+                    <span class="text-[10px] font-bold text-slate-500">${items.length} plantel(es)</span>
                   </div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">
-                    ${escapeHtml(tm.branch)} • ${escapeHtml(tm.category)} • Temp. ${escapeHtml(tm.seasonYear || '2026')} • ${(tm.players || []).length} jugadores
-                  </div>
-                </button>
-                <div class="flex items-center gap-1.5">
-                  ${!tm.archived ? `
-                    <button type="button" onclick="openTeamInPrepartido('${escapeHtml(tm.id)}')"
-                      class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
-                      Abrir Plantel →
-                    </button>
-                  ` : `
-                    <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
-                      class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-black">
-                      ♻️ Restaurar
-                    </button>
-                  `}
-                  <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')"
-                    class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
-                    ${isOpen ? '▲' : '▼'}
-                  </button>
+                  ${items.map(tm => renderTeamCardHtml(tm, categories)).join('')}
                 </div>
-              </div>
-              ${isOpen ? `
-                <div class="p-3.5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-900/40">
-                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                    <input id="edit-team-name-${escapeHtml(tm.id)}" type="text" value="${escapeHtml(tm.name)}"
-                      class="sm:col-span-5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                    <select id="edit-team-branch-${escapeHtml(tm.id)}" class="sm:col-span-3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
-                      ${['Masculino', 'Femenino', 'Mixto'].map(b => `<option value="${b}" ${tm.branch === b ? 'selected' : ''}>${b}</option>`).join('')}
-                    </select>
-                    <select id="edit-team-cat-${escapeHtml(tm.id)}" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
-                      ${categories.map(c => `<option value="${c}" ${tm.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-                    </select>
-                    <input id="edit-team-year-${escapeHtml(tm.id)}" type="number" min="2020" max="2040" value="${escapeHtml(tm.seasonYear || '2026')}" title="Año / Temporada"
-                      class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                  </div>
-                  <div>
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Torneos vinculados a este plantel:</div>
-                    <div class="flex flex-wrap gap-1.5">
-                      ${appState.tournaments.map(tr => {
-                        const checked = linkedIds.includes(tr.id);
-                        return `
-                          <button type="button" onclick="toggleTeamTournament('${escapeHtml(tm.id)}', '${escapeHtml(tr.id)}')"
-                            class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${checked
-                              ? 'bg-sky-500/20 text-sky-200 border-sky-500/40'
-                              : 'bg-slate-900 text-slate-400 border-slate-800'}">
-                            ${checked ? '✓ ' : '+ '}${escapeHtml(tr.name)}
-                          </button>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
-                        class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
-                        ${tm.archived ? '♻️ Desarchivar' : '📦 Archivar Temporada'}
-                      </button>
-                      <button type="button" onclick="deleteTeam('${escapeHtml(tm.id)}')"
-                        class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
-                    </div>
-                    <button type="button" onclick="saveTeamEdit('${escapeHtml(tm.id)}')"
-                      class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black">Guardar Cambios</button>
-                  </div>
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
+              `;
+            }).join('');
+          } else {
+            teamsList.innerHTML = visibleTeams.map(tm => renderTeamCardHtml(tm, categories)).join('');
+          }
         }
       }
     }
