@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.5</title>
+  <title>Vóley Stats Live • v1.3.6</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.5
+            v1.3.6
           </span>
         </div>
       </div>
@@ -233,7 +233,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.5
+                v1.3.6
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -774,12 +774,12 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.5';
+    const APP_VERSION = '1.3.6';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
-    const DEFAULT_SUPABASE_URL = 'https://kghyfrjvhmnhnvykjqsn.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_q-l82F-g884N9r2hZ5w9hQ_j_p1b0m3';
+    const DEFAULT_SUPABASE_URL = 'https://aevmoxgnptjreycgniks.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_4fNdq9CWVz6yfhLGC3ewZA_s9qxjNrS';
 
     let expandedTournamentId = null;
     let expandedTeamId = null;
@@ -1914,9 +1914,75 @@
       return CATEGORY_RANK[cat] || 50;
     }
 
-    function detectTeamTira(teamName) {
-      const m = String(teamName || '').toUpperCase().match(/(?:^|\s|[-_])([A-D])(?:\s|$|[-_])/);
+    function detectTeamTira(team) {
+      const nameStr = typeof team === 'object' ? (team?.name || '') : String(team || '');
+      const grp = typeof team === 'object' ? getTeamMainGroup(team) : getTeamMainGroup({ name: nameStr });
+      if (grp === 'verde') return 'VERDE';
+      if (grp === 'blanca') return 'BLANCA';
+      const m = nameStr.toUpperCase().match(/(?:^|\s|[-_])([A-D])(?:\s|$|[-_])/);
       return m ? m[1] : null;
+    }
+
+    function getAgeInSeason(birthDateStr, seasonYear) {
+      if (!birthDateStr) return null;
+      const birthYear = parseInt(String(birthDateStr).slice(0, 4), 10);
+      const targetYr = parseInt(String(seasonYear || new Date().getFullYear()), 10);
+      if (isNaN(birthYear) || isNaN(targetYr) || birthYear < 1950 || birthYear > targetYr) return null;
+      return targetYr - birthYear;
+    }
+
+    function isPlayerEligibleForDestination(player, srcTeam, destTeam, targetYear) {
+      if (!srcTeam || !destTeam) return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+      if (srcTeam.branch && destTeam.branch && srcTeam.branch !== destTeam.branch) {
+        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+      }
+
+      const srcRank = getCategoryRank(srcTeam.category);
+      const destRank = getCategoryRank(destTeam.category);
+
+      // Nunca sugerir categorías menores a la de origen (ej. Sub-18 -> Sub-12)
+      if (destRank < srcRank) {
+        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+      }
+
+      // Validar tope de edad si tiene fecha de nacimiento cargada
+      const ageInTarget = getAgeInSeason(player.birthDate, targetYear);
+      const maxAge = CATEGORY_MAX_AGE[destTeam.category];
+      if (ageInTarget !== null && typeof maxAge === 'number' && ageInTarget > maxAge) {
+        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+      }
+
+      // Regla FMV: Tira Verde/A y Tira Blanca/B son equipos distintos, no pueden jugar en simultáneo en ambas
+      const srcTira = detectTeamTira(srcTeam);
+      const destTira = detectTeamTira(destTeam);
+      const destGroup = getTeamMainGroup(destTeam);
+      const sameTira = Boolean(srcTira && destTira && srcTira === destTira);
+      const isMayores = destGroup === 'mayores';
+      const compatibleLine = !srcTira || !destTira || sameTira || isMayores;
+
+      // Prioridad de ordenamiento:
+      // 0: Misma tira original (ej. Blanca -> Blanca, Verde -> Verde)
+      // 1: Mayores (cuando ya supera juveniles)
+      // 2: Sin tira definida
+      // 3: Otra tira (ej. Blanca -> Verde)
+      const tiraPriority = sameTira ? 0 : (isMayores ? 1 : ((!srcTira || !destTira) ? 2 : 3));
+      const yearMatchBonus = normalizeSeasonLabel(destTeam.seasonYear) === normalizeSeasonLabel(targetYear) ? 0 : 1;
+
+      return {
+        allowed: true,
+        dualAllowed: compatibleLine && destRank > srcRank,
+        sameTira,
+        tiraPriority,
+        yearMatchBonus,
+        catDiff: destRank - srcRank
+      };
+    }
+
+    function compareRolloverDestinations(a, b) {
+      if (a.tiraPriority !== b.tiraPriority) return a.tiraPriority - b.tiraPriority;
+      if (a.yearMatchBonus !== b.yearMatchBonus) return a.yearMatchBonus - b.yearMatchBonus;
+      if (a.catDiff !== b.catDiff) return a.catDiff - b.catDiff;
+      return String(a.team.name || '').localeCompare(String(b.team.name || ''), 'es', { sensitivity: 'base' });
     }
 
     function getAgeInSeason(birthDateStr, seasonYear) {
@@ -2019,22 +2085,22 @@
 
         const eligibleDestinations = otherTeams
           .map(ot => ({ team: ot, ...isPlayerEligibleForDestination(p, srcTeam, ot, targetYear) }))
-          .filter(x => x.allowed);
+          .filter(x => x.allowed)
+          .sort(compareRolloverDestinations);
 
         const moveOptions = eligibleDestinations.map(d =>
-          `<option value="move:${escapeHtml(d.team.id)}">Pasa a → ${escapeHtml(d.team.name)} (${escapeHtml(d.team.category)})</option>`
+          `<option value="move:${escapeHtml(d.team.id)}">Pasa a → ${escapeHtml(d.team.name)} • ${escapeHtml(d.team.category)} (${escapeHtml(d.team.seasonYear || '2026')})</option>`
         ).join('');
 
         const dualOptions = eligibleDestinations
           .filter(d => d.dualAllowed && !overAgeForCurrent)
           .map(d =>
-            `<option value="dual:${escapeHtml(d.team.id)}">Juega en ambos (misma tira): ${escapeHtml(srcTeam.name)} + ${escapeHtml(d.team.name)}</option>`
+            `<option value="dual:${escapeHtml(d.team.id)}">Juega en ambos (misma tira): ${escapeHtml(srcTeam.name)} (${escapeHtml(srcTeam.category)}) + ${escapeHtml(d.team.name)} (${escapeHtml(d.team.category)})</option>`
           ).join('');
 
         const stayLabel = overAgeForCurrent
-          ? `⚠️ Se queda en ${escapeHtml(srcTeam.name)} (excede edad ${srcTeam.category} en ${targetYear})`
-          : `Se queda en ${escapeHtml(srcTeam.name)}`;
-
+          ? `⚠️ Se queda en ${escapeHtml(srcTeam.name)} • ${escapeHtml(srcTeam.category)} (excede edad en ${targetYear})`
+          : `Se queda en ${escapeHtml(srcTeam.name)} • ${escapeHtml(srcTeam.category)}`;
         const destOptions = [
           `<option value="stay" ${overAgeForCurrent ? 'disabled' : ''}>${stayLabel}</option>`,
           moveOptions,
