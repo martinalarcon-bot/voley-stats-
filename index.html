@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.3</title>
+  <title>Vóley Stats Live • v1.3.5</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.3
+            v1.3.5
           </span>
         </div>
       </div>
@@ -233,7 +233,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.3
+                v1.3.5
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -774,7 +774,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.3';
+    const APP_VERSION = '1.3.5';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -3140,47 +3140,67 @@
     function renderRendimiento() {
       const team = getActiveTeam();
       if (!team) return;
+
       document.querySelectorAll('.stats-sort-btn').forEach(btn => {
         const active = btn.getAttribute('data-sort') === statsSortMode;
         btn.className = active
           ? 'stats-sort-btn px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500 text-slate-950'
           : 'stats-sort-btn px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
       });
-      const rows = computePlayerStatsFromEvents(team.players || [], appState.currentMatch.events || []);
-      if (statsSortMode === 'points') rows.sort((a, b) => b.pts - a.pts || b.index - a.index);
-      else if (statsSortMode === 'errors') rows.sort((a, b) => b.err - a.err || a.player.number - b.player.number);
-      else rows.sort((a, b) => a.player.number - b.player.number);
 
-      const mvp = [...rows].sort((a, b) => b.index - a.index || b.pts - a.pts)[0];
-      document.getElementById('mvp-banner').innerHTML = (mvp && (appState.currentMatch.events || []).length > 0)
-        ? `
-          <div class="flex items-center gap-2.5">
-            <span class="text-xl">🏆</span>
-            <div>
-              <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">MVP Parcial del Partido</div>
-              <div class="text-sm font-black text-white">#${mvp.player.number} ${escapeHtml(mvp.player.name)}</div>
+      const rows = computePlayerStatsFromEvents(team.players || [], appState.currentMatch?.events || []);
+      if (statsSortMode === 'points') {
+        rows.sort((a, b) => (b.pts - a.pts) || (b.index - a.index) || (a.player.number - b.player.number));
+      } else if (statsSortMode === 'errors') {
+        rows.sort((a, b) => (b.err - a.err) || (a.index - b.index) || (a.player.number - b.player.number));
+      } else {
+        rows.sort((a, b) => a.player.number - b.player.number);
+      }
+
+      const mvpBanner = document.getElementById('mvp-banner');
+      if (mvpBanner) {
+        const rankedByIdx = [...rows].sort((a, b) => b.index - a.index);
+        const mvp = rankedByIdx[0];
+        const hasActivity = mvp && (mvp.pts > 0 || mvp.err > 0 || mvp.index !== 0);
+        mvpBanner.innerHTML = hasActivity
+          ? `
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">🏅</span>
+              <div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">MVP Parcial del Partido</div>
+                <div class="text-xs sm:text-sm font-black text-white">#${mvp.player.number} ${escapeHtml(mvp.player.name)} <span class="text-slate-400 font-semibold">(${escapeHtml(mvp.player.position)})</span></div>
+              </div>
             </div>
-          </div>
-          <div class="text-xs font-extrabold text-emerald-300">${mvp.pts} Pts • ${mvp.err} Err • Índice ${mvp.index}</div>
-        `
-        : `<div class="text-xs text-slate-300">Registrá acciones en <strong>3. En Vivo</strong> para ver estadísticas y MVP.</div>`;
+            <div class="text-xs font-mono font-bold text-emerald-300">${mvp.pts} Pts • ${mvp.err} Err • Índice ${mvp.index}</div>
+          `
+          : `<div class="text-xs text-slate-400">Registrá jugadas en <strong>3. En Vivo</strong> para calcular el MVP y los indicadores por fundamento.</div>`;
+      }
 
-      document.getElementById('stats-table-body').innerHTML = rows.map(r => `
+      const tbody = document.getElementById('stats-table-body');
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="11" class="py-6 text-center text-slate-400">No hay jugadores en el plantel seleccionado.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
         <tr class="hover:bg-slate-900/60 transition">
           <td class="py-2.5 px-3 font-black text-emerald-300">#${r.player.number}</td>
           <td class="py-2.5 px-3">
-            <button type="button" onclick="openPlayerProfile('${escapeHtml(r.player.id)}')" class="font-bold text-white hover:underline text-left">${escapeHtml(r.player.name)}</button>
+            <button type="button" onclick="openPlayerProfile('${escapeHtml(r.player.id)}')" class="text-left hover:underline font-bold text-white">
+              ${escapeHtml(r.player.name)}
+            </button>
             <div class="text-[10px] text-slate-400">${escapeHtml(r.player.position)}</div>
           </td>
           <td class="py-2.5 px-2 text-center font-black text-emerald-300">${r.pts}</td>
           <td class="py-2.5 px-2 text-center font-black text-rose-300">${r.err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.serve_ace}/${r.serve_pos}/${r.serve_err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.atk_pt}/${r.atk_pos}/${r.atk_blk}/${r.atk_err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.blk_pt}/${r.blk_pos}/${r.blk_err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.set_perf}/${r.set_good}/${r.set_bad}/${r.set_err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.rec_perf}/${r.rec_good}/${r.rec_bad}/${r.rec_err}</td>
-          <td class="py-2.5 px-2 text-center font-mono text-[11px]">${r.def_pos}/${r.def_neg}</td>
-          <td class="py-2.5 px-3 text-right font-black ${r.index >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${r.index}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.serve_ace}/${r.serve_pos}/${r.serve_err}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.atk_pt}/${r.atk_pos}/${r.atk_blk}/${r.atk_err}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.blk_pt}/${r.blk_pos}/${r.blk_err}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.set_perf}/${r.set_good}/${r.set_bad}/${r.set_err}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.rec_perf}/${r.rec_good}/${r.rec_bad}/${r.rec_err}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.def_pos}/${r.def_neg}</td>
+          <td class="py-2.5 px-3 text-right font-mono font-black ${r.index >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${r.index}</td>
         </tr>
       `).join('');
     }
@@ -3188,31 +3208,83 @@
     function exportStatsCSV() {
       const team = getActiveTeam();
       if (!team) return;
-      const rows = computePlayerStatsFromEvents(team.players || [], appState.currentMatch.events || []);
-      const headers = ['Dorsal', 'Jugador', 'Puesto', 'Puntos', 'Errores', 'Indice'];
+      const rows = computePlayerStatsFromEvents(team.players || [], appState.currentMatch?.events || [])
+        .sort((a, b) => a.player.number - b.player.number);
+      const headers = ['Dorsal', 'Jugador', 'Puesto', 'Puntos', 'Errores', 'Saque_Ace', 'Saque_Pos', 'Saque_Err', 'Ataque_Pt', 'Ataque_Pos', 'Ataque_Blq', 'Ataque_Err', 'Bloqueo_Pt', 'Bloqueo_Pos', 'Bloqueo_Err', 'Armado_Perf', 'Armado_Pos', 'Armado_Neg', 'Armado_Err', 'Recep_Perf', 'Recep_Pos', 'Recep_Neg', 'Recep_Err', 'Defensa_Pos', 'Defensa_Neg', 'Indice'];
       const lines = [headers.join(',')];
-      rows.forEach(r => lines.push([r.player.number, `"${r.player.name}"`, r.player.position, r.pts, r.err, r.index].join(',')));
+      rows.forEach(r => {
+        lines.push([
+          r.player.number,
+          `"${String(r.player.name || '').replace(/"/g, '""')}"`,
+          `"${String(r.player.position || '')}"`,
+          r.pts, r.err,
+          r.serve_ace, r.serve_pos, r.serve_err,
+          r.atk_pt, r.atk_pos, r.atk_blk, r.atk_err,
+          r.blk_pt, r.blk_pos, r.blk_err,
+          r.set_perf, r.set_good, r.set_bad, r.set_err,
+          r.rec_perf, r.rec_good, r.rec_bad, r.rec_err,
+          r.def_pos, r.def_neg,
+          r.index
+        ].join(','));
+      });
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `estadisticas_${team.name.replace(/\s+/g, '_')}.csv`;
+      a.download = `estadisticas_${(team.name || 'plantel').replace(/\s+/g, '_')}_${appState.currentMatch?.date || 'partido'}.csv`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
+      showToast('Planilla CSV descargada.', 'success');
+    }
+
+    function updatePlayerNumberInTeam(teamId, playerId, rawNumber) {
+      const num = parseInt(rawNumber, 10);
+      if (!num || num < 1 || num > 99) {
+        return showToast('Ingresá un dorsal válido (1 a 99).', 'warning');
+      }
+      const team = (appState.teams || []).find(t => t.id === teamId);
+      const pl = team?.players.find(p => p.id === playerId);
+      if (!pl) return;
+      const conflict = team.players.find(p => p.id !== playerId && p.number === num);
+      pl.number = num;
+      team.players.sort((a, b) => a.number - b.number);
+      logAuditEvent('players', 'Cambio de Dorsal en Ficha', `${pl.name} ahora usa #${num} en ${team.name} (${team.category})`);
+      saveState();
+      renderAll();
+      openPlayerProfile(playerId);
+      showToast(
+        conflict
+          ? `Dorsal #${num} asignado en ${team.name} (${team.category}). Atención: también lo tiene ${conflict.name}.`
+          : `Dorsal #${num} actualizado en ${team.name} (${team.category}).`,
+        conflict ? 'warning' : 'success'
+      );
     }
 
     function openPlayerProfile(playerId) {
       const activeTeam = getActiveTeam();
       let player = activeTeam?.players.find(p => p.id === playerId);
-      const participatedTeams = [];
+      const assignments = [];
       (appState.teams || []).forEach(tm => {
         const found = (tm.players || []).find(p => p.id === playerId);
         if (found) {
           if (!player) player = found;
-          participatedTeams.push(`${tm.name} (#${found.number})`);
+          assignments.push({
+            teamId: tm.id,
+            teamName: tm.name,
+            category: tm.category || 'Sin cat.',
+            branch: tm.branch || '',
+            seasonYear: tm.seasonYear || '2026',
+            archived: Boolean(tm.archived),
+            number: found.number,
+            position: found.position || player.position || 'Punta'
+          });
         }
       });
       if (!player) return;
+
+      assignments.sort((a, b) => getCategoryRank(a.category) - getCategoryRank(b.category));
 
       const matchingSavedMatches = (appState.savedMatches || []).filter(sm =>
         (sm.events || []).some(e => e.playerId === player.id) ||
@@ -3234,10 +3306,36 @@
       });
       const baseTeam = activeTeam || appState.teams[0];
       const ageProfile = getAgeInSeason(player.birthDate, baseTeam?.seasonYear || new Date().getFullYear());
-      const teamsLabel = participatedTeams.length ? participatedTeams.join(' • ') : (baseTeam?.name || '');
+      const teamsLabel = assignments.length
+        ? assignments.map(a => `${a.teamName} • ${a.category} (#${a.number})`).join('  |  ')
+        : `${baseTeam?.name || ''} • ${baseTeam?.category || ''}`;
+      const headerNumbers = assignments.length > 1
+        ? assignments.map(a => `#${a.number} (${a.category})`).join(' / ')
+        : `#${player.number}`;
+
       document.getElementById('profile-modal-subtitle').textContent = `${teamsLabel} • ${player.position}${player.birthDate ? ` • Nac. ${player.birthDate.split('-').reverse().join('/')}${ageProfile !== null ? ` (${ageProfile} años)` : ''}` : ''}`;
-      document.getElementById('profile-modal-title').textContent = `#${player.number} ${player.name}`;
+      document.getElementById('profile-modal-title').textContent = `${headerNumbers} ${player.name}`;
       document.getElementById('profile-modal-content').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <div class="text-[10px] font-black uppercase tracking-wider text-sky-400">Categorías y Dorsales Asignados</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${assignments.map(a => `
+              <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-white truncate">${escapeHtml(a.teamName)} • <span class="text-emerald-300">${escapeHtml(a.category)}</span></div>
+                  <div class="text-[10px] text-slate-400">${escapeHtml(a.branch)} • Temp. ${escapeHtml(a.seasonYear)} • ${escapeHtml(a.position)}${a.archived ? ' • Archivado' : ''}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[10px] font-bold text-slate-400">#</span>
+                  <input type="number" min="1" max="99" value="${a.number}"
+                    onchange="updatePlayerNumberInTeam('${escapeHtml(a.teamId)}', '${escapeHtml(player.id)}', this.value)"
+                    title="Dorsal en ${escapeHtml(a.category)}"
+                    class="w-14 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-black text-emerald-300 text-center focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
         <div class="grid grid-cols-3 gap-2.5 text-center">
           <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">Puntos</div><div class="text-xl font-black text-emerald-300">${totalPts}</div></div>
           <div class="p-3 rounded-xl bg-slate-950 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">Errores</div><div class="text-xl font-black text-rose-300">${totalErr}</div></div>
