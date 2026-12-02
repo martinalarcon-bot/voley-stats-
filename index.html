@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.6</title>
+  <title>Vóley Stats Live • v1.2.7</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -168,7 +168,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.6
+            v1.2.7
           </span>
         </div>
       </div>
@@ -203,7 +203,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.6
+                v1.2.7
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -310,6 +310,17 @@
                 + Nuevo Plantel
               </button>
             </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-teams-filter-active" onclick="setTeamsArchiveFilter(false)"
+              class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              Activos
+            </button>
+            <button type="button" id="btn-teams-filter-archived" onclick="setTeamsArchiveFilter(true)"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
+              📦 Archivados (0)
+            </button>
           </div>
 
           <div id="new-team-form" class="hidden p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
@@ -733,7 +744,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.6';
+    const APP_VERSION = '1.2.7';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -742,6 +753,7 @@
 
     let expandedTournamentId = null;
     let expandedTeamId = null;
+    let showArchivedTeams = false;
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
     let auditFilter = 'all';
@@ -935,14 +947,16 @@
       if (!Array.isArray(st.teams) || !st.teams.length) st.teams = def.teams;
       st.teams.forEach(tm => {
         if (!tm.seasonYear) tm.seasonYear = '2026';
+        if (typeof tm.archived !== 'boolean') tm.archived = false;
         if (!Array.isArray(tm.players)) tm.players = [];
         tm.players.forEach(pl => {
           if (!POSITIONS.includes(pl.position)) pl.position = 'Punta';
           if (typeof pl.birthDate !== 'string') pl.birthDate = '';
         });
       });
-      if (!st.activeTeamId || !st.teams.some(t => t.id === st.activeTeamId)) {
-        st.activeTeamId = st.teams[0].id;
+      if (!st.activeTeamId || !st.teams.some(t => t.id === st.activeTeamId && !t.archived)) {
+        const firstActive = st.teams.find(t => !t.archived) || st.teams[0];
+        st.activeTeamId = firstActive ? firstActive.id : null;
       }
       if (!st.currentMatch || typeof st.currentMatch !== 'object') st.currentMatch = def.currentMatch;
       if (!Array.isArray(st.currentMatch.events)) st.currentMatch.events = [];
@@ -1016,7 +1030,62 @@
     }
 
     function getActiveTeam() {
-      return appState.teams.find(t => t.id === appState.activeTeamId) || appState.teams[0] || null;
+      return appState.teams.find(t => t.id === appState.activeTeamId) || appState.teams.find(t => !t.archived) || appState.teams[0] || null;
+    }
+
+    function getTeamClubTiraKey(teamName) {
+      const up = String(teamName || '').trim().toUpperCase();
+      const m = up.match(/^([A-ZÁÉÍÓÚÑ0-9]+)\s+(?:SUB[\s-]?\d+\s+|PRIMERA\s+|DIVISI[ÓO]N\s+DE\s+HONOR\s+|MAXI\s+|LIBRE\s+)?([A-D])(?:\s|$|[-_])/);
+      if (m) return `${m[1]} ${m[2]}`;
+      const tira = detectTeamTira(up);
+      const prefix = up.split(/\s+/)[0] || up;
+      return tira ? `${prefix} ${tira}` : prefix;
+    }
+
+    function compareTeamsSorted(a, b) {
+      const keyA = getTeamClubTiraKey(a.name);
+      const keyB = getTeamClubTiraKey(b.name);
+      const cmpTira = keyA.localeCompare(keyB, 'es', { sensitivity: 'base' });
+      if (cmpTira !== 0) return cmpTira;
+
+      const rankA = getCategoryRank(a.category);
+      const rankB = getCategoryRank(b.category);
+      if (rankA !== rankB) return rankA - rankB;
+
+      return String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' });
+    }
+
+    function getSortedTeams(includeArchived = false) {
+      return [...(appState.teams || [])]
+        .filter(t => includeArchived ? Boolean(t.archived) : !t.archived)
+        .sort(compareTeamsSorted);
+    }
+
+    function setTeamsArchiveFilter(showArchived) {
+      showArchivedTeams = Boolean(showArchived);
+      renderInicio();
+    }
+
+    function toggleTeamArchived(teamId) {
+      const team = appState.teams.find(t => t.id === teamId);
+      if (!team) return;
+      const nextArchived = !team.archived;
+      if (nextArchived && appState.teams.filter(t => !t.archived).length <= 1) {
+        return showToast('Debe quedar al menos un plantel activo.', 'warning');
+      }
+      team.archived = nextArchived;
+      if (team.archived && appState.activeTeamId === team.id) {
+        const nextActive = getSortedTeams(false)[0];
+        appState.activeTeamId = nextActive ? nextActive.id : null;
+      }
+      logAuditEvent(
+        'teams',
+        nextArchived ? 'Plantel Archivado' : 'Plantel Restaurado',
+        `${team.name} (${team.branch} • ${team.category} • Temp. ${team.seasonYear || '2026'})`
+      );
+      saveState();
+      renderAll();
+      showToast(nextArchived ? `Plantel "${team.name}" archivado.` : `Plantel "${team.name}" restaurado a activos.`, 'info');
     }
 
     /* ===================================================================== */
@@ -1312,11 +1381,32 @@
       }
 
       const teamsList = document.getElementById('teams-list');
+      const activeTeams = getSortedTeams(false);
+      const archivedTeams = getSortedTeams(true);
+
+      const btnAct = document.getElementById('btn-teams-filter-active');
+      const btnArc = document.getElementById('btn-teams-filter-archived');
+      if (btnAct && btnArc) {
+        btnAct.textContent = `Activos (${activeTeams.length})`;
+        btnArc.textContent = `📦 Archivados (${archivedTeams.length})`;
+        btnAct.className = !showArchivedTeams
+          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+        btnArc.className = showArchivedTeams
+          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+      }
+
+      const visibleTeams = showArchivedTeams ? archivedTeams : activeTeams;
+
       if (teamsList) {
+        if (!visibleTeams.length) {
+          teamsList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">${showArchivedTeams ? 'No hay planteles archivados.' : 'No hay planteles activos cargados.'}</div>`;
+        } else {
         const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'División de Honor', 'Maxi / Senior', 'Libre'];
-        teamsList.innerHTML = appState.teams.map(tm => {
+        teamsList.innerHTML = visibleTeams.map(tm => {
           const isOpen = expandedTeamId === tm.id;
-          const isActive = appState.activeTeamId === tm.id;
+          const isActive = appState.activeTeamId === tm.id && !tm.archived;
           const linkedIds = tm.tournamentIds || [];
           return `
             <div class="rounded-xl bg-slate-950/85 border ${isActive ? 'border-emerald-500/50' : 'border-slate-800'} overflow-hidden">
@@ -1325,16 +1415,24 @@
                   <div class="flex items-center gap-2">
                     <span class="text-sm font-black text-white truncate">${escapeHtml(tm.name)}</span>
                     ${isActive ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Activo</span>` : ''}
+                    ${tm.archived ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Archivado</span>` : ''}
                   </div>
                   <div class="text-[11px] text-slate-400 mt-0.5">
                     ${escapeHtml(tm.branch)} • ${escapeHtml(tm.category)} • Temp. ${escapeHtml(tm.seasonYear || '2026')} • ${(tm.players || []).length} jugadores
                   </div>
                 </button>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="openTeamInPrepartido('${escapeHtml(tm.id)}')"
-                    class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
-                    Abrir Plantel →
-                  </button>
+                  ${!tm.archived ? `
+                    <button type="button" onclick="openTeamInPrepartido('${escapeHtml(tm.id)}')"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
+                      Abrir Plantel →
+                    </button>
+                  ` : `
+                    <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
+                      class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-black">
+                      ♻️ Restaurar
+                    </button>
+                  `}
                   <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')"
                     class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
                     ${isOpen ? '▲' : '▼'}
@@ -1372,8 +1470,14 @@
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button type="button" onclick="deleteTeam('${escapeHtml(tm.id)}')"
-                      class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar Plantel</button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="toggleTeamArchived('${escapeHtml(tm.id)}')"
+                        class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
+                        ${tm.archived ? '♻️ Desarchivar' : '📦 Archivar Temporada'}
+                      </button>
+                      <button type="button" onclick="deleteTeam('${escapeHtml(tm.id)}')"
+                        class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
+                    </div>
                     <button type="button" onclick="saveTeamEdit('${escapeHtml(tm.id)}')"
                       class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black">Guardar Cambios</button>
                   </div>
@@ -1382,6 +1486,7 @@
             </div>
           `;
         }).join('');
+        }
       }
     }
 
@@ -1644,8 +1749,8 @@
       const yearInp = document.getElementById('rollover-target-year');
       if (!modal || !srcSel) return;
 
-      const targetId = preselectTeamId || appState.activeTeamId || appState.teams[0]?.id;
-      srcSel.innerHTML = appState.teams.map(t =>
+      const targetId = preselectTeamId || appState.activeTeamId || getSortedTeams(false)[0]?.id;
+      srcSel.innerHTML = getSortedTeams(false).map(t =>
         `<option value="${escapeHtml(t.id)}" ${t.id === targetId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.branch)} • ${escapeHtml(t.category)} • Temp. ${escapeHtml(t.seasonYear || '2026')})</option>`
       ).join('');
 
@@ -1686,7 +1791,7 @@
         return;
       }
 
-      const otherTeams = appState.teams.filter(t => t.id !== srcTeam.id);
+      const otherTeams = getSortedTeams(false).filter(t => t.id !== srcTeam.id);
 
       listEl.innerHTML = srcTeam.players.map(p => {
         const ageInTarget = getAgeInSeason(p.birthDate, targetYear);
@@ -2161,8 +2266,8 @@
 
       const teamSel = document.getElementById('prep-team-select');
       if (teamSel) {
-        teamSel.innerHTML = appState.teams.map(t =>
-          `<option value="${escapeHtml(t.id)}" ${t.id === team.id ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.branch)} ${escapeHtml(t.category)})</option>`
+        teamSel.innerHTML = getSortedTeams(false).map(t =>
+          `<option value="${escapeHtml(t.id)}" ${t.id === team.id ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.branch)} ${escapeHtml(t.category)} • ${escapeHtml(t.seasonYear || '2026')})</option>`
         ).join('');
       }
 
