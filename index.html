@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.9</title>
+  <title>Vóley Stats Live • v1.3.0</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.9
+            v1.3.0
           </span>
         </div>
       </div>
@@ -232,7 +232,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.9
+                v1.3.0
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -303,6 +303,25 @@
             <button type="button" onclick="toggleNewTournamentForm()"
               class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black transition">
               + Nuevo Torneo
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-tourneys-filter-all" onclick="setTourneysMainFilter('all')"
+              class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-sky-500/20 text-sky-300 border border-sky-500/40">
+              Todos
+            </button>
+            <button type="button" id="btn-tourneys-filter-verde" onclick="setTourneysMainFilter('verde')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              🟢 DBANF Verde
+            </button>
+            <button type="button" id="btn-tourneys-filter-blanca" onclick="setTourneysMainFilter('blanca')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              ⚪ DBANF Blanca
+            </button>
+            <button type="button" id="btn-tourneys-filter-mayores" onclick="setTourneysMainFilter('mayores')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
+              🏆 DBANF Mayores
             </button>
           </div>
 
@@ -790,7 +809,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.9';
+    const APP_VERSION = '1.3.0';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -799,6 +818,7 @@
 
     let expandedTournamentId = null;
     let expandedTeamId = null;
+    let tourneysMainFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores'
     let teamsMainFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores' | 'archived'
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
@@ -1129,6 +1149,37 @@
       renderInicio();
     }
 
+    function setTourneysMainFilter(filterKey) {
+      tourneysMainFilter = filterKey || 'all';
+      renderInicio();
+    }
+
+    function getTournamentMainGroups(tourney) {
+      const groups = new Set();
+      const upName = String(tourney?.name || '').toUpperCase();
+      if (/\bMAYORES\b/.test(upName) || /\bPRIMERA\b/.test(upName) || /\bHONOR\b/.test(upName) || /\bMAXI\b/.test(upName)) {
+        groups.add('mayores');
+      }
+      if (/\bVERDE\b/.test(upName) || /\bDBANF\s+A\b/.test(upName)) {
+        groups.add('verde');
+      }
+      if (/\bBLANCA\b/.test(upName) || /\bBLANCO\b/.test(upName) || /\bDBANF\s+B\b/.test(upName)) {
+        groups.add('blanca');
+      }
+      const linkedTeams = (appState.teams || []).filter(tm => (tm.tournamentIds || []).includes(tourney.id));
+      linkedTeams.forEach(tm => {
+        groups.add(getTeamMainGroup(tm));
+      });
+      if (!groups.size) groups.add('otros');
+      return Array.from(groups);
+    }
+
+    function getTournamentPrimaryGroup(tourney) {
+      const groups = getTournamentMainGroups(tourney);
+      const priority = ['verde', 'blanca', 'mayores', 'otros'];
+      return priority.find(k => groups.includes(k)) || 'otros';
+    }
+
     function toggleTeamArchived(teamId) {
       const team = appState.teams.find(t => t.id === teamId);
       if (!team) return;
@@ -1411,42 +1462,99 @@
       }
 
       const tourneyList = document.getElementById('tournaments-list');
+      const allTourneys = [...(appState.tournaments || [])].sort((a, b) => {
+        const gA = getTeamMainGroupMeta(getTournamentPrimaryGroup(a)).order;
+        const gB = getTeamMainGroupMeta(getTournamentPrimaryGroup(b)).order;
+        if (gA !== gB) return gA - gB;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' });
+      });
+
+      const tCountVerde = allTourneys.filter(t => getTournamentMainGroups(t).includes('verde')).length;
+      const tCountBlanca = allTourneys.filter(t => getTournamentMainGroups(t).includes('blanca')).length;
+      const tCountMayores = allTourneys.filter(t => getTournamentMainGroups(t).includes('mayores')).length;
+
+      const tFilterBtns = [
+        { id: 'btn-tourneys-filter-all', key: 'all', text: `Todos (${allTourneys.length})`, activeCls: 'bg-sky-500/20 text-sky-300 border border-sky-500/40' },
+        { id: 'btn-tourneys-filter-verde', key: 'verde', text: `🟢 DBANF Verde (${tCountVerde})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
+        { id: 'btn-tourneys-filter-blanca', key: 'blanca', text: `⚪ DBANF Blanca (${tCountBlanca})`, activeCls: 'bg-slate-200/20 text-white border border-slate-400/50' },
+        { id: 'btn-tourneys-filter-mayores', key: 'mayores', text: `🏆 DBANF Mayores (${tCountMayores})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' }
+      ];
+
+      tFilterBtns.forEach(fb => {
+        const el = document.getElementById(fb.id);
+        if (!el) return;
+        el.textContent = fb.text;
+        const isSelected = tourneysMainFilter === fb.key;
+        el.className = isSelected
+          ? `px-3 py-1.5 rounded-lg text-xs font-black transition ${fb.activeCls}`
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+      });
+
+      const visibleTourneys = allTourneys.filter(t =>
+        tourneysMainFilter === 'all' || getTournamentMainGroups(t).includes(tourneysMainFilter)
+      );
+
+      const renderTourneyCardHtml = (t) => {
+        const isOpen = expandedTournamentId === t.id;
+        const linkedTeams = appState.teams.filter(tm => (tm.tournamentIds || []).includes(t.id));
+        const tGroups = getTournamentMainGroups(t).filter(g => g !== 'otros');
+        return `
+          <div class="rounded-xl bg-slate-950/85 border ${isOpen ? 'border-sky-500/50' : 'border-slate-800'} overflow-hidden">
+            <button type="button" onclick="toggleTournamentExpand('${escapeHtml(t.id)}')"
+              class="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-900/60 transition">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-black text-white">${escapeHtml(t.name)}</span>
+                  ${tGroups.map(gk => {
+                    const gm = getTeamMainGroupMeta(gk);
+                    return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${gm.badgeCls}">${gm.label}</span>`;
+                  }).join('')}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Temporada ${escapeHtml(t.season)} • ${linkedTeams.length} plantel(es)</div>
+              </div>
+              <span class="text-xs font-bold text-sky-300 shrink-0">${isOpen ? '▲ Cerrar' : '▼ Desplegar'}</span>
+            </button>
+            ${isOpen ? `
+              <div class="p-3.5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-900/40">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input id="edit-t-name-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.name)}"
+                    class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                  <input id="edit-t-season-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.season)}"
+                    class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onclick="deleteTournament('${escapeHtml(t.id)}')"
+                    class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
+                  <button type="button" onclick="saveTournamentEdit('${escapeHtml(t.id)}')"
+                    class="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-black">Guardar Cambios</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      };
+
       if (tourneyList) {
-        if (!appState.tournaments.length) {
-          tourneyList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">No hay torneos cargados.</div>`;
-        } else {
-          tourneyList.innerHTML = appState.tournaments.map(t => {
-            const isOpen = expandedTournamentId === t.id;
-            const linkedTeams = appState.teams.filter(tm => (tm.tournamentIds || []).includes(t.id));
+        if (!visibleTourneys.length) {
+          tourneyList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">No hay torneos cargados en este filtro.</div>`;
+        } else if (tourneysMainFilter === 'all') {
+          const groupOrder = ['verde', 'blanca', 'mayores', 'otros'];
+          tourneyList.innerHTML = groupOrder.map(gKey => {
+            const items = visibleTourneys.filter(t => getTournamentPrimaryGroup(t) === gKey);
+            if (!items.length) return '';
+            const meta = getTeamMainGroupMeta(gKey);
             return `
-              <div class="rounded-xl bg-slate-950/85 border ${isOpen ? 'border-sky-500/50' : 'border-slate-800'} overflow-hidden">
-                <button type="button" onclick="toggleTournamentExpand('${escapeHtml(t.id)}')"
-                  class="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-900/60 transition">
-                  <div>
-                    <div class="text-sm font-black text-white">${escapeHtml(t.name)}</div>
-                    <div class="text-[11px] text-slate-400">Temporada ${escapeHtml(t.season)} • ${linkedTeams.length} plantel(es)</div>
-                  </div>
-                  <span class="text-xs font-bold text-sky-300">${isOpen ? '▲ Cerrar' : '▼ Desplegar'}</span>
-                </button>
-                ${isOpen ? `
-                  <div class="p-3.5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-900/40">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <input id="edit-t-name-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.name)}"
-                        class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                      <input id="edit-t-season-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.season)}"
-                        class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <button type="button" onclick="deleteTournament('${escapeHtml(t.id)}')"
-                        class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
-                      <button type="button" onclick="saveTournamentEdit('${escapeHtml(t.id)}')"
-                        class="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-black">Guardar Cambios</button>
-                    </div>
-                  </div>
-                ` : ''}
+              <div class="space-y-2 pt-1">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">${meta.label}</span>
+                  <span class="text-[10px] font-bold text-slate-500">${items.length} torneo(s)</span>
+                </div>
+                ${items.map(t => renderTourneyCardHtml(t)).join('')}
               </div>
             `;
           }).join('');
+        } else {
+          tourneyList.innerHTML = visibleTourneys.map(t => renderTourneyCardHtml(t)).join('');
         }
       }
 
