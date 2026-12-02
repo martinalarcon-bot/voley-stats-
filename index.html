@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.7</title>
+  <title>Vóley Stats Live • v1.2.8</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -157,6 +157,35 @@
     </div>
   </div>
 
+  <!-- MODAL BASE DE DATOS GLOBAL DE JUGADORES / UNIFICADOR DE DUPLICADOS -->
+  <div id="players-db-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 border border-slate-700 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Padrón Único del Club</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">🧬 Base de Datos de Jugadores y Duplicados</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Visualizá en qué categorías participa cada jugador y unificá los duplicados para que compartan un único ID histórico.</p>
+        </div>
+        <button type="button" onclick="closePlayersDatabaseModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/70">✕</button>
+      </div>
+
+      <div id="players-db-duplicates-banner"></div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="players-db-search" type="text" oninput="renderPlayersDatabaseModal()" placeholder="Buscar jugador por nombre, dorsal o plantel..."
+          class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-sky-500" />
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-200 cursor-pointer">
+          <input id="players-db-only-dups" type="checkbox" onchange="renderPlayersDatabaseModal()" class="accent-amber-500" />
+          Solo duplicados
+        </label>
+      </div>
+
+      <div id="players-db-summary" class="flex flex-wrap items-center gap-2 text-xs"></div>
+
+      <div id="players-db-list" class="space-y-2 max-h-[54vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
   <!-- PANTALLA DE LOGIN -->
   <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-[#0b1120] to-slate-950">
     <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6">
@@ -168,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.7
+            v1.2.8
           </span>
         </div>
       </div>
@@ -203,7 +232,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.7
+                v1.2.8
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -301,6 +330,11 @@
               <h2 class="text-lg font-black text-white">Planteles Cargados</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openPlayersDatabaseModal()"
+                class="relative px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-black transition">
+                🧬 Padrón / Duplicados
+                <span id="dup-players-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">0</span>
+              </button>
               <button type="button" onclick="openSeasonRolloverModal()"
                 class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-xs font-black transition">
                 🗓️ Pase de Temporada
@@ -744,7 +778,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.7';
+    const APP_VERSION = '1.2.8';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -1340,6 +1374,13 @@
     }
 
     function renderInicio() {
+      const dupGroups = findDuplicatePlayerGroups();
+      const dupBadge = document.getElementById('dup-players-badge');
+      if (dupBadge) {
+        dupBadge.textContent = String(dupGroups.length);
+        dupBadge.classList.toggle('hidden', dupGroups.length === 0);
+      }
+
       const tourneyList = document.getElementById('tournaments-list');
       if (tourneyList) {
         if (!appState.tournaments.length) {
@@ -1939,6 +1980,247 @@
     }
 
     /* ===================================================================== */
+    /* BASE DE DATOS GLOBAL DE JUGADORES Y UNIFICACIÓN DE DUPLICADOS         */
+    /* ===================================================================== */
+    function normalizePlayerKey(name) {
+      return String(name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function findExistingPlayerIdentity(name, branch) {
+      const key = normalizePlayerKey(name);
+      if (!key) return null;
+      for (const tm of (appState.teams || [])) {
+        if (branch && tm.branch && tm.branch !== branch) continue;
+        for (const pl of (tm.players || [])) {
+          if (normalizePlayerKey(pl.name) === key) {
+            return { id: pl.id, birthDate: pl.birthDate || '', position: pl.position || 'Punta' };
+          }
+        }
+      }
+      return null;
+    }
+
+    function buildGlobalPlayersRegistry() {
+      const byKey = new Map();
+      (appState.teams || []).forEach(tm => {
+        (tm.players || []).forEach(pl => {
+          const normName = normalizePlayerKey(pl.name);
+          if (!normName) return;
+          const groupKey = `${tm.branch || 'Masculino'}::${normName}`;
+          if (!byKey.has(groupKey)) {
+            byKey.set(groupKey, {
+              groupKey,
+              normName,
+              displayName: pl.name,
+              branch: tm.branch || 'Masculino',
+              appearances: [],
+              distinctIds: new Set()
+            });
+          }
+          const entry = byKey.get(groupKey);
+          entry.distinctIds.add(pl.id);
+          if (!entry.birthDate && pl.birthDate) entry.birthDate = pl.birthDate;
+          entry.appearances.push({
+            teamId: tm.id,
+            teamName: tm.name,
+            category: tm.category,
+            seasonYear: tm.seasonYear || '2026',
+            archived: Boolean(tm.archived),
+            playerId: pl.id,
+            number: pl.number,
+            position: pl.position,
+            birthDate: pl.birthDate || ''
+          });
+        });
+      });
+      return Array.from(byKey.values()).sort((a, b) => a.displayName.localeCompare(b.displayName, 'es', { sensitivity: 'base' }));
+    }
+
+    function findDuplicatePlayerGroups() {
+      return buildGlobalPlayersRegistry().filter(g => g.distinctIds.size > 1);
+    }
+
+    function openPlayersDatabaseModal() {
+      const modal = document.getElementById('players-db-modal');
+      if (!modal) return;
+      renderPlayersDatabaseModal();
+      modal.classList.remove('hidden');
+    }
+
+    function closePlayersDatabaseModal() {
+      document.getElementById('players-db-modal')?.classList.add('hidden');
+    }
+
+    function mergeDuplicateGroup(groupKey, silent = false) {
+      const registry = buildGlobalPlayersRegistry();
+      const group = registry.find(g => g.groupKey === groupKey);
+      if (!group || group.distinctIds.size <= 1) return false;
+
+      const canonicalId = group.appearances[0].playerId;
+      const oldIds = new Set(Array.from(group.distinctIds).filter(id => id !== canonicalId));
+      const sharedBirthDate = group.appearances.find(a => a.birthDate)?.birthDate || '';
+
+      (appState.teams || []).forEach(tm => {
+        (tm.players || []).forEach(pl => {
+          if (oldIds.has(pl.id)) {
+            pl.id = canonicalId;
+            if (!pl.birthDate && sharedBirthDate) pl.birthDate = sharedBirthDate;
+          } else if (pl.id === canonicalId && !pl.birthDate && sharedBirthDate) {
+            pl.birthDate = sharedBirthDate;
+          }
+        });
+      });
+
+      // Reasignar eventos históricos y snapshots de partidos guardados al ID unificado
+      (appState.savedMatches || []).forEach(sm => {
+        (sm.events || []).forEach(ev => {
+          if (oldIds.has(ev.playerId)) ev.playerId = canonicalId;
+        });
+        (sm.rosterSnapshot || []).forEach(rp => {
+          if (oldIds.has(rp.id)) rp.id = canonicalId;
+        });
+      });
+
+      if (appState.currentMatch) {
+        (appState.currentMatch.events || []).forEach(ev => {
+          if (oldIds.has(ev.playerId)) ev.playerId = canonicalId;
+        });
+        if (oldIds.has(appState.currentMatch.selectedPlayerId)) {
+          appState.currentMatch.selectedPlayerId = canonicalId;
+        }
+      }
+
+      if (!silent) {
+        logAuditEvent(
+          'players',
+          'Unificación de Jugador Duplicado',
+          `${group.displayName} (${group.branch}): ${oldIds.size + 1} fichas consolidadas en ID ${canonicalId}`
+        );
+        saveState();
+        renderAll();
+        renderPlayersDatabaseModal();
+        showToast(`ID unificado para ${group.displayName}.`, 'success');
+      }
+      return true;
+    }
+
+    function mergeAllDuplicates() {
+      const dups = findDuplicatePlayerGroups();
+      if (!dups.length) return;
+      let mergedCount = 0;
+      dups.forEach(g => {
+        if (mergeDuplicateGroup(g.groupKey, true)) mergedCount++;
+      });
+      logAuditEvent('players', 'Unificación Masiva de Duplicados', `${mergedCount} jugador(es) consolidados bajo un único ID`);
+      saveState();
+      renderAll();
+      renderPlayersDatabaseModal();
+      showToast(`Se unificaron ${mergedCount} jugador(es) duplicado(s).`, 'success');
+    }
+
+    function renderPlayersDatabaseModal() {
+      const listEl = document.getElementById('players-db-list');
+      const bannerEl = document.getElementById('players-db-duplicates-banner');
+      const summaryEl = document.getElementById('players-db-summary');
+      if (!listEl) return;
+
+      const query = normalizePlayerKey(document.getElementById('players-db-search')?.value || '');
+      const onlyDups = Boolean(document.getElementById('players-db-only-dups')?.checked);
+
+      const allGroups = buildGlobalPlayersRegistry();
+      const dupsCount = allGroups.filter(g => g.distinctIds.size > 1).length;
+      const multiCatCount = allGroups.filter(g => g.appearances.length > 1).length;
+
+      if (bannerEl) {
+        bannerEl.innerHTML = dupsCount > 0
+          ? `
+            <div class="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-amber-200">
+                <strong>⚠️ Se detectaron ${dupsCount} jugador(es) duplicado(s)</strong> cargados con distinto ID en múltiples categorías.
+              </div>
+              <button type="button" onclick="mergeAllDuplicates()"
+                class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">
+                🧬 Unificar Todos (${dupsCount})
+              </button>
+            </div>
+          `
+          : `
+            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 font-semibold">
+              ✓ Todos los jugadores del club tienen un ID único sin duplicados.
+            </div>
+          `;
+      }
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-bold">Jugadores únicos: ${allGroups.length}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold">En doble categoría: ${multiCatCount}</span>
+          <span class="px-2.5 py-1 rounded-lg ${dupsCount ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'bg-slate-900 border-slate-800 text-slate-400'} font-bold">IDs duplicados: ${dupsCount}</span>
+        `;
+      }
+
+      const filtered = allGroups.filter(g => {
+        if (onlyDups && g.distinctIds.size <= 1) return false;
+        if (!query) return true;
+        const inName = g.normName.includes(query);
+        const inTeams = g.appearances.some(a =>
+          normalizePlayerKey(a.teamName).includes(query) ||
+          normalizePlayerKey(a.category).includes(query) ||
+          String(a.number) === query
+        );
+        return inName || inTeams;
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-5 text-center rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">No se encontraron jugadores para el filtro aplicado.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(g => {
+        const isDup = g.distinctIds.size > 1;
+        const primaryId = g.appearances[0].playerId;
+        return `
+          <div class="p-3 rounded-xl bg-slate-950/85 border ${isDup ? 'border-amber-500/50' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-2.5">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs sm:text-sm font-black text-white">${escapeHtml(g.displayName)}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">${escapeHtml(g.branch)}</span>
+                ${isDup
+                  ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black">⚠️ ${g.distinctIds.size} IDs distintos</span>`
+                  : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">✓ ID Único</span>`}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${g.appearances.map(ap => `
+                  <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
+                    <strong class="text-emerald-300">#${ap.number}</strong> ${escapeHtml(ap.teamName)} (${escapeHtml(ap.category)} • ${escapeHtml(ap.seasonYear)})
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isDup ? `
+                <button type="button" onclick="mergeDuplicateGroup('${escapeHtml(g.groupKey)}')"
+                  class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">
+                  🧬 Unificar ID
+                </button>
+              ` : `
+                <button type="button" onclick="closePlayersDatabaseModal(); openPlayerProfile('${escapeHtml(primaryId)}')"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold">
+                  Ver Ficha →
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ===================================================================== */
     /* MÓDULO 2: PREPARTIDO                                                  */
     /* ===================================================================== */
     function selectActiveTeam(teamId) {
@@ -1974,22 +2256,28 @@
       if (!num || !name) return;
 
       const startersCount = team.players.filter(p => p.status === 'starter').length;
+      const existing = findExistingPlayerIdentity(name, team.branch);
+      const alreadyInThisTeam = existing && team.players.some(p => p.id === existing.id);
+      if (alreadyInThisTeam) {
+        return showToast(`${name} ya está cargado en este plantel.`, 'warning');
+      }
+
       team.players.push({
-        id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        id: existing ? existing.id : ('p_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
         number: num,
         name,
         position,
-        birthDate,
+        birthDate: birthDate || (existing ? existing.birthDate : ''),
         status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
       });
       team.players.sort((a, b) => a.number - b.number);
-      logAuditEvent('players', 'Alta de Jugador', `#${num} ${name} (${position}) en ${team.name}`);
+      logAuditEvent('players', 'Alta de Jugador', `#${num} ${name} (${position}) en ${team.name}${existing ? ' [ID unificado]' : ''}`);
       document.getElementById('add-player-num').value = '';
       document.getElementById('add-player-name').value = '';
       if (document.getElementById('add-player-birth')) document.getElementById('add-player-birth').value = '';
       saveState();
       renderAll();
-      showToast(`#${num} ${name} agregado.`, 'success');
+      showToast(existing ? `#${num} ${name} vinculado con su ID existente.` : `#${num} ${name} agregado.`, 'success');
     }
 
     function togglePlayerSelection(playerId) {
@@ -2235,27 +2523,33 @@
       commitCurrent();
 
       let added = 0;
+      let linkedExisting = 0;
       parsedEntries.forEach(entry => {
         if (!entry.number || !entry.name) return;
+        const existing = findExistingPlayerIdentity(entry.name, team.branch);
+        if (existing && team.players.some(p => p.id === existing.id)) {
+          return; // Ya existe en este mismo plantel
+        }
+        if (existing) linkedExisting++;
         const startersCount = team.players.filter(p => p.status === 'starter').length;
         team.players.push({
-          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 999999),
+          id: existing ? existing.id : ('p_' + Date.now() + '_' + Math.floor(Math.random() * 999999)),
           number: entry.number,
           name: entry.name,
           position: entry.position || 'Punta',
-          birthDate: entry.birthDate || '',
+          birthDate: entry.birthDate || (existing ? existing.birthDate : ''),
           status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
         });
         added++;
       });
 
       team.players.sort((a, b) => a.number - b.number);
-      logAuditEvent('players', 'Carga Masiva de Jugadores', `${added} jugador(es) importados en ${team.name} (${branch} • ${category})`);
+      logAuditEvent('players', 'Carga Masiva de Jugadores', `${added} jugador(es) importados en ${team.name} (${branch} • ${category})${linkedExisting ? ` • ${linkedExisting} vinculados por ID existente` : ''}`);
       document.getElementById('bulk-textarea').value = '';
       closeBulkModal();
       saveState();
       renderAll();
-      showToast(`${added} jugadores importados (${branch} • ${category}).`, 'success');
+      showToast(`${added} jugadores importados${linkedExisting ? ` (${linkedExisting} vinculados a ficha existente)` : ''}.`, 'success');
     }
 
     function renderPrepartido() {
@@ -2730,12 +3024,26 @@
     }
 
     function openPlayerProfile(playerId) {
-      const team = getActiveTeam();
-      const player = team?.players.find(p => p.id === playerId);
+      const activeTeam = getActiveTeam();
+      let player = activeTeam?.players.find(p => p.id === playerId);
+      const participatedTeams = [];
+      (appState.teams || []).forEach(tm => {
+        const found = (tm.players || []).find(p => p.id === playerId);
+        if (found) {
+          if (!player) player = found;
+          participatedTeams.push(`${tm.name} (#${found.number})`);
+        }
+      });
       if (!player) return;
+
+      const matchingSavedMatches = (appState.savedMatches || []).filter(sm =>
+        (sm.events || []).some(e => e.playerId === player.id) ||
+        (sm.rosterSnapshot || []).some(rp => rp.id === player.id)
+      );
+
       const sources = [
         { label: `En Vivo vs ${appState.currentMatch.opponent || 'Rival'}`, events: appState.currentMatch.events || [] },
-        ...(appState.savedMatches || []).filter(sm => sm.teamId === team.id).map(sm => ({ label: `${sm.date} vs ${sm.opponent}`, events: sm.events || [] }))
+        ...matchingSavedMatches.map(sm => ({ label: `${sm.date} • ${sm.teamName} vs ${sm.opponent}`, events: sm.events || [] }))
       ];
       let totalPts = 0, totalErr = 0, totalActions = 0;
       const breakdown = sources.map(src => {
@@ -2746,8 +3054,10 @@
         totalActions += count;
         return { label: src.label, stats };
       });
-      const ageProfile = getAgeInSeason(player.birthDate, team.seasonYear || new Date().getFullYear());
-      document.getElementById('profile-modal-subtitle').textContent = `${team.name} • ${player.position}${player.birthDate ? ` • Nac. ${player.birthDate.split('-').reverse().join('/')}${ageProfile !== null ? ` (${ageProfile} años)` : ''}` : ''}`;
+      const baseTeam = activeTeam || appState.teams[0];
+      const ageProfile = getAgeInSeason(player.birthDate, baseTeam?.seasonYear || new Date().getFullYear());
+      const teamsLabel = participatedTeams.length ? participatedTeams.join(' • ') : (baseTeam?.name || '');
+      document.getElementById('profile-modal-subtitle').textContent = `${teamsLabel} • ${player.position}${player.birthDate ? ` • Nac. ${player.birthDate.split('-').reverse().join('/')}${ageProfile !== null ? ` (${ageProfile} años)` : ''}` : ''}`;
       document.getElementById('profile-modal-title').textContent = `#${player.number} ${player.name}`;
       document.getElementById('profile-modal-content').innerHTML = `
         <div class="grid grid-cols-3 gap-2.5 text-center">
