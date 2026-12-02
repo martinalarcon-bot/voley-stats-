@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.2.4</title>
+  <title>Vóley Stats Live • v1.2.6</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -137,7 +137,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="text-slate-300 font-semibold">¿Todavía no creaste el plantel destino (ej. Sub-21 B)?</span>
-        <button type="button" onclick="closeSeasonRolloverModal(); toggleNewTeamForm(true);"
+        <button type="button" onclick="openNewTeamFromRollover()"
           class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold">
           + Crear Plantel Destino
         </button>
@@ -168,7 +168,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.2.4
+            v1.2.6
           </span>
         </div>
       </div>
@@ -203,7 +203,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.2.4
+                v1.2.6
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -313,15 +313,15 @@
           </div>
 
           <div id="new-team-form" class="hidden p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input id="new-team-name" type="text" placeholder="Nombre (ej. DBANF Sub-18 B)"
-                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
-              <select id="new-team-branch" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input id="new-team-name" type="text" placeholder="Nombre (ej. DBANF Sub-21 B)"
+                class="sm:col-span-5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+              <select id="new-team-branch" class="sm:col-span-3 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
                 <option value="Masculino">Masculino</option>
                 <option value="Femenino">Femenino</option>
                 <option value="Mixto">Mixto</option>
               </select>
-              <select id="new-team-category" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+              <select id="new-team-category" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
                 <option value="Sub-12">Sub-12</option>
                 <option value="Sub-13">Sub-13</option>
                 <option value="Sub-14">Sub-14</option>
@@ -334,6 +334,8 @@
                 <option value="Maxi / Senior">Maxi / Senior</option>
                 <option value="Libre">Libre</option>
               </select>
+              <input id="new-team-year" type="number" min="2020" max="2040" value="2026" placeholder="Año (2027)" title="Temporada / Año del plantel"
+                class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
             </div>
             <div class="flex justify-end gap-2">
               <button type="button" onclick="toggleNewTeamForm(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
@@ -731,7 +733,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.2.4';
+    const APP_VERSION = '1.2.6';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -754,53 +756,53 @@
       {
         title: 'Saque',
         actions: [
-          { code: 'serve_ace', label: 'Ace / Punto (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'serve_ace', label: 'Ace (#)', sub: '+1 Punto directo', pts: 1, err: 0, tone: 'emerald' },
           { code: 'serve_pos', label: 'Saque Positivo (+)', sub: 'Dificulta recepción', pts: 0, err: 0, tone: 'sky' },
-          { code: 'serve_err', label: 'Error de Saque (E)', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
+          { code: 'serve_err', label: 'Error Saque (E)', sub: '+1 Punto rival', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Ataque / Remate',
         actions: [
-          { code: 'atk_pt', label: 'Punto Ataque (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'atk_pos', label: 'Ataque Continúa (+)', sub: 'Defendido por rival', pts: 0, err: 0, tone: 'sky' },
-          { code: 'atk_blk', label: 'Bloqueado (B)', sub: '+1 Rival', pts: 0, err: 1, tone: 'amber' },
-          { code: 'atk_err', label: 'Error Ataque (E)', sub: 'Fuera / Red (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
+          { code: 'atk_pt', label: 'Punto Ataque (#)', sub: '+1 Punto remate', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'atk_pos', label: 'Continúa (+)', sub: 'En juego / defensa', pts: 0, err: 0, tone: 'sky' },
+          { code: 'atk_blk', label: 'Bloqueado (B)', sub: '+1 Punto rival', pts: 0, err: 1, tone: 'amber' },
+          { code: 'atk_err', label: 'Error Ataque (E)', sub: 'Fuera / Red (+1 rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Bloqueo',
         actions: [
-          { code: 'blk_pt', label: 'Punto Bloqueo (#)', sub: '+1 Punto', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'blk_pos', label: 'Toque / Amortigua (+)', sub: 'Continúa jugada', pts: 0, err: 0, tone: 'sky' },
-          { code: 'blk_err', label: 'Error Bloqueo (E)', sub: 'Red / Fuera (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
+          { code: 'blk_pt', label: 'Punto Bloqueo (#)', sub: '+1 Punto bloqueo', pts: 1, err: 0, tone: 'emerald' },
+          { code: 'blk_pos', label: 'Toque / Amortigua (+)', sub: 'Frena ataque', pts: 0, err: 0, tone: 'sky' },
+          { code: 'blk_err', label: 'Error Bloqueo (E)', sub: 'Red / Fuera (+1 rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Armado / Levantada',
         actions: [
-          { code: 'set_perf', label: 'Armado Perfecto (#)', sub: 'Deja sin bloqueo', pts: 0, err: 0, tone: 'emerald' },
-          { code: 'set_good', label: 'Armado Positivo (+)', sub: 'Buena opción ataque', pts: 0, err: 0, tone: 'sky' },
-          { code: 'set_bad', label: 'Armado Impreciso (-)', sub: 'Exige al atacante', pts: 0, err: 0, tone: 'amber' },
-          { code: 'set_err', label: 'Error / Doble (E)', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
+          { code: 'set_perf', label: 'Armado Perfecto (#)', sub: 'Deja sin bloqueo / 1v1', pts: 0, err: 0, tone: 'emerald' },
+          { code: 'set_good', label: 'Armado Positivo (+)', sub: 'Permite ataque cómodo', pts: 0, err: 0, tone: 'sky' },
+          { code: 'set_bad', label: 'Armado Negativo (-)', sub: 'Incómodo / vendido', pts: 0, err: 0, tone: 'amber' },
+          { code: 'set_err', label: 'Error Armado (E)', sub: 'Doble / Retención (+1 rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Recepción',
         actions: [
-          { code: 'rec_perf', label: 'Recepción Doble + (#)', sub: 'Ideal al armador', pts: 0, err: 0, tone: 'emerald' },
-          { code: 'rec_good', label: 'Recepción Positiva (+)', sub: 'Permite jugar', pts: 0, err: 0, tone: 'sky' },
-          { code: 'rec_bad', label: 'Recepción Negativa (-)', sub: 'Bola vendida', pts: 0, err: 0, tone: 'amber' },
-          { code: 'rec_err', label: 'Error Recepción (E)', sub: 'Ace rival (+1 Rival)', pts: 0, err: 1, tone: 'rose' }
+          { code: 'rec_perf', label: 'Recepción Doble + (#)', sub: 'Perfecta al armador', pts: 0, err: 0, tone: 'emerald' },
+          { code: 'rec_good', label: 'Recepción Positiva (+)', sub: 'Permite primer tiempo', pts: 0, err: 0, tone: 'sky' },
+          { code: 'rec_bad', label: 'Recepción Negativa (-)', sub: 'Bola vendida / alta', pts: 0, err: 0, tone: 'amber' },
+          { code: 'rec_err', label: 'Error Recepción (E)', sub: 'Ace rival (+1 rival)', pts: 0, err: 1, tone: 'rose' }
         ]
       },
       {
         title: 'Defensa & Equipo',
         actions: [
-          { code: 'def_pos', label: 'Defensa Positiva (+)', sub: 'Levanta remate', pts: 0, err: 0, tone: 'sky' },
-          { code: 'def_neg', label: 'Defensa sin control (-)', sub: 'No se recupera', pts: 0, err: 0, tone: 'amber' },
-          { code: 'opp_err', label: 'Error del Rival', sub: '+1 Punto nuestro', pts: 1, err: 0, tone: 'emerald' },
-          { code: 'team_fault', label: 'Falta / Rotación', sub: '+1 Rival', pts: 0, err: 1, tone: 'rose' }
+          { code: 'def_pos', label: 'Defensa Positiva (+)', sub: 'Recupera ataque rival', pts: 0, err: 0, tone: 'emerald' },
+          { code: 'def_neg', label: 'Defensa Negativa (-)', sub: 'No controla', pts: 0, err: 0, tone: 'amber' },
+          { code: 'opp_err', label: 'Error Rival (+1)', sub: 'Punto por error rival', pts: 1, err: 0, tone: 'sky' },
+          { code: 'team_fault', label: 'Falta / Rotación (E)', sub: '+1 Punto rival', pts: 0, err: 1, tone: 'rose' }
         ]
       }
     ];
@@ -1159,20 +1161,34 @@
       }, 'Eliminar', true);
     }
 
-    function toggleNewTeamForm(forceState = null) {
+    function toggleNewTeamForm(forceState = null, presetYear = null) {
       const form = document.getElementById('new-team-form');
       if (!form) return;
       if (typeof forceState === 'boolean') form.classList.toggle('hidden', !forceState);
       else form.classList.toggle('hidden');
+      const yearInp = document.getElementById('new-team-year');
+      if (yearInp && !form.classList.contains('hidden')) {
+        yearInp.value = presetYear || String(new Date().getFullYear());
+      }
+    }
+
+    function openNewTeamFromRollover() {
+      const targetYear = (document.getElementById('rollover-target-year')?.value || '').trim() || '2027';
+      closeSeasonRolloverModal();
+      toggleNewTeamForm(true, targetYear);
+      document.getElementById('new-team-name')?.focus();
+      showToast(`Creando plantel destino para la temporada ${targetYear}.`, 'info');
     }
 
     function createTeam() {
       const nameInp = document.getElementById('new-team-name');
       const branchSel = document.getElementById('new-team-branch');
       const catSel = document.getElementById('new-team-category');
+      const yearInp = document.getElementById('new-team-year');
       const name = (nameInp?.value || '').trim();
       const branch = branchSel?.value || 'Masculino';
       const category = catSel?.value || 'Sub-18';
+      const seasonYear = (yearInp?.value || '').trim() || String(new Date().getFullYear());
       if (!name) return showToast('Ingresá el nombre del plantel.', 'warning');
 
       const defaultTourneyId = appState.tournaments[0]?.id;
@@ -1181,19 +1197,19 @@
         name,
         branch,
         category,
-        seasonYear: String(new Date().getFullYear()),
+        seasonYear,
         tournamentIds: defaultTourneyId ? [defaultTourneyId] : [],
         players: []
       };
       appState.teams.push(newTeam);
       appState.activeTeamId = newTeam.id;
       expandedTeamId = newTeam.id;
-      logAuditEvent('teams', 'Alta de Plantel', `${name} (${branch} • ${category})`);
+      logAuditEvent('teams', 'Alta de Plantel', `${name} (${branch} • ${category} • Temp. ${seasonYear})`);
       if (nameInp) nameInp.value = '';
       toggleNewTeamForm(false);
       saveState();
       renderAll();
-      showToast(`Plantel "${name}" creado.`, 'success');
+      showToast(`Plantel "${name}" (${seasonYear}) creado.`, 'success');
     }
 
     function toggleTeamExpand(teamId) {
@@ -1220,11 +1236,13 @@
       const nameVal = (document.getElementById(`edit-team-name-${teamId}`)?.value || '').trim();
       const branchVal = document.getElementById(`edit-team-branch-${teamId}`)?.value || team.branch;
       const catVal = document.getElementById(`edit-team-cat-${teamId}`)?.value || team.category;
+      const yearVal = (document.getElementById(`edit-team-year-${teamId}`)?.value || '').trim();
       if (!nameVal) return showToast('El nombre del plantel no puede estar vacío.', 'warning');
       team.name = nameVal;
       team.branch = branchVal;
       team.category = catVal;
-      logAuditEvent('teams', 'Modificación de Plantel', `${team.name} (${team.branch} • ${team.category})`);
+      team.seasonYear = yearVal || team.seasonYear || '2026';
+      logAuditEvent('teams', 'Modificación de Plantel', `${team.name} (${team.branch} • ${team.category} • Temp. ${team.seasonYear})`);
       saveState();
       renderAll();
       showToast('Plantel actualizado.', 'success');
@@ -1325,15 +1343,17 @@
               </div>
               ${isOpen ? `
                 <div class="p-3.5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-900/40">
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <input id="edit-team-name-${escapeHtml(tm.id)}" type="text" value="${escapeHtml(tm.name)}"
-                      class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                    <select id="edit-team-branch-${escapeHtml(tm.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                      class="sm:col-span-5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                    <select id="edit-team-branch-${escapeHtml(tm.id)}" class="sm:col-span-3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
                       ${['Masculino', 'Femenino', 'Mixto'].map(b => `<option value="${b}" ${tm.branch === b ? 'selected' : ''}>${b}</option>`).join('')}
                     </select>
-                    <select id="edit-team-cat-${escapeHtml(tm.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                    <select id="edit-team-cat-${escapeHtml(tm.id)}" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
                       ${categories.map(c => `<option value="${c}" ${tm.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                     </select>
+                    <input id="edit-team-year-${escapeHtml(tm.id)}" type="number" min="2020" max="2040" value="${escapeHtml(tm.seasonYear || '2026')}" title="Año / Temporada"
+                      class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
                   </div>
                   <div>
                     <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Torneos vinculados a este plantel:</div>
