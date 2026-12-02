@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.0</title>
+  <title>Vóley Stats Live • v1.3.1</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.0
+            v1.3.1
           </span>
         </div>
       </div>
@@ -230,9 +230,10 @@
           <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl shrink-0">🏐</div>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.0
+                v1.3.1
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -306,24 +307,7 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="btn-tourneys-filter-all" onclick="setTourneysMainFilter('all')"
-              class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-sky-500/20 text-sky-300 border border-sky-500/40">
-              Todos
-            </button>
-            <button type="button" id="btn-tourneys-filter-verde" onclick="setTourneysMainFilter('verde')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              🟢 DBANF Verde
-            </button>
-            <button type="button" id="btn-tourneys-filter-blanca" onclick="setTourneysMainFilter('blanca')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              ⚪ DBANF Blanca
-            </button>
-            <button type="button" id="btn-tourneys-filter-mayores" onclick="setTourneysMainFilter('mayores')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              🏆 DBANF Mayores
-            </button>
-          </div>
+          <div id="tourneys-season-filters" class="flex flex-wrap items-center gap-1.5"></div>
 
           <div id="new-tournament-form" class="hidden p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -365,28 +349,7 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="btn-teams-filter-all" onclick="setTeamsMainFilter('all')"
-              class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-              Todos
-            </button>
-            <button type="button" id="btn-teams-filter-verde" onclick="setTeamsMainFilter('verde')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              🟢 DBANF Verde
-            </button>
-            <button type="button" id="btn-teams-filter-blanca" onclick="setTeamsMainFilter('blanca')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              ⚪ DBANF Blanca
-            </button>
-            <button type="button" id="btn-teams-filter-mayores" onclick="setTeamsMainFilter('mayores')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white">
-              🏆 DBANF Mayores
-            </button>
-            <button type="button" id="btn-teams-filter-archived" onclick="setTeamsMainFilter('archived')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
-              📦 Archivados (0)
-            </button>
-          </div>
+          <div id="teams-season-filters" class="flex flex-wrap items-center gap-1.5"></div>
 
           <div id="new-team-form" class="hidden p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -809,7 +772,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.3.1';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -818,8 +781,8 @@
 
     let expandedTournamentId = null;
     let expandedTeamId = null;
-    let tourneysMainFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores'
-    let teamsMainFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores' | 'archived'
+    let tourneysSeasonFilter = 'all'; // 'all' | '2026' | '2027' | ...
+    let teamsSeasonFilter = 'all'; // 'all' | '2026' | '2027' | ... | 'archived'
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
     let auditFilter = 'all';
@@ -1144,40 +1107,38 @@
         .sort(compareTeamsSorted);
     }
 
-    function setTeamsMainFilter(filterKey) {
-      teamsMainFilter = filterKey || 'all';
-      renderInicio();
+    function normalizeSeasonLabel(rawSeason, fallback = '2026') {
+      const clean = String(rawSeason ?? '').trim();
+      return clean || fallback;
     }
 
-    function setTourneysMainFilter(filterKey) {
-      tourneysMainFilter = filterKey || 'all';
-      renderInicio();
+    function compareSeasonLabelsDesc(a, b) {
+      const sa = normalizeSeasonLabel(a);
+      const sb = normalizeSeasonLabel(b);
+      const numA = parseInt(sa, 10);
+      const numB = parseInt(sb, 10);
+      if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+        return numB - numA;
+      }
+      return sb.localeCompare(sa, 'es', { sensitivity: 'base' });
     }
 
-    function getTournamentMainGroups(tourney) {
-      const groups = new Set();
-      const upName = String(tourney?.name || '').toUpperCase();
-      if (/\bMAYORES\b/.test(upName) || /\bPRIMERA\b/.test(upName) || /\bHONOR\b/.test(upName) || /\bMAXI\b/.test(upName)) {
-        groups.add('mayores');
-      }
-      if (/\bVERDE\b/.test(upName) || /\bDBANF\s+A\b/.test(upName)) {
-        groups.add('verde');
-      }
-      if (/\bBLANCA\b/.test(upName) || /\bBLANCO\b/.test(upName) || /\bDBANF\s+B\b/.test(upName)) {
-        groups.add('blanca');
-      }
-      const linkedTeams = (appState.teams || []).filter(tm => (tm.tournamentIds || []).includes(tourney.id));
-      linkedTeams.forEach(tm => {
-        groups.add(getTeamMainGroup(tm));
+    function getAvailableSeasons(items, field) {
+      const set = new Set();
+      (items || []).forEach(it => {
+        set.add(normalizeSeasonLabel(it?.[field], '2026'));
       });
-      if (!groups.size) groups.add('otros');
-      return Array.from(groups);
+      return Array.from(set).sort(compareSeasonLabelsDesc);
     }
 
-    function getTournamentPrimaryGroup(tourney) {
-      const groups = getTournamentMainGroups(tourney);
-      const priority = ['verde', 'blanca', 'mayores', 'otros'];
-      return priority.find(k => groups.includes(k)) || 'otros';
+    function setTeamsSeasonFilter(filterKey) {
+      teamsSeasonFilter = filterKey || 'all';
+      renderInicio();
+    }
+
+    function setTourneysSeasonFilter(filterKey) {
+      tourneysSeasonFilter = filterKey || 'all';
+      renderInicio();
     }
 
     function toggleTeamArchived(teamId) {
@@ -1463,41 +1424,45 @@
 
       const tourneyList = document.getElementById('tournaments-list');
       const allTourneys = [...(appState.tournaments || [])].sort((a, b) => {
-        const gA = getTeamMainGroupMeta(getTournamentPrimaryGroup(a)).order;
-        const gB = getTeamMainGroupMeta(getTournamentPrimaryGroup(b)).order;
-        if (gA !== gB) return gA - gB;
+        const sCmp = compareSeasonLabelsDesc(a.season, b.season);
+        if (sCmp !== 0) return sCmp;
         return String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' });
       });
 
-      const tCountVerde = allTourneys.filter(t => getTournamentMainGroups(t).includes('verde')).length;
-      const tCountBlanca = allTourneys.filter(t => getTournamentMainGroups(t).includes('blanca')).length;
-      const tCountMayores = allTourneys.filter(t => getTournamentMainGroups(t).includes('mayores')).length;
+      const tourneySeasons = getAvailableSeasons(allTourneys, 'season');
+      if (tourneysSeasonFilter !== 'all' && !tourneySeasons.includes(tourneysSeasonFilter)) {
+        tourneysSeasonFilter = 'all';
+      }
 
-      const tFilterBtns = [
-        { id: 'btn-tourneys-filter-all', key: 'all', text: `Todos (${allTourneys.length})`, activeCls: 'bg-sky-500/20 text-sky-300 border border-sky-500/40' },
-        { id: 'btn-tourneys-filter-verde', key: 'verde', text: `🟢 DBANF Verde (${tCountVerde})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
-        { id: 'btn-tourneys-filter-blanca', key: 'blanca', text: `⚪ DBANF Blanca (${tCountBlanca})`, activeCls: 'bg-slate-200/20 text-white border border-slate-400/50' },
-        { id: 'btn-tourneys-filter-mayores', key: 'mayores', text: `🏆 DBANF Mayores (${tCountMayores})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' }
-      ];
-
-      tFilterBtns.forEach(fb => {
-        const el = document.getElementById(fb.id);
-        if (!el) return;
-        el.textContent = fb.text;
-        const isSelected = tourneysMainFilter === fb.key;
-        el.className = isSelected
-          ? `px-3 py-1.5 rounded-lg text-xs font-black transition ${fb.activeCls}`
+      const tourneyFilterWrap = document.getElementById('tourneys-season-filters');
+      if (tourneyFilterWrap) {
+        const allBtnCls = tourneysSeasonFilter === 'all'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-sky-500/20 text-sky-300 border border-sky-500/40'
           : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
-      });
+
+        const seasonBtnsHtml = tourneySeasons.map(yr => {
+          const cnt = allTourneys.filter(t => normalizeSeasonLabel(t.season) === yr).length;
+          const active = tourneysSeasonFilter === yr;
+          const cls = active
+            ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-sky-500/20 text-sky-300 border border-sky-500/40'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white';
+          return `<button type="button" onclick="setTourneysSeasonFilter('${escapeHtml(yr)}')" class="${cls}">📅 Temp. ${escapeHtml(yr)} (${cnt})</button>`;
+        }).join('');
+
+        tourneyFilterWrap.innerHTML = `
+          <button type="button" onclick="setTourneysSeasonFilter('all')" class="${allBtnCls}">Todas (${allTourneys.length})</button>
+          ${seasonBtnsHtml}
+        `;
+      }
 
       const visibleTourneys = allTourneys.filter(t =>
-        tourneysMainFilter === 'all' || getTournamentMainGroups(t).includes(tourneysMainFilter)
+        tourneysSeasonFilter === 'all' || normalizeSeasonLabel(t.season) === tourneysSeasonFilter
       );
 
       const renderTourneyCardHtml = (t) => {
         const isOpen = expandedTournamentId === t.id;
         const linkedTeams = appState.teams.filter(tm => (tm.tournamentIds || []).includes(t.id));
-        const tGroups = getTournamentMainGroups(t).filter(g => g !== 'otros');
+        const yrLabel = normalizeSeasonLabel(t.season);
         return `
           <div class="rounded-xl bg-slate-950/85 border ${isOpen ? 'border-sky-500/50' : 'border-slate-800'} overflow-hidden">
             <button type="button" onclick="toggleTournamentExpand('${escapeHtml(t.id)}')"
@@ -1505,12 +1470,9 @@
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-sm font-black text-white">${escapeHtml(t.name)}</span>
-                  ${tGroups.map(gk => {
-                    const gm = getTeamMainGroupMeta(gk);
-                    return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${gm.badgeCls}">${gm.label}</span>`;
-                  }).join('')}
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-sky-500/15 text-sky-300 border-sky-500/35">Temp. ${escapeHtml(yrLabel)}</span>
                 </div>
-                <div class="text-[11px] text-slate-400 mt-0.5">Temporada ${escapeHtml(t.season)} • ${linkedTeams.length} plantel(es)</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Temporada ${escapeHtml(yrLabel)} • ${linkedTeams.length} plantel(es)</div>
               </div>
               <span class="text-xs font-bold text-sky-300 shrink-0">${isOpen ? '▲ Cerrar' : '▼ Desplegar'}</span>
             </button>
@@ -1519,7 +1481,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input id="edit-t-name-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.name)}"
                     class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-                  <input id="edit-t-season-${escapeHtml(t.id)}" type="text" value="${escapeHtml(t.season)}"
+                  <input id="edit-t-season-${escapeHtml(t.id)}" type="text" value="${escapeHtml(yrLabel)}"
                     class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1536,17 +1498,15 @@
 
       if (tourneyList) {
         if (!visibleTourneys.length) {
-          tourneyList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">No hay torneos cargados en este filtro.</div>`;
-        } else if (tourneysMainFilter === 'all') {
-          const groupOrder = ['verde', 'blanca', 'mayores', 'otros'];
-          tourneyList.innerHTML = groupOrder.map(gKey => {
-            const items = visibleTourneys.filter(t => getTournamentPrimaryGroup(t) === gKey);
+          tourneyList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">No hay torneos cargados en esta temporada.</div>`;
+        } else if (tourneysSeasonFilter === 'all') {
+          tourneyList.innerHTML = tourneySeasons.map(yr => {
+            const items = visibleTourneys.filter(t => normalizeSeasonLabel(t.season) === yr);
             if (!items.length) return '';
-            const meta = getTeamMainGroupMeta(gKey);
             return `
               <div class="space-y-2 pt-1">
                 <div class="flex items-center justify-between px-1">
-                  <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">${meta.label}</span>
+                  <span class="text-[11px] font-black uppercase tracking-wider text-sky-300">📅 Temporada ${escapeHtml(yr)}</span>
                   <span class="text-[10px] font-bold text-slate-500">${items.length} torneo(s)</span>
                 </div>
                 ${items.map(t => renderTourneyCardHtml(t)).join('')}
@@ -1561,50 +1521,62 @@
       const teamsList = document.getElementById('teams-list');
       const activeTeams = getSortedTeams(false);
       const archivedTeams = getSortedTeams(true);
+      const teamSeasons = getAvailableSeasons(activeTeams, 'seasonYear');
 
-      const countVerde = activeTeams.filter(t => getTeamMainGroup(t) === 'verde').length;
-      const countBlanca = activeTeams.filter(t => getTeamMainGroup(t) === 'blanca').length;
-      const countMayores = activeTeams.filter(t => getTeamMainGroup(t) === 'mayores').length;
+      if (teamsSeasonFilter !== 'all' && teamsSeasonFilter !== 'archived' && !teamSeasons.includes(teamsSeasonFilter)) {
+        teamsSeasonFilter = 'all';
+      }
 
-      const filterBtns = [
-        { id: 'btn-teams-filter-all', key: 'all', text: `Todos (${activeTeams.length})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
-        { id: 'btn-teams-filter-verde', key: 'verde', text: `🟢 DBANF Verde (${countVerde})`, activeCls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' },
-        { id: 'btn-teams-filter-blanca', key: 'blanca', text: `⚪ DBANF Blanca (${countBlanca})`, activeCls: 'bg-slate-200/20 text-white border border-slate-400/50' },
-        { id: 'btn-teams-filter-mayores', key: 'mayores', text: `🏆 DBANF Mayores (${countMayores})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' },
-        { id: 'btn-teams-filter-archived', key: 'archived', text: `📦 Archivados (${archivedTeams.length})`, activeCls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' }
-      ];
-
-      filterBtns.forEach(fb => {
-        const el = document.getElementById(fb.id);
-        if (!el) return;
-        el.textContent = fb.text;
-        const isSelected = teamsMainFilter === fb.key;
-        el.className = isSelected
-          ? `px-3 py-1.5 rounded-lg text-xs font-black transition ${fb.activeCls}`
+      const teamFilterWrap = document.getElementById('teams-season-filters');
+      if (teamFilterWrap) {
+        const allBtnCls = teamsSeasonFilter === 'all'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
           : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
-      });
 
-      const visibleTeams = teamsMainFilter === 'archived'
+        const seasonBtnsHtml = teamSeasons.map(yr => {
+          const cnt = activeTeams.filter(t => normalizeSeasonLabel(t.seasonYear) === yr).length;
+          const active = teamsSeasonFilter === yr;
+          const cls = active
+            ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-300 border border-slate-800 hover:text-white';
+          return `<button type="button" onclick="setTeamsSeasonFilter('${escapeHtml(yr)}')" class="${cls}">📅 Temp. ${escapeHtml(yr)} (${cnt})</button>`;
+        }).join('');
+
+        const archActive = teamsSeasonFilter === 'archived';
+        const archCls = archActive
+          ? 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+
+        teamFilterWrap.innerHTML = `
+          <button type="button" onclick="setTeamsSeasonFilter('all')" class="${allBtnCls}">Todas (${activeTeams.length})</button>
+          ${seasonBtnsHtml}
+          <button type="button" onclick="setTeamsSeasonFilter('archived')" class="${archCls}">📦 Archivados (${archivedTeams.length})</button>
+        `;
+      }
+
+      const visibleTeams = teamsSeasonFilter === 'archived'
         ? archivedTeams
-        : activeTeams.filter(t => teamsMainFilter === 'all' || getTeamMainGroup(t) === teamsMainFilter);
+        : activeTeams.filter(t => teamsSeasonFilter === 'all' || normalizeSeasonLabel(t.seasonYear) === teamsSeasonFilter);
 
       const renderTeamCardHtml = (tm, categories) => {
         const isOpen = expandedTeamId === tm.id;
         const isActive = appState.activeTeamId === tm.id && !tm.archived;
         const linkedIds = tm.tournamentIds || [];
         const grpMeta = getTeamMainGroupMeta(getTeamMainGroup(tm));
+        const yrLabel = normalizeSeasonLabel(tm.seasonYear);
         return `
           <div class="rounded-xl bg-slate-950/85 border ${isActive ? 'border-emerald-500/50' : 'border-slate-800'} overflow-hidden">
             <div class="p-3.5 flex flex-wrap items-center justify-between gap-2">
               <button type="button" onclick="toggleTeamExpand('${escapeHtml(tm.id)}')" class="text-left flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-sm font-black text-white truncate">${escapeHtml(tm.name)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/35">Temp. ${escapeHtml(yrLabel)}</span>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${grpMeta.badgeCls}">${grpMeta.label}</span>
                   ${isActive ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Activo</span>` : ''}
                   ${tm.archived ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Archivado</span>` : ''}
                 </div>
                 <div class="text-[11px] text-slate-400 mt-0.5">
-                  ${escapeHtml(tm.branch)} • ${escapeHtml(tm.category)} • Temp. ${escapeHtml(tm.seasonYear || '2026')} • ${(tm.players || []).length} jugadores
+                  ${escapeHtml(tm.branch)} • ${escapeHtml(tm.category)} • Temp. ${escapeHtml(yrLabel)} • ${(tm.players || []).length} jugadores
                 </div>
               </button>
               <div class="flex items-center gap-1.5">
@@ -1636,7 +1608,7 @@
                   <select id="edit-team-cat-${escapeHtml(tm.id)}" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
                     ${categories.map(c => `<option value="${c}" ${tm.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                   </select>
-                  <input id="edit-team-year-${escapeHtml(tm.id)}" type="number" min="2020" max="2040" value="${escapeHtml(tm.seasonYear || '2026')}" title="Año / Temporada"
+                  <input id="edit-team-year-${escapeHtml(tm.id)}" type="number" min="2020" max="2040" value="${escapeHtml(yrLabel)}" title="Año / Temporada"
                     class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
                 </div>
                 <div>
@@ -1675,22 +1647,20 @@
 
       if (teamsList) {
         if (!visibleTeams.length) {
-          const emptyMsg = teamsMainFilter === 'archived'
+          const emptyMsg = teamsSeasonFilter === 'archived'
             ? 'No hay planteles archivados.'
-            : 'No hay planteles cargados en este filtro.';
+            : 'No hay planteles cargados en esta temporada.';
           teamsList.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">${emptyMsg}</div>`;
         } else {
           const categories = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera', 'División de Honor', 'Maxi / Senior', 'Libre'];
-          if (teamsMainFilter === 'all') {
-            const groupOrder = ['verde', 'blanca', 'mayores', 'otros'];
-            teamsList.innerHTML = groupOrder.map(gKey => {
-              const items = visibleTeams.filter(t => getTeamMainGroup(t) === gKey);
+          if (teamsSeasonFilter === 'all') {
+            teamsList.innerHTML = teamSeasons.map(yr => {
+              const items = visibleTeams.filter(t => normalizeSeasonLabel(t.seasonYear) === yr);
               if (!items.length) return '';
-              const meta = getTeamMainGroupMeta(gKey);
               return `
                 <div class="space-y-2 pt-1">
                   <div class="flex items-center justify-between px-1">
-                    <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">${meta.label}</span>
+                    <span class="text-[11px] font-black uppercase tracking-wider text-emerald-300">📅 Temporada ${escapeHtml(yr)}</span>
                     <span class="text-[10px] font-bold text-slate-500">${items.length} plantel(es)</span>
                   </div>
                   ${items.map(tm => renderTeamCardHtml(tm, categories)).join('')}
