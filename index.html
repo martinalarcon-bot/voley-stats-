@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.2</title>
+  <title>Vóley Stats Live • v1.3.3</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.2
+            v1.3.3
           </span>
         </div>
       </div>
@@ -233,7 +233,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.2
+                v1.3.3
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -774,7 +774,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.2';
+    const APP_VERSION = '1.3.3';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -1644,14 +1644,19 @@
                 <div>
                   <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Torneos vinculados a este plantel:</div>
                   <div class="flex flex-wrap gap-1.5">
-                    ${appState.tournaments.map(tr => {
+                    ${[...appState.tournaments].sort((a, b) => {
+                      const sCmp = compareSeasonLabelsDesc(a.season, b.season);
+                      if (sCmp !== 0) return sCmp;
+                      return String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' });
+                    }).map(tr => {
                       const checked = linkedIds.includes(tr.id);
+                      const trYear = normalizeSeasonLabel(tr.season);
                       return `
                         <button type="button" onclick="toggleTeamTournament('${escapeHtml(tm.id)}', '${escapeHtml(tr.id)}')"
                           class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${checked
                             ? 'bg-sky-500/20 text-sky-200 border-sky-500/40'
                             : 'bg-slate-900 text-slate-400 border-slate-800'}">
-                          ${checked ? '✓ ' : '+ '}${escapeHtml(tr.name)}
+                          ${checked ? '✓ ' : '+ '}${escapeHtml(tr.name)} <span class="opacity-80">(${escapeHtml(trYear)})</span>
                         </button>
                       `;
                     }).join('')}
