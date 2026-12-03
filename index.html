@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.7</title>
+  <title>Vóley Stats Live • v1.3.9</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -115,9 +115,9 @@
     <div class="glass-card w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 border border-slate-700 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Transición de Año • Historial Intacto</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Transición de Año • Nómina Original Intacta</span>
           <h3 class="text-lg sm:text-xl font-black text-white">🗓️ Pase de Temporada (2026 → 2027)</h3>
-          <p class="text-xs text-slate-400 mt-0.5">Definí jugador por jugador quién continúa en el plantel, quién sube de categoría o cruza de tira (A ↔ B), y quién juega en dos categorías a la vez.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Copiá cada jugador a su plantel de la nueva temporada (misma categoría, categoría superior o cambio de tira) sin borrar la nómina del plantel original.</p>
         </div>
         <button type="button" onclick="closeSeasonRolloverModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/70">✕</button>
       </div>
@@ -125,7 +125,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
         <div class="sm:col-span-2">
           <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">1. Plantel Origen a Procesar</label>
-          <select id="rollover-source-team" onchange="renderSeasonRolloverRows()"
+          <select id="rollover-source-team" onchange="onRolloverSourceTeamChange()"
             class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500"></select>
         </div>
         <div>
@@ -136,7 +136,7 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="text-slate-300 font-semibold">¿Todavía no creaste el plantel destino (ej. Sub-21 B)?</span>
+        <span class="text-slate-300 font-semibold">¿Todavía no creaste el plantel destino del año siguiente (ej. Sub-15 2027)?</span>
         <button type="button" onclick="openNewTeamFromRollover()"
           class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold">
           + Crear Plantel Destino
@@ -146,7 +146,7 @@
       <div id="rollover-players-list" class="space-y-2"></div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
-        <span class="text-[11px] text-slate-400">Los partidos guardados en <strong>Biblioteca</strong> conservan la categoría y año original.</span>
+        <span class="text-[11px] text-slate-400">El plantel original conserva intactos sus jugadores y estadísticas; los elegidos se copian al año siguiente.</span>
         <div class="flex items-center gap-2">
           <button type="button" onclick="closeSeasonRolloverModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Cancelar</button>
           <button type="button" onclick="applySeasonRollover()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">
@@ -197,7 +197,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.7
+            v1.3.9
           </span>
         </div>
       </div>
@@ -232,7 +232,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.7
+                v1.3.9
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
@@ -773,7 +773,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.7';
+    const APP_VERSION = '1.3.9';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -1931,24 +1931,31 @@
     }
 
     function isPlayerEligibleForDestination(player, srcTeam, destTeam, targetYear) {
-      if (!srcTeam || !destTeam) return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+      if (!srcTeam || !destTeam) return { allowed: false, dualAllowed: false, sameTira: false, tiraPriority: 999 };
       if (srcTeam.branch && destTeam.branch && srcTeam.branch !== destTeam.branch) {
-        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+        return { allowed: false, dualAllowed: false, sameTira: false, tiraPriority: 999 };
+      }
+
+      // El destino SIEMPRE debe ser un plantel de la temporada siguiente (targetYear, ej. 2027)
+      const destYearLabel = normalizeSeasonLabel(destTeam.seasonYear);
+      const targetYearLabel = normalizeSeasonLabel(targetYear);
+      if (destYearLabel !== targetYearLabel) {
+        return { allowed: false, dualAllowed: false, sameTira: false, tiraPriority: 999 };
       }
 
       const srcRank = getCategoryRank(srcTeam.category);
       const destRank = getCategoryRank(destTeam.category);
 
-      // Nunca sugerir categorías menores a la de origen (ej. Sub-18 -> Sub-12)
+      // Nunca sugerir categorías menores a la de origen (ej. Sub-14 -> Sub-12)
       if (destRank < srcRank) {
-        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+        return { allowed: false, dualAllowed: false, sameTira: false, tiraPriority: 999 };
       }
 
       // Validar tope de edad si tiene fecha de nacimiento cargada
       const ageInTarget = getAgeInSeason(player.birthDate, targetYear);
       const maxAge = CATEGORY_MAX_AGE[destTeam.category];
       if (ageInTarget !== null && typeof maxAge === 'number' && ageInTarget > maxAge) {
-        return { allowed: false, dualAllowed: false, sameTira: false, priorityScore: 999 };
+        return { allowed: false, dualAllowed: false, sameTira: false, tiraPriority: 999 };
       }
 
       // Regla FMV: Tira Verde/A y Tira Blanca/B son equipos distintos, no pueden jugar en simultáneo en ambas
@@ -1965,68 +1972,36 @@
       // 2: Sin tira definida
       // 3: Otra tira (ej. Blanca -> Verde)
       const tiraPriority = sameTira ? 0 : (isMayores ? 1 : ((!srcTira || !destTira) ? 2 : 3));
-      const yearMatchBonus = normalizeSeasonLabel(destTeam.seasonYear) === normalizeSeasonLabel(targetYear) ? 0 : 1;
 
       return {
         allowed: true,
         dualAllowed: compatibleLine && destRank > srcRank,
         sameTira,
         tiraPriority,
-        yearMatchBonus,
         catDiff: destRank - srcRank
       };
     }
 
     function compareRolloverDestinations(a, b) {
       if (a.tiraPriority !== b.tiraPriority) return a.tiraPriority - b.tiraPriority;
-      if (a.yearMatchBonus !== b.yearMatchBonus) return a.yearMatchBonus - b.yearMatchBonus;
       if (a.catDiff !== b.catDiff) return a.catDiff - b.catDiff;
       return String(a.team.name || '').localeCompare(String(b.team.name || ''), 'es', { sensitivity: 'base' });
-    }
-
-    function getAgeInSeason(birthDateStr, seasonYear) {
-      if (!birthDateStr) return null;
-      const birthYear = parseInt(String(birthDateStr).slice(0, 4), 10);
-      const targetYr = parseInt(String(seasonYear || new Date().getFullYear()), 10);
-      if (isNaN(birthYear) || isNaN(targetYr) || birthYear < 1950 || birthYear > targetYr) return null;
-      return targetYr - birthYear;
-    }
-
-    function isPlayerEligibleForDestination(player, srcTeam, destTeam, targetYear) {
-      if (!srcTeam || !destTeam) return { allowed: false, dualAllowed: false };
-      if (srcTeam.branch && destTeam.branch && srcTeam.branch !== destTeam.branch) {
-        return { allowed: false, dualAllowed: false };
-      }
-
-      const srcRank = getCategoryRank(srcTeam.category);
-      const destRank = getCategoryRank(destTeam.category);
-
-      // Nunca sugerir categorías menores a la de origen (ej. Sub-18 -> Sub-12)
-      if (destRank < srcRank) {
-        return { allowed: false, dualAllowed: false };
-      }
-
-      // Validar tope de edad si tiene fecha de nacimiento cargada
-      const ageInTarget = getAgeInSeason(player.birthDate, targetYear);
-      const maxAge = CATEGORY_MAX_AGE[destTeam.category];
-      if (ageInTarget !== null && typeof maxAge === 'number' && ageInTarget > maxAge) {
-        return { allowed: false, dualAllowed: false };
-      }
-
-      // Regla FMV: Tira A y Tira B son equipos distintos, no pueden jugar en simultáneo en ambas
-      const srcTira = detectTeamTira(srcTeam.name);
-      const destTira = detectTeamTira(destTeam.name);
-      const sameTira = !srcTira || !destTira || srcTira === destTira;
-
-      return {
-        allowed: true,
-        dualAllowed: sameTira && destRank > srcRank
-      };
     }
 
     /* ===================================================================== */
     /* ASISTENTE PASE DE TEMPORADA (2026 -> 2027)                            */
     /* ===================================================================== */
+    function onRolloverSourceTeamChange() {
+      const srcId = document.getElementById('rollover-source-team')?.value;
+      const yearInp = document.getElementById('rollover-target-year');
+      const srcTeam = appState.teams.find(t => t.id === srcId);
+      const baseYr = parseInt(srcTeam?.seasonYear || '2026', 10);
+      if (yearInp) {
+        yearInp.value = String(isNaN(baseYr) ? 2027 : baseYr + 1);
+      }
+      renderSeasonRolloverRows();
+    }
+
     function openSeasonRolloverModal(preselectTeamId = null) {
       const modal = document.getElementById('season-rollover-modal');
       const srcSel = document.getElementById('rollover-source-team');
@@ -2065,7 +2040,7 @@
 
     function renderSeasonRolloverRows() {
       const srcId = document.getElementById('rollover-source-team')?.value;
-      const targetYear = (document.getElementById('rollover-target-year')?.value || '').trim() || '2027';
+      const targetYear = normalizeSeasonLabel(document.getElementById('rollover-target-year')?.value, '2027');
       const srcTeam = appState.teams.find(t => t.id === srcId);
       const listEl = document.getElementById('rollover-players-list');
       if (!listEl) return;
@@ -2075,42 +2050,71 @@
         return;
       }
 
-      const otherTeams = getSortedTeams(false).filter(t => t.id !== srcTeam.id);
+      const targetYearTeams = getSortedTeams(false).filter(
+        t => t.id !== srcTeam.id && normalizeSeasonLabel(t.seasonYear) === targetYear
+      );
+
+      if (!targetYearTeams.length) {
+        listEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-2.5">
+            <div class="font-bold">⚠️ Todavía no hay ningún plantel creado para la temporada ${escapeHtml(targetYear)}.</div>
+            <div class="text-slate-300">Para hacer el pase de temporada (ej. de ${escapeHtml(srcTeam.category)} ${escapeHtml(srcTeam.seasonYear || '2026')} a ${escapeHtml(targetYear)}), primero creá el/los plantel(es) destino con año <strong>${escapeHtml(targetYear)}</strong>.</div>
+            <button type="button" onclick="openNewTeamFromRollover()"
+              class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
+              + Crear Plantel Destino (${escapeHtml(targetYear)})
+            </button>
+          </div>
+        `;
+        return;
+      }
 
       listEl.innerHTML = srcTeam.players.map(p => {
         const ageInTarget = getAgeInSeason(p.birthDate, targetYear);
         const srcMaxAge = CATEGORY_MAX_AGE[srcTeam.category];
         const overAgeForCurrent = ageInTarget !== null && typeof srcMaxAge === 'number' && ageInTarget > srcMaxAge;
 
-        const eligibleDestinations = otherTeams
+        const eligibleDestinations = targetYearTeams
           .map(ot => ({ team: ot, ...isPlayerEligibleForDestination(p, srcTeam, ot, targetYear) }))
           .filter(x => x.allowed)
           .sort(compareRolloverDestinations);
 
-        const moveOptions = eligibleDestinations.map(d =>
-          `<option value="move:${escapeHtml(d.team.id)}">Pasa a → ${escapeHtml(d.team.name)} • ${escapeHtml(d.team.category)} (${escapeHtml(d.team.seasonYear || '2026')})</option>`
-        ).join('');
+        const moveOptions = eligibleDestinations.map(d => {
+          const actionTag = d.catDiff === 0
+            ? (d.sameTira ? 'Continúa en categoría' : 'Cambio de tira')
+            : (d.sameTira ? 'Sube de categoría' : 'Sube + cambio de tira');
+          return `<option value="move:${escapeHtml(d.team.id)}">${actionTag} → ${escapeHtml(d.team.name)} • ${escapeHtml(d.team.category)} (${escapeHtml(targetYear)})</option>`;
+        }).join('');
 
-        const dualOptions = eligibleDestinations
-          .filter(d => d.dualAllowed && !overAgeForCurrent)
-          .map(d =>
-            `<option value="dual:${escapeHtml(d.team.id)}">Juega en ambos (misma tira): ${escapeHtml(srcTeam.name)} (${escapeHtml(srcTeam.category)}) + ${escapeHtml(d.team.name)} (${escapeHtml(d.team.category)})</option>`
-          ).join('');
+        // Doble categoría en el año siguiente (ej. juega en Sub-14 2027 y también en Sub-15 2027 de la misma tira)
+        const dualPairsHtml = [];
+        for (let i = 0; i < eligibleDestinations.length; i++) {
+          for (let j = i + 1; j < eligibleDestinations.length; j++) {
+            const baseD = eligibleDestinations[i];
+            const upperD = eligibleDestinations[j];
+            const baseRank = getCategoryRank(baseD.team.category);
+            const upperRank = getCategoryRank(upperD.team.category);
+            const baseTira = detectTeamTira(baseD.team);
+            const upperTira = detectTeamTira(upperD.team);
+            const upperIsMayores = getTeamMainGroup(upperD.team) === 'mayores';
+            const sameLinePair = !baseTira || !upperTira || baseTira === upperTira || upperIsMayores;
+            if (sameLinePair && upperRank > baseRank) {
+              dualPairsHtml.push(
+                `<option value="dual:${escapeHtml(baseD.team.id)}|${escapeHtml(upperD.team.id)}">Doble categoría (${escapeHtml(targetYear)}): ${escapeHtml(baseD.team.name)} (${escapeHtml(baseD.team.category)}) + ${escapeHtml(upperD.team.name)} (${escapeHtml(upperD.team.category)})</option>`
+              );
+            }
+          }
+        }
 
-        const stayLabel = overAgeForCurrent
-          ? `⚠️ Se queda en ${escapeHtml(srcTeam.name)} • ${escapeHtml(srcTeam.category)} (excede edad en ${targetYear})`
-          : `Se queda en ${escapeHtml(srcTeam.name)} • ${escapeHtml(srcTeam.category)}`;
         const destOptions = [
-          `<option value="stay" ${overAgeForCurrent ? 'disabled' : ''}>${stayLabel}</option>`,
           moveOptions,
-          dualOptions,
-          `<option value="drop">Baja / No continúa en el club</option>`
+          dualPairsHtml.join(''),
+          `<option value="drop">Deja el club / No continúa en ${escapeHtml(targetYear)}</option>`
         ].join('');
 
         return `
           <div class="p-3 rounded-xl bg-slate-950/85 border ${overAgeForCurrent ? 'border-amber-500/50' : 'border-slate-800'} grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center" data-rollover-player-id="${escapeHtml(p.id)}">
             <div class="sm:col-span-5 flex items-center gap-2 min-w-0">
-              <input type="number" min="1" max="99" value="${p.number}" title="Dorsal para nueva temporada"
+              <input type="number" min="1" max="99" value="${p.number}" title="Dorsal para ${escapeHtml(targetYear)}"
                 class="rollover-num-input w-12 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-black text-emerald-300 text-center shrink-0" />
               <div class="min-w-0 flex-1">
                 <div class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(p.name)}</div>
@@ -2129,12 +2133,16 @@
                 class="rollover-action-select w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-500">
                 ${destOptions}
               </select>
-              ${overAgeForCurrent ? `<div class="text-[10px] font-bold text-amber-300 mt-1">Por edad (${ageInTarget} años), debe subir de categoría en ${escapeHtml(targetYear)}.</div>` : ''}
+              ${overAgeForCurrent ? `<div class="text-[10px] font-bold text-amber-300 mt-1">Por edad (${ageInTarget} años), pasa a categoría superior en ${escapeHtml(targetYear)}.</div>` : ''}
               <div class="rollover-collision-hint hidden text-[10px] font-bold text-amber-300 mt-1"></div>
             </div>
           </div>
         `;
       }).join('');
+
+      document.querySelectorAll('#rollover-players-list .rollover-action-select').forEach(sel => {
+        checkRolloverNumberCollision(sel);
+      });
     }
 
     function checkRolloverNumberCollision(selectEl) {
@@ -2146,11 +2154,17 @@
       if (!hintEl) return;
 
       if (val.startsWith('move:') || val.startsWith('dual:')) {
-        const destId = val.split(':')[1];
-        const destTeam = appState.teams.find(t => t.id === destId);
-        const conflict = destTeam?.players.find(pl => pl.number === numVal);
-        if (conflict) {
-          hintEl.textContent = `⚠️ En ${destTeam.name} el #${numVal} ya lo usa ${conflict.name}. Podés cambiar el número a la izquierda.`;
+        const destIds = val.split(':')[1].split('|').filter(Boolean);
+        const warnings = [];
+        destIds.forEach(destId => {
+          const destTeam = appState.teams.find(t => t.id === destId);
+          const conflict = destTeam?.players.find(pl => pl.number === numVal);
+          if (conflict) {
+            warnings.push(`En ${destTeam.name} (${destTeam.category}) el #${numVal} ya lo usa ${conflict.name}.`);
+          }
+        });
+        if (warnings.length) {
+          hintEl.textContent = `⚠️ ${warnings.join(' ')} Podés cambiar el dorsal a la izquierda.`;
           hintEl.classList.remove('hidden');
           return;
         }
@@ -2160,66 +2174,69 @@
 
     function applySeasonRollover() {
       const srcId = document.getElementById('rollover-source-team')?.value;
-      const targetYear = (document.getElementById('rollover-target-year')?.value || '').trim() || '2027';
+      const targetYear = normalizeSeasonLabel(document.getElementById('rollover-target-year')?.value, '2027');
       const srcTeam = appState.teams.find(t => t.id === srcId);
       if (!srcTeam) return;
 
       const rows = Array.from(document.querySelectorAll('#rollover-players-list [data-rollover-player-id]'));
-      const remainingInSource = [];
-      let stayed = 0, moved = 0, dual = 0, dropped = 0;
+      let copied = 0, dual = 0, dropped = 0;
+
+      const copyPlayerToDest = (destTeam, player, newNum) => {
+        if (!destTeam) return false;
+        const existing = destTeam.players.find(x => x.id === player.id);
+        if (existing) {
+          existing.number = newNum;
+          existing.birthDate = player.birthDate || existing.birthDate || '';
+          existing.position = player.position || existing.position;
+        } else {
+          destTeam.players.push({
+            id: player.id,
+            number: newNum,
+            name: player.name,
+            position: player.position,
+            birthDate: player.birthDate || '',
+            status: 'bench'
+          });
+        }
+        destTeam.players.sort((a, b) => a.number - b.number);
+        return true;
+      };
 
       rows.forEach(row => {
         const pid = row.getAttribute('data-rollover-player-id');
+        // El jugador original NO se borra ni se altera en srcTeam
         const player = srcTeam.players.find(p => p.id === pid);
         if (!player) return;
         const newNum = parseInt(row.querySelector('.rollover-num-input')?.value, 10) || player.number;
-        const actionVal = row.querySelector('.rollover-action-select')?.value || 'stay';
+        const actionVal = row.querySelector('.rollover-action-select')?.value || 'drop';
 
-        player.number = newNum;
-
-        if (actionVal === 'stay') {
-          remainingInSource.push(player);
-          stayed++;
-        } else if (actionVal === 'drop') {
+        if (actionVal === 'drop') {
           dropped++;
         } else if (actionVal.startsWith('move:')) {
           const destId = actionVal.split(':')[1];
           const destTeam = appState.teams.find(t => t.id === destId);
-          if (destTeam) {
-            if (!destTeam.players.some(x => x.id === player.id)) {
-              destTeam.players.push({ ...player, status: 'bench' });
-              destTeam.players.sort((a, b) => a.number - b.number);
-            }
-            moved++;
-          } else {
-            remainingInSource.push(player);
-          }
+          if (copyPlayerToDest(destTeam, player, newNum)) copied++;
         } else if (actionVal.startsWith('dual:')) {
-          const destId = actionVal.split(':')[1];
-          const destTeam = appState.teams.find(t => t.id === destId);
-          remainingInSource.push(player);
-          if (destTeam && !destTeam.players.some(x => x.id === player.id)) {
-            destTeam.players.push({ ...player, status: 'bench' });
-            destTeam.players.sort((a, b) => a.number - b.number);
-          }
-          dual++;
+          const destIds = actionVal.split(':')[1].split('|').filter(Boolean);
+          let okCount = 0;
+          destIds.forEach(dId => {
+            const destTeam = appState.teams.find(t => t.id === dId);
+            if (copyPlayerToDest(destTeam, player, newNum)) okCount++;
+          });
+          if (okCount > 0) dual++;
         }
       });
 
-      srcTeam.players = remainingInSource.sort((a, b) => a.number - b.number);
-      srcTeam.seasonYear = targetYear;
-      selectedPlayerIds.clear();
-
       logAuditEvent(
         'teams',
-        `Pase de Temporada → ${targetYear}`,
-        `${srcTeam.name}: ${stayed} continúan, ${moved} promovidos/transferidos, ${dual} doble categoría, ${dropped} bajas`
+        `Pase de Temporada (${srcTeam.seasonYear || '2026'} → ${targetYear})`,
+        `${srcTeam.name} (nómina original intacta): ${copied} copiados a ${targetYear}, ${dual} en doble categoría, ${dropped} bajas`
       );
 
       saveState();
       closeSeasonRolloverModal();
       renderAll();
-      showToast(`Temporada ${targetYear} aplicada: ${stayed} siguen, ${moved} pasan, ${dual} en doble categoría.`, 'success');
+      showToast(`Pase a ${targetYear} aplicado: ${copied} copiados, ${dual} doble categoría, ${dropped} bajas. Nómina original intacta.`, 'success');
     }
 
     /* ===================================================================== */
