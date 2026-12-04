@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.4.1</title>
+  <title>Vóley Stats Live • v1.4.2</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -251,7 +251,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.4.1
+            v1.4.2
           </span>
         </div>
       </div>
@@ -286,7 +286,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.4.1
+                v1.4.2
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
@@ -831,7 +831,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.4.1';
+    const APP_VERSION = '1.4.2';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -2094,7 +2094,7 @@
       const srcTeam = appState.teams.find(t => t.id === srcId);
       const player = srcTeam?.players.find(p => p.id === playerId);
       if (!player) return;
-      player.birthDate = newBirth || '';
+      syncPlayerIdentityAcrossTeams(playerId, { birthDate: newBirth || '' });
       saveState();
       renderSeasonRolloverRows();
     }
@@ -2583,14 +2583,20 @@
         return showToast(`${name} ya está cargado en este plantel.`, 'warning');
       }
 
+      const resolvedBirth = birthDate || (existing ? existing.birthDate : '');
+      const playerId = existing ? existing.id : ('p_' + Date.now() + '_' + Math.floor(Math.random() * 999));
+
       team.players.push({
-        id: existing ? existing.id : ('p_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
+        id: playerId,
         number: num,
         name,
         position,
-        birthDate: birthDate || (existing ? existing.birthDate : ''),
+        birthDate: resolvedBirth,
         status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
       });
+      if (existing && birthDate) {
+        syncPlayerIdentityAcrossTeams(playerId, { birthDate });
+      }
       team.players.sort((a, b) => a.number - b.number);
       logAuditEvent('players', 'Alta de Jugador', `#${num} ${name} (${position}) en ${team.name}${existing ? ' [ID unificado]' : ''}`);
       document.getElementById('add-player-num').value = '';
@@ -2599,6 +2605,23 @@
       saveState();
       renderAll();
       showToast(existing ? `#${num} ${name} vinculado con su ID existente.` : `#${num} ${name} agregado.`, 'success');
+    }
+
+    function syncPlayerIdentityAcrossTeams(playerId, updates = {}) {
+      if (!playerId) return 0;
+      let updatedTeams = 0;
+      (appState.teams || []).forEach(tm => {
+        let touched = false;
+        (tm.players || []).forEach(pl => {
+          if (pl.id === playerId) {
+            if (typeof updates.birthDate === 'string') pl.birthDate = updates.birthDate;
+            if (typeof updates.name === 'string' && updates.name.trim()) pl.name = updates.name.trim();
+            touched = true;
+          }
+        });
+        if (touched) updatedTeams++;
+      });
+      return updatedTeams;
     }
 
     function togglePlayerSelection(playerId) {
@@ -2678,12 +2701,23 @@
       player.name = nameVal;
       player.position = posVal;
       player.birthDate = birthVal;
+      const syncedCount = syncPlayerIdentityAcrossTeams(playerId, { name: nameVal, birthDate: birthVal });
       team.players.sort((a, b) => a.number - b.number);
       editingPlayerId = null;
-      logAuditEvent('players', 'Modificación de Jugador', `#${numVal} ${nameVal} (${posVal}) en ${team.name}`);
+      const extraTeams = Math.max(0, syncedCount - 1);
+      logAuditEvent(
+        'players',
+        'Modificación de Jugador',
+        `#${numVal} ${nameVal} (${posVal}) en ${team.name}${extraTeams > 0 ? ` • sincronizado en ${extraTeams} categoría(s) más` : ''}`
+      );
       saveState();
       renderAll();
-      showToast('Jugador actualizado.', 'success');
+      showToast(
+        extraTeams > 0
+          ? `Jugador actualizado y sincronizado en ${extraTeams} categoría(s) adicional(es).`
+          : 'Jugador actualizado.',
+        'success'
+      );
     }
 
     function deletePlayer(playerId) {
