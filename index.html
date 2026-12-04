@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.3.9</title>
+  <title>Vóley Stats Live • v1.4.0</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -186,6 +186,46 @@
     </div>
   </div>
 
+  <!-- MODAL IMPORTAR JUGADORES DESDE EL PADRÓN (SUBEQUIPOS / TORNEOS ESPECIALES) -->
+  <div id="roster-import-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 border border-slate-700 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Armado de Subequipos / Listas Especiales</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">🧬 Importar Jugadores del Padrón</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Seleccioná jugadores ya cargados en el club (ej. para dividir una categoría en equipos A, B y C en una Superfecha) manteniendo su ID histórico y ajustando el dorsal si hace falta.</p>
+        </div>
+        <button type="button" onclick="closeRosterImportModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/70">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <input id="roster-import-search" type="text" oninput="renderRosterImportList()" placeholder="Buscar por nombre o dorsal..."
+          class="sm:col-span-6 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-sky-500" />
+        <select id="roster-import-team-filter" onchange="renderRosterImportList()"
+          class="sm:col-span-6 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-sky-500">
+          <option value="all">Todos los planteles del club</option>
+        </select>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="roster-import-selected-count" class="font-bold text-sky-300">0 jugador(es) seleccionado(s)</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleSelectAllImportCandidates(true)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Marcar visibles</button>
+          <button type="button" onclick="toggleSelectAllImportCandidates(false)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 font-bold">Limpiar</button>
+        </div>
+      </div>
+
+      <div id="roster-import-list" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeRosterImportModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Cancelar</button>
+        <button type="button" onclick="confirmImportFromRegistry()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black">
+          + Incorporar al Plantel Activo
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- PANTALLA DE LOGIN -->
   <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-[#0b1120] to-slate-950">
     <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6">
@@ -197,7 +237,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.3.9
+            v1.4.0
           </span>
         </div>
       </div>
@@ -232,7 +272,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.3.9
+                v1.4.0
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
@@ -400,6 +440,10 @@
             <h2 id="prep-team-heading" class="text-lg sm:text-xl font-black text-white">Plantel Seleccionado</h2>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openRosterImportModal()"
+              class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold transition">
+              🧬 Importar del Padrón
+            </button>
             <button type="button" onclick="openBulkModal()"
               class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-bold transition">
               📋 Carga Masiva
@@ -773,7 +817,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.9';
+    const APP_VERSION = '1.4.0';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -787,6 +831,8 @@
     let teamsGroupFilter = 'all'; // 'all' | 'verde' | 'blanca' | 'mayores'
     let editingPlayerId = null;
     let selectedPlayerIds = new Set();
+    let rosterImportSelectedIds = new Set();
+    let rosterImportNumbers = {};
     let auditFilter = 'all';
     let statsSortMode = 'number';
     let isPullingCloud = false;
@@ -2636,6 +2682,167 @@
         saveState();
         renderAll();
       }, 'Eliminar', true);
+    }
+
+    function openRosterImportModal() {
+      const team = getActiveTeam();
+      if (!team) return;
+      rosterImportSelectedIds.clear();
+      rosterImportNumbers = {};
+
+      const searchInp = document.getElementById('roster-import-search');
+      if (searchInp) searchInp.value = '';
+
+      const teamFilterSel = document.getElementById('roster-import-team-filter');
+      if (teamFilterSel) {
+        const otherTeams = [...(appState.teams || [])]
+          .filter(t => t.id !== team.id)
+          .sort(compareTeamsSorted);
+        teamFilterSel.innerHTML = `<option value="all">Todos los planteles del club (${otherTeams.length})</option>` +
+          otherTeams.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} (${escapeHtml(t.branch)} • ${escapeHtml(t.category)} • ${escapeHtml(t.seasonYear || '2026')})</option>`).join('');
+      }
+
+      renderRosterImportList();
+      document.getElementById('roster-import-modal')?.classList.remove('hidden');
+    }
+
+    function closeRosterImportModal() {
+      document.getElementById('roster-import-modal')?.classList.add('hidden');
+    }
+
+    function getRosterImportCandidates() {
+      const activeTeam = getActiveTeam();
+      if (!activeTeam) return [];
+      const existingIds = new Set((activeTeam.players || []).map(p => p.id));
+      const existingNames = new Set((activeTeam.players || []).map(p => normalizePlayerKey(p.name)));
+      const query = normalizePlayerKey(document.getElementById('roster-import-search')?.value || '');
+      const filterTeamId = document.getElementById('roster-import-team-filter')?.value || 'all';
+
+      const allGroups = buildGlobalPlayersRegistry();
+      return allGroups.filter(g => {
+        if (activeTeam.branch && g.branch && g.branch !== activeTeam.branch) return false;
+        const primaryId = g.appearances[0]?.playerId;
+        if (existingIds.has(primaryId) || existingNames.has(g.normName)) return false;
+
+        if (filterTeamId !== 'all' && !g.appearances.some(ap => ap.teamId === filterTeamId)) {
+          return false;
+        }
+
+        if (!query) return true;
+        return g.normName.includes(query) || g.appearances.some(ap => String(ap.number) === query);
+      });
+    }
+
+    function toggleRosterImportPlayer(playerId) {
+      if (rosterImportSelectedIds.has(playerId)) rosterImportSelectedIds.delete(playerId);
+      else rosterImportSelectedIds.add(playerId);
+      renderRosterImportList();
+    }
+
+    function updateRosterImportNumber(playerId, val) {
+      const num = parseInt(val, 10);
+      if (num >= 1 && num <= 99) rosterImportNumbers[playerId] = num;
+    }
+
+    function toggleSelectAllImportCandidates(checked) {
+      const candidates = getRosterImportCandidates();
+      candidates.forEach(g => {
+        const pid = g.appearances[0]?.playerId;
+        if (!pid) return;
+        if (checked) rosterImportSelectedIds.add(pid);
+        else rosterImportSelectedIds.delete(pid);
+      });
+      renderRosterImportList();
+    }
+
+    function renderRosterImportList() {
+      const listEl = document.getElementById('roster-import-list');
+      const countEl = document.getElementById('roster-import-selected-count');
+      if (!listEl) return;
+
+      if (countEl) {
+        countEl.textContent = `${rosterImportSelectedIds.size} jugador(es) seleccionado(s)`;
+      }
+
+      const candidates = getRosterImportCandidates();
+      if (!candidates.length) {
+        listEl.innerHTML = `<div class="p-5 text-center rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">No hay jugadores disponibles en el padrón con ese filtro (o ya están todos incorporados en este plantel).</div>`;
+        return;
+      }
+
+      const activeTeam = getActiveTeam();
+      const usedNumbers = new Set((activeTeam?.players || []).map(p => p.number));
+
+      listEl.innerHTML = candidates.map(g => {
+        const mainAp = g.appearances[0];
+        const pid = mainAp.playerId;
+        const checked = rosterImportSelectedIds.has(pid);
+        const chosenNum = rosterImportNumbers[pid] || mainAp.number;
+        const numCollision = usedNumbers.has(chosenNum);
+        const teamsBadges = g.appearances.map(ap =>
+          `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300">#${ap.number} ${escapeHtml(ap.teamName)} (${escapeHtml(ap.category)} • ${escapeHtml(ap.seasonYear)})</span>`
+        ).join('');
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-950/85 border ${checked ? 'border-sky-500/60 bg-sky-950/15' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-2.5">
+            <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleRosterImportPlayer('${escapeHtml(pid)}')"
+                class="w-4 h-4 rounded accent-sky-500 cursor-pointer shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs sm:text-sm font-black text-white">${escapeHtml(g.displayName)}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">${escapeHtml(mainAp.position)}</span>
+                  ${g.birthDate ? `<span class="text-[10px] text-slate-400">Nac. ${escapeHtml(g.birthDate.split('-').reverse().join('/'))}</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1 mt-1">${teamsBadges}</div>
+              </div>
+            </label>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[10px] font-bold ${numCollision ? 'text-amber-300' : 'text-slate-400'}">${numCollision ? '⚠️ Dorsal:' : 'Dorsal:'}</span>
+              <input type="number" min="1" max="99" value="${chosenNum}"
+                onchange="updateRosterImportNumber('${escapeHtml(pid)}', this.value)"
+                title="${numCollision ? 'Este dorsal ya está ocupado en el plantel activo' : 'Dorsal para este subequipo'}"
+                class="w-14 px-2 py-1 rounded-lg bg-slate-900 border ${numCollision ? 'border-amber-500/60 text-amber-300' : 'border-slate-700 text-emerald-300'} text-xs font-black text-center" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function confirmImportFromRegistry() {
+      const team = getActiveTeam();
+      if (!team) return;
+      if (!rosterImportSelectedIds.size) {
+        return showToast('Seleccioná al menos un jugador del padrón.', 'warning');
+      }
+
+      const registry = buildGlobalPlayersRegistry();
+      let imported = 0;
+      rosterImportSelectedIds.forEach(pid => {
+        if (team.players.some(p => p.id === pid)) return;
+        const group = registry.find(g => g.appearances.some(ap => ap.playerId === pid));
+        if (!group) return;
+        const mainAp = group.appearances[0];
+        const num = rosterImportNumbers[pid] || mainAp.number;
+        const startersCount = team.players.filter(p => p.status === 'starter').length;
+        team.players.push({
+          id: pid,
+          number: num,
+          name: group.displayName,
+          position: mainAp.position || 'Punta',
+          birthDate: group.birthDate || mainAp.birthDate || '',
+          status: startersCount < MAX_COURT_PLAYERS ? 'starter' : 'bench'
+        });
+        imported++;
+      });
+
+      team.players.sort((a, b) => a.number - b.number);
+      rosterImportSelectedIds.clear();
+      logAuditEvent('players', 'Importación desde Padrón', `${imported} jugador(es) sumados a ${team.name} (${team.category}) manteniendo ID histórico`);
+      saveState();
+      closeRosterImportModal();
+      renderAll();
+      showToast(`${imported} jugador(es) incorporados desde el padrón.`, 'success');
     }
 
     function openBulkModal() {
