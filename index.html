@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.4.0</title>
+  <title>Vóley Stats Live • v1.4.1</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -226,6 +226,20 @@
     </div>
   </div>
 
+  <!-- MODAL DETALLE DE PARTIDO ARCHIVADO (BIBLIOTECA) -->
+  <div id="saved-match-detail-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 border border-slate-700 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="saved-match-detail-subtitle" class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Biblioteca • Planilla Histórica</span>
+          <h3 id="saved-match-detail-title" class="text-lg sm:text-xl font-black text-white">Detalle del Partido</h3>
+        </div>
+        <button type="button" onclick="closeSavedMatchDetail()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/70">✕</button>
+      </div>
+      <div id="saved-match-detail-body" class="space-y-4"></div>
+    </div>
+  </div>
+
   <!-- PANTALLA DE LOGIN -->
   <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-[#0b1120] to-slate-950">
     <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6">
@@ -237,7 +251,7 @@
             CANCHA & NUBE
           </span>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            v1.4.0
+            v1.4.1
           </span>
         </div>
       </div>
@@ -272,7 +286,7 @@
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                v1.4.0
+                v1.4.1
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
@@ -817,7 +831,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.4.0';
+    const APP_VERSION = '1.4.1';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos (recepción y defensa)
     const STORAGE_KEY = 'voley_stats_live_state_v13';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v13';
@@ -994,6 +1008,7 @@
         ],
         activeTeamId: 'team_1',
         currentMatch: {
+          matchId: null,
           teamId: 'team_1',
           tournamentId: 't_metro',
           opponent: 'Club Rival',
@@ -3236,22 +3251,98 @@
       const team = getActiveTeam();
       const m = appState.currentMatch;
       if (!team) return;
-      openConfirmModal('Guardar Partido en Biblioteca', `Se guardará el partido contra <strong>${escapeHtml(m.opponent || 'Rival')}</strong>.`, () => {
-        appState.savedMatches.unshift({
-          id: 'match_' + Date.now(),
-          date: m.date || new Date().toISOString().slice(0, 10),
-          teamId: team.id,
-          teamName: team.name,
-          tournamentId: m.tournamentId,
-          opponent: m.opponent || 'Rival',
-          ourSets: m.ourSets || 0,
-          oppSets: m.oppSets || 0,
-          setsHistory: [...(m.setsHistory || [])],
-          events: [...(m.events || [])],
-          rosterSnapshot: JSON.parse(JSON.stringify(team.players || []))
+
+      const modal = document.getElementById('custom-modal');
+      const titleEl = document.getElementById('custom-modal-title');
+      const bodyEl = document.getElementById('custom-modal-body');
+      const actionsEl = document.getElementById('custom-modal-actions');
+      if (!modal || !titleEl || !bodyEl || !actionsEl) return;
+
+      const hasOngoingSetPoints = (m.ourScore || 0) > 0 || (m.oppScore || 0) > 0;
+      titleEl.textContent = '¿Finalizó el encuentro?';
+      bodyEl.innerHTML = `
+        <div class="space-y-2.5">
+          <p>Partido: <strong>${escapeHtml(team.name)}</strong> vs <strong>${escapeHtml(m.opponent || 'Rival')}</strong></p>
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-1">
+            <div>Sets cerrados: <strong class="text-emerald-300">${m.ourSets || 0} - ${m.oppSets || 0}</strong></div>
+            <div>Set ${m.currentSet || 1} en curso: <strong class="text-sky-300">${m.ourScore || 0} - ${m.oppScore || 0}</strong> • ${(m.events || []).length} acciones registradas</div>
+          </div>
+          <p class="text-xs text-slate-400">
+            Si el partido todavía no terminó, podés <strong>guardar un respaldo parcial</strong> y seguir cargando jugadas sin dividir el encuentro en varios registros.
+          </p>
+        </div>
+      `;
+
+      actionsEl.innerHTML = `
+        <div class="flex flex-wrap justify-end gap-2 w-full">
+          <button type="button" onclick="closeCustomModal()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+            Cancelar
+          </button>
+          <button type="button" onclick="closeCustomModal(); persistCurrentMatchToLibrary(false);"
+            class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-black">
+            💾 Guardar parcial y seguir
+          </button>
+          <button type="button" onclick="closeCustomModal(); persistCurrentMatchToLibrary(true);"
+            class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
+            🏁 Sí, finalizó el encuentro
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function persistCurrentMatchToLibrary(isFinal) {
+      const team = getActiveTeam();
+      const m = appState.currentMatch;
+      if (!team) return;
+
+      const setsHistoryCopy = [...(m.setsHistory || [])];
+      let finalOurSets = m.ourSets || 0;
+      let finalOppSets = m.oppSets || 0;
+
+      // Si finalizó el encuentro y el set actual tiene puntos cargados sin cerrar, lo consolidamos automáticamente
+      if (isFinal && ((m.ourScore || 0) > 0 || (m.oppScore || 0) > 0)) {
+        const won = (m.ourScore || 0) >= (m.oppScore || 0);
+        setsHistoryCopy.push({
+          set: m.currentSet || (setsHistoryCopy.length + 1),
+          ourScore: m.ourScore || 0,
+          oppScore: m.oppScore || 0,
+          won
         });
-        logAuditEvent('matches', 'Partido Guardado', `${team.name} vs ${m.opponent || 'Rival'} (${m.ourSets || 0}-${m.oppSets || 0})`);
+        if (won) finalOurSets += 1;
+        else finalOppSets += 1;
+      }
+
+      const matchId = m.matchId || ('match_' + Date.now());
+      m.matchId = matchId;
+
+      const record = {
+        id: matchId,
+        status: isFinal ? 'finished' : 'in_progress',
+        date: m.date || new Date().toISOString().slice(0, 10),
+        teamId: team.id,
+        teamName: team.name,
+        tournamentId: m.tournamentId,
+        opponent: m.opponent || 'Rival',
+        ourSets: finalOurSets,
+        oppSets: finalOppSets,
+        setsHistory: setsHistoryCopy,
+        events: JSON.parse(JSON.stringify(m.events || [])),
+        rosterSnapshot: JSON.parse(JSON.stringify(team.players || []))
+      };
+
+      const existingIdx = (appState.savedMatches || []).findIndex(sm => sm.id === matchId);
+      if (existingIdx >= 0) {
+        appState.savedMatches[existingIdx] = record;
+      } else {
+        appState.savedMatches.unshift(record);
+      }
+
+      if (isFinal) {
+        logAuditEvent('matches', 'Partido Finalizado y Guardado', `${team.name} vs ${m.opponent || 'Rival'} (${finalOurSets}-${finalOppSets})`);
         appState.currentMatch = {
+          matchId: null,
           teamId: team.id,
           tournamentId: m.tournamentId,
           opponent: '',
@@ -3267,8 +3358,13 @@
         };
         saveState();
         setActiveTab('biblioteca');
-        showToast('Partido guardado en la Biblioteca.', 'success');
-      }, 'Guardar Partido');
+        showToast('Encuentro finalizado y guardado completo en la Biblioteca.', 'success');
+      } else {
+        logAuditEvent('matches', 'Respaldo Parcial de Partido', `${team.name} vs ${m.opponent || 'Rival'} (Set ${m.currentSet})`);
+        saveState();
+        renderBiblioteca();
+        showToast('Progreso guardado en Biblioteca. Podés seguir registrando el partido.', 'info');
+      }
     }
 
     function openSubstitutionModal() {
@@ -3644,6 +3740,199 @@
     /* ===================================================================== */
     /* MÓDULO 5: BIBLIOTECA                                                  */
     /* ===================================================================== */
+    let activeSavedMatchDetailId = null;
+    let savedMatchDetailSetFilter = 'all';
+
+    function openSavedMatchDetail(matchId, setFilter = 'all') {
+      activeSavedMatchDetailId = matchId;
+      savedMatchDetailSetFilter = setFilter;
+      renderSavedMatchDetailModal();
+      document.getElementById('saved-match-detail-modal')?.classList.remove('hidden');
+    }
+
+    function closeSavedMatchDetail() {
+      document.getElementById('saved-match-detail-modal')?.classList.add('hidden');
+    }
+
+    function exportSavedMatchCSV(matchId) {
+      const m = (appState.savedMatches || []).find(x => x.id === matchId);
+      if (!m) return;
+      const players = (m.rosterSnapshot && m.rosterSnapshot.length)
+        ? m.rosterSnapshot
+        : (appState.teams.find(t => t.id === m.teamId)?.players || []);
+      const rows = computePlayerStatsFromEvents(players, m.events || [])
+        .sort((a, b) => a.player.number - b.player.number);
+      const headers = ['Dorsal', 'Jugador', 'Puesto', 'Puntos', 'Errores', 'Saque_Ace', 'Saque_Pos', 'Saque_Err', 'Ataque_Pt', 'Ataque_Pos', 'Ataque_Blq', 'Ataque_Err', 'Bloqueo_Pt', 'Bloqueo_Pos', 'Bloqueo_Err', 'Armado_Perf', 'Armado_Pos', 'Armado_Neg', 'Armado_Err', 'Recep_Perf', 'Recep_Pos', 'Recep_Neg', 'Recep_Err', 'Defensa_Pos', 'Defensa_Neg', 'Indice'];
+      const lines = [headers.join(',')];
+      rows.forEach(r => {
+        lines.push([
+          r.player.number,
+          `"${String(r.player.name || '').replace(/"/g, '""')}"`,
+          `"${String(r.player.position || '')}"`,
+          r.pts, r.err,
+          r.serve_ace, r.serve_pos, r.serve_err,
+          r.atk_pt, r.atk_pos, r.atk_blk, r.atk_err,
+          r.blk_pt, r.blk_pos, r.blk_err,
+          r.set_perf, r.set_good, r.set_bad, r.set_err,
+          r.rec_perf, r.rec_good, r.rec_bad, r.rec_err,
+          r.def_pos, r.def_neg,
+          r.index
+        ].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `planilla_${(m.teamName || 'equipo').replace(/\s+/g, '_')}_vs_${(m.opponent || 'rival').replace(/\s+/g, '_')}_${m.date || ''}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Planilla histórica CSV descargada.', 'success');
+    }
+
+    function renderSavedMatchDetailModal() {
+      const m = (appState.savedMatches || []).find(x => x.id === activeSavedMatchDetailId);
+      const bodyEl = document.getElementById('saved-match-detail-body');
+      if (!m || !bodyEl) return;
+
+      const tourney = (appState.tournaments || []).find(t => t.id === m.tournamentId);
+      document.getElementById('saved-match-detail-subtitle').textContent = `${m.date || ''} • ${tourney ? `${tourney.name} (${tourney.season})` : 'Torneo Oficial'}`;
+      document.getElementById('saved-match-detail-title').textContent = `${m.teamName} vs ${m.opponent} (${m.ourSets} - ${m.oppSets})`;
+
+      const players = (m.rosterSnapshot && m.rosterSnapshot.length)
+        ? m.rosterSnapshot
+        : (appState.teams.find(t => t.id === m.teamId)?.players || []);
+
+      const allEvents = m.events || [];
+      const setNumbers = Array.from(new Set([
+        ...(m.setsHistory || []).map(s => Number(s.set)),
+        ...allEvents.map(e => Number(e.set))
+      ])).filter(n => !isNaN(n)).sort((a, b) => a - b);
+
+      const filteredEvents = savedMatchDetailSetFilter === 'all'
+        ? allEvents
+        : allEvents.filter(e => String(e.set) === String(savedMatchDetailSetFilter));
+
+      const rows = computePlayerStatsFromEvents(players, filteredEvents)
+        .sort((a, b) => a.player.number - b.player.number);
+
+      const rankedByIdx = [...rows].sort((a, b) => b.index - a.index);
+      const mvp = rankedByIdx[0];
+      const hasActivity = mvp && (mvp.pts > 0 || mvp.err > 0 || mvp.index !== 0);
+
+      const setsChips = (m.setsHistory || []).length
+        ? (m.setsHistory || []).map(s => `
+            <span class="px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${s.won ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-rose-500/15 text-rose-300 border-rose-500/35'}">
+              Set ${s.set}: ${s.ourScore}-${s.oppScore}
+            </span>
+          `).join('')
+        : `<span class="text-xs text-slate-400">Sin parciales cerrados registrados</span>`;
+
+      const setFilterBtns = [
+        `<button type="button" onclick="openSavedMatchDetail('${escapeHtml(m.id)}', 'all')"
+          class="px-3 py-1.5 rounded-lg text-xs font-black transition ${savedMatchDetailSetFilter === 'all' ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}">
+          Todos los sets (${allEvents.length})
+        </button>`,
+        ...setNumbers.map(sn => {
+          const cnt = allEvents.filter(e => Number(e.set) === sn).length;
+          const active = String(savedMatchDetailSetFilter) === String(sn);
+          return `
+            <button type="button" onclick="openSavedMatchDetail('${escapeHtml(m.id)}', '${sn}')"
+              class="px-3 py-1.5 rounded-lg text-xs font-black transition ${active ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}">
+              Set ${sn} (${cnt})
+            </button>
+          `;
+        })
+      ].join('');
+
+      bodyEl.innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-950/85 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Parciales del Encuentro</div>
+            <div class="flex flex-wrap items-center gap-1.5">${setsChips}</div>
+          </div>
+          <button type="button" onclick="exportSavedMatchCSV('${escapeHtml(m.id)}')"
+            class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-black">
+            📥 Exportar Planilla CSV
+          </button>
+        </div>
+
+        ${hasActivity ? `
+          <div class="p-3.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-slate-900 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">🏅</span>
+              <div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">MVP ${savedMatchDetailSetFilter === 'all' ? 'del Partido' : `del Set ${savedMatchDetailSetFilter}`}</div>
+                <div class="text-xs sm:text-sm font-black text-white">#${mvp.player.number} ${escapeHtml(mvp.player.name)} <span class="text-slate-400 font-semibold">(${escapeHtml(mvp.player.position)})</span></div>
+              </div>
+            </div>
+            <div class="text-xs font-mono font-bold text-emerald-300">${mvp.pts} Pts • ${mvp.err} Err • Índice ${mvp.index}</div>
+          </div>
+        ` : ''}
+
+        <div class="flex flex-wrap items-center gap-1.5">${setFilterBtns}</div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                <th class="py-2.5 px-3">#</th>
+                <th class="py-2.5 px-3">Jugador</th>
+                <th class="py-2.5 px-2 text-center text-emerald-300">Pts</th>
+                <th class="py-2.5 px-2 text-center text-rose-300">Err</th>
+                <th class="py-2.5 px-2 text-center">Saque (#/+/E)</th>
+                <th class="py-2.5 px-2 text-center">Ataque (#/+/B/E)</th>
+                <th class="py-2.5 px-2 text-center">Bloq (#/+/E)</th>
+                <th class="py-2.5 px-2 text-center">Arm (#/+/-/E)</th>
+                <th class="py-2.5 px-2 text-center">Rec (#/+/-/E)</th>
+                <th class="py-2.5 px-2 text-center">Def (+/-)</th>
+                <th class="py-2.5 px-3 text-right">Índice</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              ${rows.map(r => `
+                <tr class="hover:bg-slate-900/60 transition">
+                  <td class="py-2.5 px-3 font-black text-emerald-300">#${r.player.number}</td>
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-white">${escapeHtml(r.player.name)}</div>
+                    <div class="text-[10px] text-slate-400">${escapeHtml(r.player.position)}</div>
+                  </td>
+                  <td class="py-2.5 px-2 text-center font-black text-emerald-300">${r.pts}</td>
+                  <td class="py-2.5 px-2 text-center font-black text-rose-300">${r.err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.serve_ace}/${r.serve_pos}/${r.serve_err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.atk_pt}/${r.atk_pos}/${r.atk_blk}/${r.atk_err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.blk_pt}/${r.blk_pos}/${r.blk_err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.set_perf}/${r.set_good}/${r.set_bad}/${r.set_err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.rec_perf}/${r.rec_good}/${r.rec_bad}/${r.rec_err}</td>
+                  <td class="py-2.5 px-2 text-center font-mono text-slate-300">${r.def_pos}/${r.def_neg}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-black ${r.index >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${r.index}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cronología de jugadas (${filteredEvents.length})</div>
+          <div class="space-y-1 max-h-48 overflow-y-auto text-xs">
+            ${!filteredEvents.length
+              ? `<div class="text-slate-500 italic">Sin jugadas registradas en este filtro.</div>`
+              : filteredEvents.map(ev => `
+                  <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-950/75 border border-slate-800/80">
+                    <span>
+                      <strong class="text-slate-300">[Set ${ev.set}]</strong>
+                      <strong class="text-emerald-300">#${ev.playerNumber} ${escapeHtml(ev.playerName)}</strong>
+                      • <span class="text-slate-200">${escapeHtml(ev.group)}: ${escapeHtml(ev.label)}</span>
+                    </span>
+                    <span class="font-mono text-[11px] text-slate-400">${escapeHtml(ev.scoreSnapshot || '')}</span>
+                  </div>
+                `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderBiblioteca() {
       const list = document.getElementById('saved-matches-list');
       if (!list) return;
@@ -3653,14 +3942,29 @@
       }
       list.innerHTML = appState.savedMatches.map(m => {
         const setsStr = (m.setsHistory || []).map(s => `${s.ourScore}-${s.oppScore}`).join(' / ');
+        const isInProgress = m.status === 'in_progress';
         return `
-          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-xs text-slate-400">${escapeHtml(m.date)} • ${escapeHtml(m.teamName)}</div>
+          <div class="p-4 rounded-xl bg-slate-950/80 border ${isInProgress ? 'border-amber-500/40' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="openSavedMatchDetail('${escapeHtml(m.id)}')" class="text-left flex-1 min-w-0 hover:opacity-90 transition">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                <span>${escapeHtml(m.date)} • ${escapeHtml(m.teamName)}</span>
+                ${isInProgress
+                  ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">En curso (parcial)</span>`
+                  : `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Finalizado</span>`}
+              </div>
               <div class="text-sm sm:text-base font-black text-white mt-0.5">vs ${escapeHtml(m.opponent)} — <span class="text-emerald-300">${m.ourSets} - ${m.oppSets}</span></div>
               <div class="text-[11px] text-slate-400 mt-0.5">Parciales: ${escapeHtml(setsStr || 'Sin parciales')} • ${(m.events || []).length} acciones</div>
+            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onclick="openSavedMatchDetail('${escapeHtml(m.id)}')"
+                class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black transition">
+                📊 Ver Planilla / Detalle
+              </button>
+              <button type="button" onclick="deleteSavedMatch('${escapeHtml(m.id)}')"
+                class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">
+                🗑 Eliminar
+              </button>
             </div>
-            <button type="button" onclick="deleteSavedMatch('${escapeHtml(m.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑 Eliminar</button>
           </div>
         `;
       }).join('');
