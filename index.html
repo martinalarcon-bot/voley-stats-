@@ -4,7 +4,7 @@
   <!-- Metadatos esenciales para vista responsiva y codificación UTF-8 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.6)</title>
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.9)</title>
   <!-- Tailwind CSS vía CDN para diseño moderno y adaptable -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -71,11 +71,12 @@
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
-    const STORAGE_KEY = 'voley_stats_live_v1_8_5_state';
-    const USERS_KEY = 'voley_stats_live_v1_8_5_users';
-    const SESSION_KEY = 'voley_stats_live_v1_8_5_session';
-    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_5_supabase';
-    const APP_VERSION = 'v1.8.6';
+    // Claves de almacenamiento local y versión actual de la aplicación
+    const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
+    const USERS_KEY = 'voley_stats_live_v1_8_9_users';
+    const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
+    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
+    const APP_VERSION = 'v1.8.9';
 
     // Conexión por defecto a Supabase cargada desde código para todos los usuarios.
     // Solo el rol "admin" puede modificarla en tiempo de ejecución.
@@ -147,6 +148,7 @@
     function buildDefaultSeed() {
       const state = {
         activeTab: 'inicio',
+        teamsSubmenu: null, // 'club' | 'nuevo_plantel' | 'pase_temporada' | null
         activeTeamId: '',
         activeTournamentId: '',
         lines: [],
@@ -181,7 +183,8 @@
           playerStats: {},
           undoStack: [],
         },
-        rankingMode: 'historical',
+        performanceScope: 'live', // 'live' | 'historical'
+        rankingMode: 'historical', // 'historical' | 'live'
         rankingFilters: {
           matchId: 'ALL',
           tournamentId: 'ALL',
@@ -194,12 +197,14 @@
         },
         adminForm: {
           editUserId: null,
+          fullName: '',
           username: '',
           password: '',
           role: 'coach',
           assignedTeamIds: [],
         },
         editingPlayerId: null,
+        editingLineName: null,
         passwordResetRequests: [],
         forgotPasswordOpen: false,
         auditLogs: [],
@@ -213,6 +218,7 @@
       const users = [
         {
           id: 'u_admin',
+          fullName: 'Administrador General',
           username: 'defeadmin',
           password: '1234',
           role: 'admin',
@@ -234,50 +240,60 @@
     };
 
     /**
-     * Normaliza la configuración de Supabase garantizando siempre valores por defecto
-     * si algún campo viene vacío.
+     * Conserva los usuarios existentes (incluyendo defeadmin con clave 1234 si no tiene otra)
+     * y fusiona cualquier usuario inicial sin pisar contraseñas ya guardadas.
      */
-    function normalizeSupabaseConfig(rawCfg) {
-      const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
-      return {
-        url: (cfg.url || '').trim() || DEFAULT_SUPABASE_CONFIG.url,
-        anonKey: (cfg.anonKey || '').trim() || DEFAULT_SUPABASE_CONFIG.anonKey,
-        lastSync: cfg.lastSync || null,
-      };
-    }
+    function preserveExistingUsers(existingUsers = [], seedUsers = []) {
+      const merged = [];
+      const seen = new Set();
 
-    /**
-     * Busca datos reales guardados en la clave actual o en claves previas de localStorage
-     * para recuperar automáticamente todo lo cargado sin pisar nada.
-     */
-    function findStoredJsonByPrefixes(primaryKey, prefixes) {
-      const direct = localStorage.getItem(primaryKey);
-      if (direct) return direct;
-      const keys = Object.keys(localStorage).sort().reverse();
-      for (const k of keys) {
-        if (prefixes.some((p) => k.startsWith(p))) {
-          const val = localStorage.getItem(k);
-          if (val) return val;
-        }
-      }
-      return null;
-    }
+      (existingUsers || []).forEach((u) => {
+        if (!u || !u.username) return;
+        const key = u.username.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        const normalized = {
+          id: u.id || uid('usr'),
+          fullName: u.fullName || u.username,
+          username: u.username,
+          password: key === 'defeadmin' && (!u.password || u.password === '123') ? '1234' : u.password || '1234',
+          role: u.role || (key === 'defeadmin' ? 'admin' : 'coach'),
+          assignedTeamIds: Array.isArray(u.assignedTeamIds) ? u.assignedTeamIds : [],
+        };
+        merged.push(normalized);
+      });
 
-    /**
-     * Conserva siempre los usuarios existentes (especialmente defeadmin con clave 1234 si tenía '123')
-     * sin pisar contraseñas personalizadas ni usuarios creados.
-     */
-    function preserveExistingUsers(loadedUsers, fallbackUsers) {
-      const list = Array.isArray(loadedUsers) ? [...loadedUsers] : [];
-      (fallbackUsers || []).forEach((fb) => {
-        const idx = list.findIndex((u) => (u.username || '').toLowerCase() === (fb.username || '').toLowerCase());
-        if (idx === -1) {
-          list.push(fb);
-        } else if (fb.username.toLowerCase() === 'defeadmin' && (!list[idx].password || list[idx].password === '123')) {
-          list[idx] = { ...list[idx], password: '1234', role: 'admin' };
+      (seedUsers || []).forEach((su) => {
+        if (!su || !su.username) return;
+        const key = su.username.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push({ ...su });
         }
       });
-      return list;
+
+      return merged;
+    }
+
+    /**
+     * Busca datos previos guardados en localStorage bajo claves de versiones anteriores.
+     */
+    function findLegacyStorage(suffix) {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('voley_stats_live_') && k.endsWith(`_${suffix}`)) {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (suffix === 'users' && Array.isArray(parsed) && parsed.length) return parsed;
+              if (suffix === 'state' && parsed && typeof parsed === 'object') return parsed;
+              if (suffix === 'supabase' && parsed && typeof parsed === 'object') return parsed;
+            }
+          }
+        }
+      } catch (_) {}
+      return null;
     }
 
     /**
@@ -286,200 +302,116 @@
     function loadAll() {
       const seed = buildDefaultSeed();
       try {
-        const rawState = findStoredJsonByPrefixes(STORAGE_KEY, ['voley_stats_live_']);
-        if (rawState) {
-          const parsed = JSON.parse(rawState);
-          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.teams)) {
-            appState = {
-              ...seed.state,
-              ...parsed,
-              liveMatch: { ...seed.state.liveMatch, ...(parsed.liveMatch || {}) },
-              rankingFilters: { ...seed.state.rankingFilters, ...(parsed.rankingFilters || {}) },
-              profilePrefs: { ...seed.state.profilePrefs, ...(parsed.profilePrefs || {}) },
-              adminForm: { ...seed.state.adminForm, ...(parsed.adminForm || {}) },
-              modal: { type: null, payload: null },
-              toast: null,
-            };
-          } else {
-            appState = seed.state;
-          }
+        const rawState = localStorage.getItem(STORAGE_KEY);
+        const parsed = rawState ? JSON.parse(rawState) : findLegacyStorage('state');
+        if (parsed && typeof parsed === 'object') {
+          appState = {
+            ...seed.state,
+            ...parsed,
+            liveMatch: {
+              ...seed.state.liveMatch,
+              ...(parsed.liveMatch || {}),
+              court: {
+                ...seed.state.liveMatch.court,
+                ...((parsed.liveMatch && parsed.liveMatch.court) || {}),
+              },
+            },
+            rankingFilters: {
+              ...seed.state.rankingFilters,
+              ...(parsed.rankingFilters || {}),
+            },
+            profilePrefs: {
+              ...seed.state.profilePrefs,
+              ...(parsed.profilePrefs || {}),
+            },
+            adminForm: {
+              ...seed.state.adminForm,
+              ...(parsed.adminForm || {}),
+            },
+            modal: { type: null, payload: null },
+            toast: null,
+          };
         } else {
           appState = seed.state;
         }
-      } catch (e) {
+      } catch (err) {
+        console.error('Error al cargar estado local:', err);
         appState = seed.state;
       }
 
       try {
-        const rawUsers = findStoredJsonByPrefixes(USERS_KEY, ['voley_stats_live_']);
-        let parsedUsers = null;
-        if (rawUsers) {
-          const p = JSON.parse(rawUsers);
-          if (Array.isArray(p)) parsedUsers = p;
-        }
+        const rawUsers = localStorage.getItem(USERS_KEY);
+        const parsedUsers = rawUsers ? JSON.parse(rawUsers) : findLegacyStorage('users') || [];
         appUsers = preserveExistingUsers(parsedUsers, seed.users);
-      } catch (e) {
+      } catch (err) {
+        console.error('Error al cargar usuarios locales:', err);
         appUsers = seed.users;
       }
 
       try {
         const rawSession = localStorage.getItem(SESSION_KEY);
         if (rawSession) {
-          const sUser = JSON.parse(rawSession);
-          const stillValid = appUsers.find((u) => u.id === sUser.id || u.username === sUser.username);
-          currentSessionUser = stillValid ? { ...stillValid } : null;
+          const parsedSession = JSON.parse(rawSession);
+          const matchUser = appUsers.find(
+            (u) => (u.username || '').toLowerCase() === (parsedSession?.username || '').toLowerCase()
+          );
+          currentSessionUser = matchUser ? { ...matchUser } : null;
         }
-      } catch (e) {
+      } catch (err) {
         currentSessionUser = null;
       }
 
       try {
-        const rawSb = findStoredJsonByPrefixes(SUPABASE_CFG_KEY, ['voley_stats_live_']);
-        if (rawSb) {
-          const parsedSb = JSON.parse(rawSb);
-          if (parsedSb && typeof parsedSb === 'object' && ('url' in parsedSb || 'anonKey' in parsedSb)) {
-            supabaseConfig = normalizeSupabaseConfig(parsedSb);
-          }
+        const rawSb = localStorage.getItem(SUPABASE_CFG_KEY);
+        const parsedSb = rawSb ? JSON.parse(rawSb) : findLegacyStorage('supabase');
+        if (parsedSb) {
+          supabaseConfig = {
+            url: parsedSb.url || DEFAULT_SUPABASE_CONFIG.url,
+            anonKey: parsedSb.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey,
+            lastSync: parsedSb.lastSync || null,
+          };
         } else {
-          supabaseConfig = normalizeSupabaseConfig(null);
+          supabaseConfig = {
+            url: DEFAULT_SUPABASE_CONFIG.url,
+            anonKey: DEFAULT_SUPABASE_CONFIG.anonKey,
+            lastSync: null,
+          };
         }
-      } catch (e) {
-        supabaseConfig = normalizeSupabaseConfig(null);
-      }
-
-      persistAll(true);
-    }
-
-    /**
-     * Guarda en localStorage y sincroniza silenciosamente con Supabase si está configurado.
-     */
-    function persistAll(skipCloud = false) {
-      if (!appState) return;
-      try {
-        const toSave = { ...appState, toast: null };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-        localStorage.setItem(USERS_KEY, JSON.stringify(appUsers));
-        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
-      } catch (e) {}
-
-      if (!skipCloud && supabaseConfig.url && supabaseConfig.anonKey) {
-        pushToSupabaseSilently();
-      }
-    }
-
-    /**
-     * Descarga datos remotos desde Supabase si hay URL y Anon Key configuradas.
-     */
-    async function pullFromSupabaseIfConfigured() {
-      if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
-      try {
-        const baseUrl = supabaseConfig.url.replace(/\/$/, '');
-        const res = await fetch(`${baseUrl}/rest/v1/voley_stats_db?id=eq.club_db_main&select=*`, {
-          headers: {
-            apikey: supabaseConfig.anonKey,
-            Authorization: `Bearer ${supabaseConfig.anonKey}`,
-          },
-        });
-        if (!res.ok) return;
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0) {
-          const row = rows[0];
-          if (Array.isArray(row.users_json) && row.users_json.length > 0) {
-            appUsers = preserveExistingUsers(row.users_json, appUsers);
-          }
-          if (row.state_json && Array.isArray(row.state_json.teams) && row.state_json.teams.length > 0) {
-            const seed = buildDefaultSeed();
-            appState = {
-              ...seed.state,
-              ...appState,
-              ...row.state_json,
-              liveMatch: { ...seed.state.liveMatch, ...(row.state_json.liveMatch || appState.liveMatch) },
-              modal: { type: null, payload: null },
-              toast: null,
-            };
-          }
-          supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
-          persistAll(true);
-          renderApp();
-        }
-      } catch (e) {}
-    }
-
-    /**
-     * Envía una copia actualizada de state y users a Supabase de forma silenciosa.
-     */
-    async function pushToSupabaseSilently() {
-      if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
-      try {
-        const baseUrl = supabaseConfig.url.replace(/\/$/, '');
-        const payload = {
-          id: 'club_db_main',
-          updated_at: new Date().toISOString(),
-          state_json: { ...appState, toast: null, modal: { type: null, payload: null } },
-          users_json: appUsers,
+      } catch (err) {
+        supabaseConfig = {
+          url: DEFAULT_SUPABASE_CONFIG.url,
+          anonKey: DEFAULT_SUPABASE_CONFIG.anonKey,
+          lastSync: null,
         };
-        const res = await fetch(`${baseUrl}/rest/v1/voley_stats_db?id=eq.club_db_main`, {
-          method: 'PATCH',
-          headers: {
-            apikey: supabaseConfig.anonKey,
-            Authorization: `Bearer ${supabaseConfig.anonKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal',
-          },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
+      }
+    }
+
+    /**
+     * Persiste estado, usuarios y configuración de Supabase en localStorage
+     * y sincroniza en segundo plano si está configurado.
+     */
+    function persistAll(skipCloudSync = false) {
+      try {
+        if (appState) {
+          const toSave = { ...appState, toast: null, modal: { type: null, payload: null } };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        }
+        if (Array.isArray(appUsers)) {
+          localStorage.setItem(USERS_KEY, JSON.stringify(appUsers));
+        }
+        if (supabaseConfig) {
           localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
         }
-      } catch (e) {}
-    }
-
-    /**
-     * Prueba la conexión con Supabase y sincroniza.
-     * Solo un usuario administrador puede modificar los credenciales de conexión.
-     */
-    async function testSupabaseConnection() {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') {
-        showToast('Solo el Administrador puede modificar la conexión de Supabase.', 'rose');
-        return;
-      }
-      const url = (document.getElementById('sbUrlInput')?.value || '').trim();
-      const anonKey = (document.getElementById('sbKeyInput')?.value || '').trim();
-      if (!url || !anonKey) {
-        showToast('Ingresá la URL y la Anon Key de Supabase.', 'amber');
-        return;
-      }
-      supabaseConfig = normalizeSupabaseConfig({
-        ...supabaseConfig,
-        url,
-        anonKey,
-      });
-      persistAll(true);
-      try {
-        const baseUrl = url.replace(/\/$/, '');
-        const res = await fetch(`${baseUrl}/rest/v1/voley_stats_db?select=id&limit=1`, {
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`,
-          },
-        });
-        if (!res.ok) {
-          showToast(`Error de conexión Supabase (${res.status}). Verificá URL/Key y la tabla voley_stats_db.`, 'rose');
-          return;
+        if (!skipCloudSync) {
+          pushToSupabaseSilently();
         }
-        supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
-        persistAll(true);
-        await pullFromSupabaseIfConfigured();
-        showToast('Conexión exitosa con Supabase.', 'emerald');
-        renderApp();
-      } catch (e) {
-        showToast('No se pudo conectar con Supabase. Revisá tu red o URL.', 'rose');
+      } catch (err) {
+        console.error('Error al guardar en localStorage:', err);
       }
     }
 
     /**
-     * Devuelve los planteles visibles para el usuario conectado según su rol.
+     * Devuelve los planteles visibles para el usuario conectado.
      */
     function getVisibleTeams() {
       const all = appState?.teams || [];
@@ -490,75 +422,78 @@
     }
 
     /**
-     * Devuelve el plantel activo o selecciona el primero disponible.
+     * Devuelve el plantel activo (o el primero visible si no hay uno seleccionado).
      */
     function getActiveTeam() {
       const visible = getVisibleTeams();
       if (!visible.length) return null;
-      let found = visible.find((t) => t.id === appState.activeTeamId);
-      if (!found) {
-        found = visible[0];
-        appState.activeTeamId = found.id;
+      let active = visible.find((t) => t.id === appState.activeTeamId);
+      if (!active) {
+        active = visible[0];
+        appState.activeTeamId = active.id;
       }
-      return found;
+      return active;
     }
 
     /**
-     * Formatea la etiqueta de un torneo (Nombre + Año).
+     * Formatea un torneo con Nombre + Año.
      */
     function formatTournamentLabel(tor) {
-      if (!tor) return 'Sin torneo activo';
+      if (!tor) return 'Sin torneo seleccionado';
       return tor.year ? `${tor.name} (${tor.year})` : tor.name;
     }
 
     /**
-     * Detecta si un torneo corresponde al Torneo Anual de FMV (Federación Metropolitana).
+     * Indica si la categoría tiene límite de 3 saques consecutivos por turno (Sub-12 y Sub-13).
+     */
+    function hasThreeServeLimit(category = '') {
+      const norm = String(category).toLowerCase().replace(/\s+/g, '');
+      return norm.includes('sub-12') || norm.includes('sub12') || norm.includes('sub-13') || norm.includes('sub13');
+    }
+
+    /**
+     * Detecta si el torneo seleccionado corresponde al Torneo Anual FMV (Federación Metropolitana).
      */
     function isFmvAnnualTournament(tor) {
-      if (!tor) return false;
-      const txt = `${tor.name || ''} ${tor.type || ''}`.toLowerCase();
-      return txt.includes('fmv') || txt.includes('federacion metropolitana') || txt.includes('federación metropolitana');
+      if (!tor || !tor.name) return false;
+      const n = String(tor.name).toLowerCase();
+      return (
+        (n.includes('anual') && (n.includes('fmv') || n.includes('metropolitana') || n.includes('metro'))) ||
+        n.includes('torneo anual fmv') ||
+        n.includes('anual metro')
+      );
     }
 
     /**
-     * Resuelve si el partido es al mejor de 3 (Bo3) o al mejor de 5 (Bo5):
-     * - Torneo Anual FMV: Sub-12 a Sub-16 => Bo3; Sub-18 y Sub-21 (o Primera) => Bo5.
-     * - Resto de torneos: configurable en Prepartido (3 o 5).
+     * Calcula si el partido es Bo3 o Bo5 según torneo y categoría (o selección previa).
+     * En Torneo Anual FMV: Sub-12 a Sub-16 -> Bo3; Sub-18 y Sub-21 -> Bo5.
      */
-    function resolveBestOf(team, tournament, customBestOf = 3) {
-      if (isFmvAnnualTournament(tournament) && team) {
-        const cat = (team.category || '').toLowerCase();
-        if (['sub-12', 'sub-13', 'sub-14', 'sub-15', 'sub-16'].includes(cat)) {
-          return 3;
+    function resolveBestOf(team, tor, fallbackBestOf = 3) {
+      if (isFmvAnnualTournament(tor)) {
+        const cat = String(team?.category || '').toLowerCase();
+        if (cat.includes('18') || cat.includes('21') || cat.includes('primera')) {
+          return 5;
         }
-        return 5;
+        return 3;
       }
-      return Number(customBestOf) === 5 ? 5 : 3;
+      return Number(fallbackBestOf) === 5 ? 5 : 3;
     }
 
     /**
-     * Sincroniza y retorna el formato Bo3 / Bo5 vigente para el partido en vivo.
+     * Sincroniza el formato Bo3/Bo5 del partido en vivo según el torneo y categoría.
      */
     function syncLiveBestOf() {
       const team = getActiveTeam();
       const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
-      const resolved = resolveBestOf(team, tor, appState.liveMatch?.bestOf || team?.lineup?.bestOf || 3);
+      const bo = resolveBestOf(team, tor, appState.liveMatch?.bestOf || 3);
       if (appState.liveMatch) {
-        appState.liveMatch.bestOf = resolved;
+        appState.liveMatch.bestOf = bo;
       }
-      return resolved;
+      return bo;
     }
 
     /**
-     * Verifica si la categoría tiene límite de 3 saques consecutivos por turno (Sub-12 y Sub-13).
-     */
-    function hasThreeServeLimit(category) {
-      const c = (category || '').toLowerCase();
-      return c === 'sub-12' || c === 'sub-13';
-    }
-
-    /**
-     * Estadísticas vacías de un jugador.
+     * Estructura vacía de estadísticas por jugador.
      */
     function emptyPlayerStats() {
       return {
@@ -577,789 +512,382 @@
     }
 
     /**
-     * Suma deltaStats sobre targetStats.
+     * Suma dos objetos de estadísticas en el primero.
      */
     function addStats(target, delta) {
       if (!target || !delta) return;
       Object.keys(emptyPlayerStats()).forEach((k) => {
-        target[k] = (target[k] || 0) + (delta[k] || 0);
+        target[k] = (target[k] || 0) + (Number(delta[k]) || 0);
       });
     }
 
     /**
-     * Calcula métricas derivadas (puntos totales, porcentajes, errores).
+     * Calcula métricas derivadas de puntos, porcentajes y errores.
      */
-    function computeMetrics(st) {
-      const s = st || emptyPlayerStats();
-      const points = (s.ace || 0) + (s.atkKill || 0) + (s.blkKill || 0);
-      const errors = (s.serveErr || 0) + (s.recErr || 0) + (s.atkErr || 0) + (s.otherErr || 0);
-      const recTotal = (s.recPlus || 0) + (s.recErr || 0);
-      const recPct = recTotal > 0 ? Math.round(((s.recPlus || 0) / recTotal) * 100) : 0;
-      const atkTotal = (s.atkKill || 0) + (s.atkErr || 0);
-      const atkPct = atkTotal > 0 ? Math.round(((s.atkKill || 0) / atkTotal) * 100) : 0;
-      return { points, errors, recPct, atkPct };
+    function computeMetrics(st = {}) {
+      const ace = Number(st.ace) || 0;
+      const atkKill = Number(st.atkKill) || 0;
+      const blkKill = Number(st.blkKill) || 0;
+      const points = ace + atkKill + blkKill;
+
+      const recPlus = Number(st.recPlus) || 0;
+      const recErr = Number(st.recErr) || 0;
+      const recTotal = recPlus + recErr;
+      const recPct = recTotal > 0 ? Math.round((recPlus / recTotal) * 100) : 0;
+
+      const atkErr = Number(st.atkErr) || 0;
+      const atkTotal = atkKill + atkErr;
+      const atkPct = atkTotal > 0 ? Math.round((atkKill / atkTotal) * 100) : 0;
+
+      const serveErr = Number(st.serveErr) || 0;
+      const otherErr = Number(st.otherErr) || 0;
+      const errors = serveErr + recErr + atkErr + otherErr;
+
+      // Índice ponderado simple para orientar el MVP
+      const mvpScore =
+        points * 3 +
+        (Number(st.servePlus) || 0) * 0.7 +
+        recPlus * 0.8 +
+        (Number(st.setAssist) || 0) * 0.9 +
+        (Number(st.blkTouch) || 0) * 0.5 -
+        errors * 1.5;
+
+      return { points, recPct, atkPct, errors, mvpScore: Math.round(mvpScore * 10) / 10 };
     }
 
     /**
-     * Toma una instantánea del partido en vivo para deshacer jugadas.
+     * Captura un snapshot del partido en vivo para deshacer jugadas.
      */
     function snapshotLiveMatch() {
       const lm = appState.liveMatch;
-      return JSON.parse(
-        JSON.stringify({
-          scoreUs: lm.scoreUs,
-          scoreOpp: lm.scoreOpp,
-          setsWonUs: lm.setsWonUs,
-          setsWonOpp: lm.setsWonOpp,
-          currentSet: lm.currentSet,
-          servingTeam: lm.servingTeam,
-          lastPointWinner: lm.lastPointWinner,
-          consecutiveServes: lm.consecutiveServes,
-          court: lm.court,
-          playerStats: lm.playerStats,
-        })
-      );
+      return {
+        scoreUs: lm.scoreUs,
+        scoreOpp: lm.scoreOpp,
+        servingTeam: lm.servingTeam,
+        lastPointWinner: lm.lastPointWinner,
+        consecutiveServes: lm.consecutiveServes,
+        selectedCourtZone: lm.selectedCourtZone,
+        court: { ...(lm.court || {}) },
+        playerStats: JSON.parse(JSON.stringify(lm.playerStats || {})),
+      };
     }
 
     /**
-     * Deshace la última acción registrada en el partido en vivo.
+     * Deshace la última acción del partido en vivo.
      */
     function undoLastPlay() {
       const lm = appState.liveMatch;
       if (!lm.undoStack || !lm.undoStack.length) {
-        showToast('No hay jugadas previas para deshacer.', 'amber');
+        showToast('No hay jugadas para deshacer.', 'amber');
         return;
       }
       const prev = lm.undoStack.pop();
-      Object.assign(lm, prev);
+      lm.scoreUs = prev.scoreUs;
+      lm.scoreOpp = prev.scoreOpp;
+      lm.servingTeam = prev.servingTeam;
+      lm.lastPointWinner = prev.lastPointWinner;
+      lm.consecutiveServes = prev.consecutiveServes;
+      lm.selectedCourtZone = prev.selectedCourtZone;
+      lm.court = { ...prev.court };
+      lm.playerStats = prev.playerStats;
       persistAll();
       showToast('Última jugada deshecha.', 'sky');
       renderApp();
     }
 
     /**
-     * Rota la cancha en sentido reglamentario del vóley: Z2->Z1, Z3->Z2, Z4->Z3, Z5->Z4, Z6->Z5, Z1->Z6.
+     * Verifica conexión hacia Supabase REST API.
      */
-    function rotateCourtPositions(court) {
-      return {
-        z1: court.z2 || '',
-        z2: court.z3 || '',
-        z3: court.z4 || '',
-        z4: court.z5 || '',
-        z5: court.z6 || '',
-        z6: court.z1 || '',
-      };
-    }
-
-    /**
-     * Rotación manual desde el botón de cancha.
-     */
-    function manualRotateCourt() {
-      const lm = appState.liveMatch;
-      lm.undoStack.push(snapshotLiveMatch());
-      lm.court = rotateCourtPositions(lm.court);
-      lm.consecutiveServes = 0;
-      persistAll();
-      showToast('Rotación aplicada.', 'sky');
-      renderApp();
-    }
-
-    /**
-     * Aplica punto, posesión de saque, rotación automática tras recuperación de saque
-     * y límite de 3 saques consecutivos en Sub-12 y Sub-13.
-     */
-    function applyPointPossessionAndRotation(winner, isServeAction = false) {
-      const lm = appState.liveMatch;
-      const team = getActiveTeam();
-
-      if (winner === 'us') {
-        lm.scoreUs = (lm.scoreUs || 0) + 1;
-
-        if (lm.servingTeam === 'opp') {
-          // Recuperación del saque tras punto rival => rotación automática reglamentaria
-          lm.court = rotateCourtPositions(lm.court);
-          lm.servingTeam = 'us';
-          lm.consecutiveServes = isServeAction ? 1 : 0;
-        } else {
-          // Seguimos sacando nosotros
-          lm.servingTeam = 'us';
-          if (isServeAction) {
-            lm.consecutiveServes = (lm.consecutiveServes || 0) + 1;
-            if (team && hasThreeServeLimit(team.category) && lm.consecutiveServes >= 3) {
-              lm.court = rotateCourtPositions(lm.court);
-              lm.consecutiveServes = 0;
-              showToast(`Límite de 3 saques en ${team.category}: rotación automática.`, 'sky');
-            }
-          }
-        }
-        lm.lastPointWinner = 'us';
-      } else {
-        lm.scoreOpp = (lm.scoreOpp || 0) + 1;
-        lm.servingTeam = 'opp';
-        lm.consecutiveServes = 0;
-        lm.lastPointWinner = 'opp';
-      }
-    }
-
-    /**
-     * Registra una acción estadística de un jugador y actualiza marcador/rotación.
-     */
-    function recordStat(playerId, statKey) {
-      if (!playerId) return;
-      const lm = appState.liveMatch;
-      lm.undoStack.push(snapshotLiveMatch());
-
-      lm.playerStats = lm.playerStats || {};
-      if (!lm.playerStats[playerId]) {
-        lm.playerStats[playerId] = emptyPlayerStats();
-      }
-      lm.playerStats[playerId][statKey] = (lm.playerStats[playerId][statKey] || 0) + 1;
-
-      if (statKey === 'ace') {
-        applyPointPossessionAndRotation('us', true);
-      } else if (statKey === 'servePlus') {
-        if (lm.servingTeam === 'us') {
-          const team = getActiveTeam();
-          lm.consecutiveServes = (lm.consecutiveServes || 0) + 1;
-          if (team && hasThreeServeLimit(team.category) && lm.consecutiveServes >= 3) {
-            lm.court = rotateCourtPositions(lm.court);
-            lm.consecutiveServes = 0;
-            showToast(`3.er saque en ${team.category}: rotación automática.`, 'sky');
-          }
-        }
-      } else if (statKey === 'atkKill' || statKey === 'blkKill') {
-        applyPointPossessionAndRotation('us', false);
-      } else if (statKey === 'serveErr' || statKey === 'recErr' || statKey === 'atkErr' || statKey === 'otherErr') {
-        applyPointPossessionAndRotation('opp', false);
-      }
-
-      persistAll();
-      renderApp();
-    }
-
-    /**
-     * Sustituye un jugador en cancha por un suplente; si moveToZ5 es true, pasa el ingreso a Z5 (Saque→Z5).
-     */
-    function substituteFromBench(benchPlayerId, moveToZ5 = false) {
-      const lm = appState.liveMatch;
-      const zone = lm.selectedCourtZone || 'z1';
-      if (!lm.court[zone]) {
-        showToast('Seleccioná primero una zona ocupada en cancha.', 'amber');
+    async function testSupabaseConnection() {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') {
+        showToast('Solo el administrador puede modificar o probar Supabase.', 'rose');
         return;
       }
-      lm.undoStack.push(snapshotLiveMatch());
-      if (moveToZ5 && zone !== 'z5') {
-        const displacedZ5 = lm.court.z5;
-        lm.court[zone] = displacedZ5;
-        lm.court.z5 = benchPlayerId;
-        lm.selectedCourtZone = 'z5';
-      } else {
-        lm.court[zone] = benchPlayerId;
-      }
-      persistAll();
-      showToast(moveToZ5 ? 'Cambio realizado y ubicado en Z5.' : 'Cambio realizado en cancha.', 'emerald');
-      renderApp();
-    }
-
-    /**
-     * Alterna el rol activo del Líbero (Recepción / Defensa) o lo ingresa/saca en zona zaguera.
-     */
-    function toggleLiberoRoleOrCourt() {
-      const lm = appState.liveMatch;
-      lm.activeLiberoRole = lm.activeLiberoRole === 'def' ? 'rec' : 'def';
-      persistAll();
-      showToast(`Líbero configurado en modo ${lm.activeLiberoRole === 'def' ? 'Defensa' : 'Recepción'}.`, 'amber');
-      renderApp();
-    }
-
-    /**
-     * Ejecuta el Doble Cambio configurado en Prepartido (Armador + Opuesto).
-     */
-    function executeDoubleChange() {
-      const team = getActiveTeam();
-      if (!team) return;
-      const lm = appState.liveMatch;
-      const dc = team.lineup?.doubleChange || {};
-      if (!dc.setterIn || !dc.oppIn) {
-        showToast('Configurá primero el Armador y Opuesto del Doble Cambio en Prepartido.', 'amber');
+      const url = (document.getElementById('sbUrlInput')?.value || '').trim().replace(/\/+$/, '');
+      const anonKey = (document.getElementById('sbKeyInput')?.value || '').trim();
+      if (!url || !anonKey) {
+        showToast('Completá URL y Anon Key de Supabase.', 'amber');
         return;
       }
-
-      lm.undoStack.push(snapshotLiveMatch());
-      const zones = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'];
-      const players = team.players || [];
-
-      if (!lm.doubleChangeAppliedThisSet) {
-        const setterZone = zones.find((z) => players.find((p) => p.id === lm.court[z])?.position === 'ARMADOR') || 'z1';
-        const oppZone = zones.find((z) => z !== setterZone && players.find((p) => p.id === lm.court[z])?.position === 'OPUESTO') || 'z4';
-        lm.doubleChangePrev = {
-          setterZone,
-          prevSetterId: lm.court[setterZone],
-          oppZone,
-          prevOppId: lm.court[oppZone],
-        };
-        lm.court[setterZone] = dc.oppIn;
-        lm.court[oppZone] = dc.setterIn;
-        lm.doubleChangeAppliedThisSet = true;
-        showToast('Doble Cambio activado en cancha.', 'emerald');
-      } else if (lm.doubleChangePrev) {
-        lm.court[lm.doubleChangePrev.setterZone] = lm.doubleChangePrev.prevSetterId;
-        lm.court[lm.doubleChangePrev.oppZone] = lm.doubleChangePrev.prevOppId;
-        lm.doubleChangeAppliedThisSet = false;
-        showToast('Doble Cambio revertido.', 'sky');
-      }
-
-      persistAll();
-      renderApp();
-    }
-
-    /**
-     * Cierra el set actual y prepara el siguiente.
-     */
-    function closeCurrentSet() {
-      const lm = appState.liveMatch;
-      if (lm.scoreUs === 0 && lm.scoreOpp === 0) {
-        showToast('El set actual está 0-0.', 'amber');
-        return;
-      }
-      const usWon = lm.scoreUs >= lm.scoreOpp;
-      lm.setsHistory = lm.setsHistory || [];
-      lm.setsHistory.push({
-        setNumber: lm.currentSet,
-        us: lm.scoreUs,
-        opp: lm.scoreOpp,
-      });
-      if (usWon) lm.setsWonUs += 1;
-      else lm.setsWonOpp += 1;
-
-      lm.currentSet += 1;
-      lm.scoreUs = 0;
-      lm.scoreOpp = 0;
-      lm.consecutiveServes = 0;
-      lm.doubleChangeAppliedThisSet = false;
-      lm.undoStack = [];
-      persistAll();
-      showToast(`Set ${lm.currentSet - 1} cerrado (${usWon ? 'Ganado' : 'Perdido'}).`, 'emerald');
-      renderApp();
-    }
-
-    /**
-     * Guarda una instantánea del partido en Biblioteca sin cerrar ni reiniciar el encuentro en curso.
-     */
-    function saveMatchAndContinue() {
-      const team = getActiveTeam();
-      if (!team) return;
-      const lm = appState.liveMatch;
-      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
-
-      const recordId = lm.draftMatchId || uid('match');
-      lm.draftMatchId = recordId;
-
-      const matchPayload = {
-        id: recordId,
-        date: lm.date || new Date().toISOString().slice(0, 10),
-        teamId: team.id,
-        teamName: `${team.name} (${team.category})`,
-        season: team.season,
-        tournamentId: tor ? tor.id : '',
-        tournamentName: tor ? formatTournamentLabel(tor) : 'General',
-        opponent: lm.opponent || 'Rival',
-        bestOf: lm.bestOf || 3,
-        setsWonUs: lm.setsWonUs || 0,
-        setsWonOpp: lm.setsWonOpp || 0,
-        setsHistory: [...(lm.setsHistory || [])],
-        playerStats: JSON.parse(JSON.stringify(lm.playerStats || {})),
-        playersSnapshot: JSON.parse(JSON.stringify(team.players || [])),
-        isDraftInProgress: true,
-        updatedAt: new Date().toISOString(),
-      };
-
-      const idx = (appState.savedMatches || []).findIndex((m) => m.id === recordId);
-      if (idx >= 0) appState.savedMatches[idx] = matchPayload;
-      else appState.savedMatches.unshift(matchPayload);
-
-      persistAll();
-      showToast('Partido guardado en Biblioteca. Podés seguir cargando datos.', 'sky');
-      renderApp();
-    }
-
-    /**
-     * Cierra definitivamente el partido, lo archiva en Biblioteca y reinicia el tablero en vivo.
-     */
-    function closeAndArchiveMatch() {
-      const team = getActiveTeam();
-      if (!team) return;
-      const lm = appState.liveMatch;
-      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
-
-      const setsHistory = [...(lm.setsHistory || [])];
-      let setsWonUs = lm.setsWonUs || 0;
-      let setsWonOpp = lm.setsWonOpp || 0;
-      if (lm.scoreUs > 0 || lm.scoreOpp > 0) {
-        setsHistory.push({ setNumber: lm.currentSet, us: lm.scoreUs, opp: lm.scoreOpp });
-        if (lm.scoreUs >= lm.scoreOpp) setsWonUs += 1;
-        else setsWonOpp += 1;
-      }
-
-      const recordId = lm.draftMatchId || uid('match');
-      const finalMatch = {
-        id: recordId,
-        date: lm.date || new Date().toISOString().slice(0, 10),
-        teamId: team.id,
-        teamName: `${team.name} (${team.category})`,
-        season: team.season,
-        tournamentId: tor ? tor.id : '',
-        tournamentName: tor ? formatTournamentLabel(tor) : 'General',
-        opponent: lm.opponent || 'Rival',
-        bestOf: lm.bestOf || 3,
-        setsWonUs,
-        setsWonOpp,
-        setsHistory,
-        playerStats: JSON.parse(JSON.stringify(lm.playerStats || {})),
-        playersSnapshot: JSON.parse(JSON.stringify(team.players || [])),
-        isDraftInProgress: false,
-        updatedAt: new Date().toISOString(),
-      };
-
-      const idx = (appState.savedMatches || []).findIndex((m) => m.id === recordId);
-      if (idx >= 0) appState.savedMatches[idx] = finalMatch;
-      else appState.savedMatches.unshift(finalMatch);
-
-      appState.liveMatch = {
-        ...buildDefaultSeed().state.liveMatch,
-        opponent: '',
-        date: new Date().toISOString().slice(0, 10),
-      };
-      appState.activeTab = 'biblioteca';
-      persistAll();
-      showToast('Partido cerrado y guardado en Biblioteca.', 'emerald');
-      renderApp();
-    }
-
-    /**
-     * Solicita confirmación en modal para eliminar un partido de Biblioteca.
-     */
-    function promptDeleteMatch(matchId) {
-      const m = (appState.savedMatches || []).find((item) => item.id === matchId);
-      if (!m) return;
-      appState.modal = {
-        type: 'confirm_delete_match',
-        payload: { matchId, label: `${m.teamName} vs ${m.opponent} (${m.date})` },
-      };
-      renderApp();
-    }
-
-    /**
-     * Ejecuta el borrado del partido confirmado en el modal.
-     */
-    function confirmDeleteMatch() {
-      const matchId = appState.modal?.payload?.matchId;
-      if (matchId) {
-        appState.savedMatches = (appState.savedMatches || []).filter((m) => m.id !== matchId);
-      }
-      appState.modal = { type: null, payload: null };
-      persistAll();
-      showToast('Partido eliminado de la Biblioteca.', 'emerald');
-      renderApp();
-    }
-
-    /**
-     * Exporta la planilla de un partido guardado a CSV descargable.
-     */
-    function exportMatchToCsv(matchId) {
-      const m = (appState.savedMatches || []).find((item) => item.id === matchId);
-      if (!m) return;
-      const lines = [
-        ['Dorsal', 'Jugador', 'Puesto', 'Puntos', 'Ace', 'Saque+', 'ErrSaq', 'Rec+', 'ErrRec', 'Arm+', 'AtqPts', 'ErrAtq', 'BloqPts', 'BloqToque', 'OtroErr'].join(','),
-      ];
-      (m.playersSnapshot || []).forEach((pl) => {
-        const st = (m.playerStats || {})[pl.id] || emptyPlayerStats();
-        const met = computeMetrics(st);
-        lines.push(
-          [
-            pl.number,
-            `"${(pl.name || '').replace(/"/g, '""')}"`,
-            pl.position,
-            met.points,
-            st.ace || 0,
-            st.servePlus || 0,
-            st.serveErr || 0,
-            st.recPlus || 0,
-            st.recErr || 0,
-            st.setAssist || 0,
-            st.atkKill || 0,
-            st.atkErr || 0,
-            st.blkKill || 0,
-            st.blkTouch || 0,
-            st.otherErr || 0,
-          ].join(',')
-        );
-      });
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `planilla_${(m.opponent || 'partido').replace(/\s+/g, '_')}_${m.date}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    /**
-     * Guarda o actualiza un usuario en el panel de Administración.
-     */
-    function saveAdminUser() {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
-      const username = (document.getElementById('admUsername')?.value || '').trim();
-      const password = (document.getElementById('admPassword')?.value || '').trim();
-      const role = document.getElementById('admRole')?.value || 'coach';
-      const checkboxes = Array.from(document.querySelectorAll('.adm-team-checkbox:checked'));
-      const assignedTeamIds = checkboxes.map((cb) => cb.value);
-
-      if (!username || !password) {
-        showToast('Completá usuario y contraseña.', 'amber');
-        return;
-      }
-
-      const editId = appState.adminForm?.editUserId;
-      if (editId) {
-        const idx = appUsers.findIndex((u) => u.id === editId);
-        if (idx >= 0) {
-          appUsers[idx] = { ...appUsers[idx], username, password, role, assignedTeamIds };
-        }
-        addAuditLog(`Usuario actualizado: ${username}`);
-      } else {
-        if (appUsers.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-          showToast('Ya existe un usuario con ese nombre.', 'rose');
-          return;
-        }
-        appUsers.push({
-          id: uid('usr'),
-          username,
-          password,
-          role,
-          assignedTeamIds,
+      supabaseConfig.url = url;
+      supabaseConfig.anonKey = anonKey;
+      try {
+        const res = await fetch(`${url}/rest/v1/voley_stats_db?select=id&limit=1`, {
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`,
+          },
         });
-        addAuditLog(`Nuevo usuario creado: ${username} (${role})`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
+        persistAll(true);
+        showToast('Conexión con Supabase verificada.', 'emerald');
+      } catch (err) {
+        supabaseConfig.lastSync = `Error (${err.message})`;
+        persistAll(true);
+        showToast(`No se pudo conectar a Supabase: ${err.message}`, 'rose');
       }
-
-      appState.adminForm = { editUserId: null, username: '', password: '', role: 'coach', assignedTeamIds: [] };
-      persistAll();
-      showToast('Usuario guardado correctamente.', 'emerald');
       renderApp();
     }
 
     /**
-     * Elimina un usuario evitando borrar al último administrador.
+     * Obtiene datos remotos de Supabase si hay configuración válida.
      */
-    function deleteAdminUser(userId) {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
-      const target = appUsers.find((u) => u.id === userId);
-      if (!target) return;
-      const adminCount = appUsers.filter((u) => u.role === 'admin').length;
-      if (target.role === 'admin' && adminCount <= 1) {
-        showToast('No podés eliminar el último administrador activo.', 'rose');
-        return;
+    async function pullFromSupabaseIfConfigured() {
+      try {
+        if (!supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+        if (supabaseConfig.url.includes('voley-stats-live.supabase.co')) return;
+        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main&select=state_json,users_json`, {
+          headers: {
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`,
+          },
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) return;
+        if (row.users_json && Array.isArray(row.users_json) && row.users_json.length) {
+          appUsers = preserveExistingUsers(row.users_json, appUsers);
+          localStorage.setItem(USERS_KEY, JSON.stringify(appUsers));
+        }
+        if (row.state_json && typeof row.state_json === 'object' && Object.keys(row.state_json).length) {
+          const hasLocalTeams = (appState?.teams || []).length > 0;
+          const remoteTeams = (row.state_json.teams || []).length > 0;
+          if (!hasLocalTeams && remoteTeams) {
+            appState = { ...appState, ...row.state_json, modal: { type: null, payload: null }, toast: null };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            renderApp();
+          }
+        }
+      } catch (err) {
+        console.warn('Sincronización inicial Supabase omitida:', err.message);
       }
-      appUsers = appUsers.filter((u) => u.id !== userId);
-      addAuditLog(`Usuario eliminado: ${target.username}`);
-      persistAll();
-      showToast(`Usuario "${target.username}" eliminado.`, 'emerald');
-      renderApp();
     }
 
     /**
-     * Restaura la base local manteniendo siempre al usuario defeadmin (clave 1234).
+     * Envía estado y usuarios a Supabase en segundo plano si está configurado.
      */
-    function confirmResetDatabase() {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
-      const seed = buildDefaultSeed();
-      appState = seed.state;
-      appUsers = preserveExistingUsers([], seed.users);
-      appState.modal = { type: null, payload: null };
-      persistAll();
-      showToast('Base de datos reiniciada.', 'emerald');
-      renderApp();
+    async function pushToSupabaseSilently() {
+      try {
+        if (!supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+        if (supabaseConfig.url.includes('voley-stats-live.supabase.co')) return;
+        const cleanState = { ...appState, toast: null, modal: { type: null, payload: null } };
+        await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`,
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            updated_at: new Date().toISOString(),
+            state_json: cleanState,
+            users_json: appUsers,
+          }),
+        });
+      } catch (_) {
+        // Silencioso en segundo plano
+      }
     }
 
     /**
-     * Renderiza la pantalla de Inicio de Sesión obligatoria con opción "Me olvidé la contraseña".
+     * Renderiza la vista de inicio de sesión y solicitud de reseteo de contraseña.
      */
     function renderLoginView() {
-      const forgotOpen = !!appState?.forgotPasswordOpen;
+      const isForgotOpen = !!appState?.forgotPasswordOpen;
+      const toastHtml = appState?.toast
+        ? `<div class="mt-4 rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-xs font-bold text-white">
+            ${esc(appState.toast.message)}
+          </div>`
+        : '';
+
       return `
-        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40">
-          <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-5">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-2xl">
+        <div class="min-h-screen flex items-center justify-center p-4 bg-slate-950">
+          <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-6 sm:p-8 shadow-2xl space-y-5">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-2xl">
                 🏐
               </div>
               <div>
-                <h1 class="text-xl font-extrabold tracking-tight text-white">Voley Stats Live</h1>
-                <p class="text-xs text-slate-400">Planilla táctica y estadística en vivo • v1.8.4</p>
+                <h1 class="text-xl font-extrabold text-white">Voley Stats Live</h1>
+                <p class="text-xs text-slate-400">Planilla táctica y estadística en vivo • ${esc(APP_VERSION)}</p>
               </div>
             </div>
 
             <form id="loginForm" class="space-y-4">
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
-                <input id="loginUser" type="text" required placeholder="Ingresá tu usuario"
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Usuario</label>
+                <input id="loginUser" type="text" required autocomplete="username" placeholder="Ingresá tu usuario"
                   class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
               </div>
+
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Contraseña</label>
-                <input id="loginPass" type="password" required placeholder="••••••••"
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Contraseña</label>
+                <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Ingresá tu contraseña"
                   class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
               </div>
+
               <button type="submit"
-                class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 text-sm transition shadow-lg shadow-emerald-500/20">
+                class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 text-sm transition shadow-lg shadow-emerald-500/20">
                 Ingresar al Sistema
               </button>
             </form>
 
-            <div class="pt-3 border-t border-slate-800">
+            <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between">
               <button type="button" onclick="appState.forgotPasswordOpen = !appState.forgotPasswordOpen; renderApp();"
-                class="text-xs font-semibold text-sky-400 hover:text-sky-300 underline underline-offset-4 transition">
-                🔑 Me olvidé la contraseña
+                class="text-xs font-bold text-amber-300 hover:text-amber-200 transition">
+                🔑 ¿Me olvidé la contraseña?
               </button>
-
-              ${
-                forgotOpen
-                  ? `
-                  <div class="mt-3 rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
-                    <p class="text-xs text-slate-300">
-                      Ingresá tu nombre de usuario para enviar una notificación al Administrador y solicitar el reseteo de tu clave:
-                    </p>
-                    <input id="forgotUsernameInput" type="text" placeholder="Tu usuario"
-                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-500" />
-                    <input id="forgotNoteInput" type="text" placeholder="Motivo o contacto (opcional)"
-                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500" />
-                    <button type="button" onclick="requestPasswordReset();"
-                      class="w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold py-2 text-xs transition">
-                      📩 Enviar notificación al Admin
-                    </button>
-                  </div>
-                `
-                  : ''
-              }
             </div>
+
+            ${
+              isForgotOpen
+                ? `<div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                    <p class="text-xs text-slate-300">
+                      Enviá una notificación al Administrador para que resetee tu contraseña:
+                    </p>
+                    <input id="forgotUsernameInput" type="text" placeholder="Tu nombre de usuario"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <input id="forgotNoteInput" type="text" placeholder="Comentario opcional (ej. categoría o tira)"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <div class="flex justify-end gap-2">
+                      <button type="button" onclick="appState.forgotPasswordOpen = false; renderApp();"
+                        class="rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300">
+                        Cancelar
+                      </button>
+                      <button type="button" onclick="requestPasswordReset();"
+                        class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                        Enviar aviso al Admin
+                      </button>
+                    </div>
+                  </div>`
+                : ''
+            }
+
+            ${toastHtml}
           </div>
         </div>
       `;
     }
 
     /**
-     * Registra una solicitud de reseteo de contraseña enviada desde la pantalla de inicio de sesión
-     * para que el administrador la vea y blanquee la clave.
+     * Vuelve al menú principal (pestaña Inicio) limpiando el submenú de Equipos si estaba abierto.
      */
-    function requestPasswordReset() {
-      const username = (document.getElementById('forgotUsernameInput')?.value || '').trim();
-      const note = (document.getElementById('forgotNoteInput')?.value || '').trim();
-      if (!username) {
-        showToast('Ingresá tu usuario para solicitar el reseteo.', 'amber');
-        return;
-      }
-
-      const matchedUser = appUsers.find((u) => (u.username || '').toLowerCase() === username.toLowerCase());
-      appState.passwordResetRequests = appState.passwordResetRequests || [];
-
-      const existingIdx = appState.passwordResetRequests.findIndex(
-        (r) => (r.username || '').toLowerCase() === username.toLowerCase() && r.status === 'pending'
-      );
-      const reqObj = {
-        id: existingIdx >= 0 ? appState.passwordResetRequests[existingIdx].id : uid('pwdreq'),
-        username: matchedUser ? matchedUser.username : username,
-        userExists: !!matchedUser,
-        note,
-        requestedAt: new Date().toISOString(),
-        status: 'pending',
-      };
-
-      if (existingIdx >= 0) {
-        appState.passwordResetRequests[existingIdx] = reqObj;
-      } else {
-        appState.passwordResetRequests.unshift(reqObj);
-      }
-
-      appState.forgotPasswordOpen = false;
-      addAuditLog(`Solicitud de reseteo de clave enviada por usuario: ${reqObj.username}`);
-      persistAll();
-      showToast('Solicitud enviada. El Administrador podrá resetear tu clave desde su panel.', 'emerald');
-      renderApp();
-    }
-
-    /**
-     * Resetea la contraseña de un usuario desde el panel de Administración y marca la notificación como resuelta.
-     */
-    function adminResolvePasswordReset(reqId, newPassword = '1234') {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
-      const req = (appState.passwordResetRequests || []).find((r) => r.id === reqId);
-      if (!req) return;
-
-      const user = appUsers.find((u) => (u.username || '').toLowerCase() === (req.username || '').toLowerCase());
-      if (user) {
-        user.password = newPassword;
-      }
-      req.status = 'resolved';
-      req.resolvedAt = new Date().toISOString();
-      addAuditLog(`Admin reseteó la contraseña de ${req.username} a "${newPassword}".`);
-      persistAll();
-      showToast(
-        user
-          ? `Contraseña de "${user.username}" reseteada a "${newPassword}".`
-          : `Solicitud marcada como resuelta (usuario no encontrado en la lista).`,
-        'emerald'
-      );
-      renderApp();
-    }
-
-    /**
-     * Descarta una solicitud de reseteo de contraseña en el panel de Administración.
-     */
-    function adminDismissPasswordReset(reqId) {
-      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
-      appState.passwordResetRequests = (appState.passwordResetRequests || []).filter((r) => r.id !== reqId);
+    function goToMainMenu() {
+      appState.activeTab = 'inicio';
+      appState.teamsSubmenu = null;
       persistAll();
       renderApp();
     }
 
     /**
-     * Renderiza la barra superior fija con contexto de usuario, plantel activo, torneo activo y pestañas.
-     */
-    function renderTopBars() {
-      const visibleTeams = getVisibleTeams();
-      const activeTeam = getActiveTeam();
-      const activeTor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
-      const isAdmin = currentSessionUser?.role === 'admin';
-      const pendingResetsCount = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending').length;
-
-      const navItems = [
-        { id: 'inicio', label: '🏠 Inicio' },
-        { id: 'equipos', label: '🏐 Equipos' },
-        { id: 'prepartido', label: '📋 Prepartido' },
-        { id: 'vivo', label: '⚡ En Vivo' },
-        { id: 'rankings', label: '🏆 Rankings' },
-        { id: 'biblioteca', label: '📚 Biblioteca' },
-      ];
-      if (isAdmin) {
-        navItems.push({
-          id: 'admin',
-          label: pendingResetsCount > 0 ? `⚙️ Admin (${pendingResetsCount})` : '⚙️ Admin',
-        });
-      }
-
-      return `
-        <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 shadow-lg">
-          <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-2.5">
-            <!-- Línea 1: Estado de sesión, plantel activo, torneo activo, perfil y salir -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-bold text-emerald-400">
-                  Conectado como ${esc(currentSessionUser.username)} • ${isAdmin ? 'Administrador' : 'Entrenador'}
-                </span>
-                ${
-                  visibleTeams.length
-                    ? `<select onchange="appState.activeTeamId = this.value; persistAll(); renderApp();"
-                        class="rounded-full bg-slate-900 border border-slate-700 px-3 py-1 text-xs font-bold text-white focus:outline-none focus:border-emerald-500">
-                        ${visibleTeams
-                          .map(
-                            (t) =>
-                              `<option value="${esc(t.id)}" ${activeTeam?.id === t.id ? 'selected' : ''}>🏐 ${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`
-                          )
-                          .join('')}
-                      </select>`
-                    : `<span class="rounded-full bg-slate-900 border border-slate-800 px-3 py-1 text-xs text-slate-400">Sin planteles cargados</span>`
-                }
-                <span class="rounded-full bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-200">
-                  🏅 ${esc(formatTournamentLabel(activeTor))}
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="appState.activeTab = 'perfil'; renderApp();"
-                  class="rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 transition">
-                  👤 Mi Perfil
-                </button>
-                <button type="button" onclick="logoutUser();"
-                  class="rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-3 py-1 text-xs font-bold text-rose-300 transition">
-                  Salir
-                </button>
-              </div>
-            </div>
-
-            <!-- Línea 2: Navegación principal (Equipos en 2da posición) -->
-            <nav class="flex items-center gap-2 overflow-x-auto pb-1">
-              ${navItems
-                .map(
-                  (item) => `
-                  <button type="button" onclick="appState.activeTab = '${item.id}'; persistAll(); renderApp();"
-                    class="shrink-0 rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold transition ${
-                      appState.activeTab === item.id
-                        ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-                        : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800'
-                    }">
-                    ${item.label}
-                  </button>
-                `
-                )
-                .join('')}
-            </nav>
-          </div>
-        </header>
-      `;
-    }
-
-    /**
-     * Renderiza la pestaña 1. Inicio: resumen ejecutivo y accesos rápidos.
+     * Renderiza la pestaña 1. Inicio: menú principal con tarjetas e iconos por módulo.
      */
     function renderInicioTab() {
       const visibleTeams = getVisibleTeams();
       const totalPlayers = visibleTeams.reduce((acc, t) => acc + (t.players?.length || 0), 0);
       const savedCount = (appState.savedMatches || []).length;
       const activeTeam = getActiveTeam();
+      const isAdmin = currentSessionUser?.role === 'admin';
+
+      const menuCards = [
+        {
+          tab: 'equipos',
+          icon: '🏐',
+          title: 'Equipos',
+          desc: 'Config del club, nuevo plantel (manual y masivo) y pase de temporada.',
+          badge: `${visibleTeams.length} planteles`,
+          tone: 'from-emerald-500/20 to-slate-900 border-emerald-500/35 hover:border-emerald-400 text-emerald-300',
+        },
+        {
+          tab: 'prepartido',
+          icon: '📋',
+          title: 'Prepartido',
+          desc: 'Convocatoria, formación inicial Z1–Z6, doble cambio y formato Bo3/Bo5.',
+          badge: activeTeam ? `${activeTeam.name}` : 'Sin plantel',
+          tone: 'from-sky-500/20 to-slate-900 border-sky-500/35 hover:border-sky-400 text-sky-300',
+        },
+        {
+          tab: 'vivo',
+          icon: '⚡',
+          title: 'Partido en Vivo',
+          desc: 'Marcador, rotaciones, suplentes, regla Sub-12/13 y fundamentos.',
+          badge: appState.liveMatch?.active ? `Set ${appState.liveMatch.currentSet}` : 'Listo',
+          tone: 'from-amber-500/20 to-slate-900 border-amber-500/35 hover:border-amber-400 text-amber-300',
+        },
+        {
+          tab: 'rendimiento',
+          icon: '📊',
+          title: 'Rendimiento',
+          desc: 'MVP del encuentro/acumulado y métricas por jugador.',
+          badge: `${totalPlayers} jugadores`,
+          tone: 'from-cyan-500/20 to-slate-900 border-cyan-500/35 hover:border-cyan-400 text-cyan-300',
+        },
+        {
+          tab: 'rankings',
+          icon: '🏆',
+          title: 'Rankings',
+          desc: 'Mejor anotador, bloqueador, sacador y menos errores por partido, torneo y temporada.',
+          badge: `${savedCount} partidos`,
+          tone: 'from-fuchsia-500/20 to-slate-900 border-fuchsia-500/35 hover:border-fuchsia-400 text-fuchsia-300',
+        },
+        {
+          tab: 'biblioteca',
+          icon: '📚',
+          title: 'Biblioteca',
+          desc: 'Partidos guardados, exportación CSV y borrado con confirmación.',
+          badge: `${savedCount} guardados`,
+          tone: 'from-indigo-500/20 to-slate-900 border-indigo-500/35 hover:border-indigo-400 text-indigo-300',
+        },
+      ];
+
+      if (isAdmin) {
+        menuCards.push({
+          tab: 'admin',
+          icon: '⚙️',
+          title: 'Administración',
+          desc: 'Usuarios, planteles asignados, reseteo de claves y conexión Supabase.',
+          badge: 'Admin',
+          tone: 'from-rose-500/20 to-slate-900 border-rose-500/35 hover:border-rose-400 text-rose-300',
+        });
+      }
 
       return `
         <div class="space-y-6">
-          <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-white">Panel Deportivo • Voley Stats Live</h1>
-              <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                Gestioná tus tiras, torneos por año, planteles, convocatorias y planilla táctica en vivo.
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="appState.activeTab = 'equipos'; renderApp();"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 text-xs sm:text-sm transition">
-                🏐 Gestionar Equipos
-              </button>
-              <button type="button" onclick="appState.activeTab = 'prepartido'; renderApp();"
-                class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold px-4 py-2 text-xs sm:text-sm transition">
-                📋 Ir a Prepartido
-              </button>
-            </div>
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6">
+            <h1 class="text-xl sm:text-2xl font-extrabold text-white">Menú Principal • Voley Stats Live</h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Seleccioná un módulo para comenzar.
+            </p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-              <div class="text-xs font-bold uppercase text-slate-400">Planteles Activos</div>
-              <div class="text-3xl font-black text-emerald-400 mt-1">${visibleTeams.length}</div>
-              <div class="text-xs text-slate-400 mt-1">
-                ${activeTeam ? `Activo: ${esc(activeTeam.name)} (${esc(activeTeam.category)})` : 'Creá tu primer plantel en Equipos'}
-              </div>
-            </div>
-
-            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-              <div class="text-xs font-bold uppercase text-slate-400">Jugadores Registrados</div>
-              <div class="text-3xl font-black text-sky-400 mt-1">${totalPlayers}</div>
-              <div class="text-xs text-slate-400 mt-1">En todos tus planteles visibles</div>
-            </div>
-
-            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-              <div class="text-xs font-bold uppercase text-slate-400">Partidos en Biblioteca</div>
-              <div class="text-3xl font-black text-fuchsia-400 mt-1">${savedCount}</div>
-              <div class="text-xs text-slate-400 mt-1">Planillas guardadas y cerradas</div>
-            </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${menuCards
+              .map(
+                (card) => `
+                <button type="button"
+                  onclick="appState.activeTab = '${card.tab}'; appState.teamsSubmenu = null; persistAll(); renderApp();"
+                  class="text-left rounded-2xl bg-gradient-to-br ${card.tone} border p-5 transition shadow-lg flex flex-col justify-between gap-4 group">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-950/80 border border-white/10 flex items-center justify-center text-2xl group-hover:scale-105 transition">
+                      ${card.icon}
+                    </div>
+                    <span class="rounded-full bg-slate-950/75 border border-white/10 px-2.5 py-1 text-[11px] font-bold text-slate-200">
+                      ${esc(card.badge)}
+                    </span>
+                  </div>
+                  <div>
+                    <div class="text-base sm:text-lg font-extrabold text-white">${esc(card.title)}</div>
+                    <p class="text-xs text-slate-300/85 mt-1 leading-relaxed">${esc(card.desc)}</p>
+                  </div>
+                </button>
+              `
+              )
+              .join('')}
           </div>
         </div>
       `;
@@ -1442,24 +970,78 @@
       appState.tournaments = appState.tournaments || [];
       appState.tournaments.push(newTor);
       appState.activeTournamentId = newTor.id;
+      syncLiveBestOf();
       persistAll();
       showToast(`Torneo "${formatTournamentLabel(newTor)}" creado.`, 'emerald');
       renderApp();
     }
 
     /**
-     * Crea un nuevo plantel en la pestaña Equipos.
+     * Parsea líneas de texto para carga masiva de jugadores: "dorsal; nombre; puesto".
+     */
+    function parseBulkPlayersLines(rawText = '', startIndex = 0) {
+      const parsed = [];
+      const linesArr = String(rawText || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      linesArr.forEach((rawLine, idx) => {
+        const parts = rawLine.split(/[;\t,]/).map((s) => s.trim()).filter(Boolean);
+        if (!parts.length) return;
+        let number = String(startIndex + idx + 1);
+        let playerName = '';
+        let position = 'PUNTA';
+
+        if (parts.length === 1) {
+          playerName = parts[0];
+        } else {
+          number = parts[0].replace(/^#/, '') || number;
+          playerName = parts[1] || `Jugador ${startIndex + idx + 1}`;
+          const posCandidate = (parts[2] || '').toUpperCase();
+          if (POSITIONS.includes(posCandidate)) {
+            position = posCandidate;
+          } else if (posCandidate.startsWith('ARM')) {
+            position = 'ARMADOR';
+          } else if (posCandidate.startsWith('OPU')) {
+            position = 'OPUESTO';
+          } else if (posCandidate.startsWith('CEN')) {
+            position = 'CENTRAL';
+          } else if (posCandidate.startsWith('LIB') || posCandidate.startsWith('LÍB')) {
+            position = 'LÍBERO';
+          }
+        }
+
+        if (playerName) {
+          parsed.push({
+            id: uid('pl'),
+            number,
+            name: playerName,
+            position,
+            status: 'starter',
+          });
+        }
+      });
+
+      return parsed;
+    }
+
+    /**
+     * Crea un nuevo plantel en Equipos (con carga manual y/o masiva incluida).
      */
     function createNewTeam() {
       const name = (document.getElementById('newTeamName')?.value || '').trim();
       const category = document.getElementById('newTeamCategory')?.value || 'Sub-14';
       const season = (document.getElementById('newTeamSeason')?.value || '').trim() || String(new Date().getFullYear());
       const line = document.getElementById('newTeamLine')?.value || (appState.lines?.[0] || 'ÚNICA');
+      const bulkRaw = (document.getElementById('bulkPlayersInput')?.value || '').trim();
 
       if (!name) {
         showToast('Ingresá el nombre del equipo/plantel.', 'amber');
         return;
       }
+
+      const parsedPlayers = bulkRaw ? parseBulkPlayersLines(bulkRaw, 0) : [];
 
       const newTeam = {
         id: uid('team'),
@@ -1467,7 +1049,7 @@
         category,
         season,
         line,
-        players: [],
+        players: parsedPlayers,
         lineup: {
           bestOf: 3,
           z1: '',
@@ -1497,7 +1079,37 @@
       }
 
       persistAll();
-      showToast(`Plantel "${name} • ${category}" creado.`, 'emerald');
+      showToast(
+        parsedPlayers.length
+          ? `Plantel "${name}" creado con ${parsedPlayers.length} jugadores.`
+          : `Plantel "${name} • ${category}" creado.`,
+        'emerald'
+      );
+      renderApp();
+    }
+
+    /**
+     * Importa jugadores en lote a un plantel existente.
+     */
+    function addBulkPlayersToTeam(teamId) {
+      const targetTeam = (appState.teams || []).find((t) => t.id === teamId) || getActiveTeam();
+      if (!targetTeam) {
+        showToast('Seleccioná o creá primero un plantel.', 'amber');
+        return;
+      }
+      const bulkEl = document.getElementById('bulkPlayersToExistingInput');
+      const raw = (bulkEl?.value || '').trim();
+      if (!raw) {
+        showToast('Pegá al menos una línea con los jugadores a cargar.', 'amber');
+        return;
+      }
+
+      targetTeam.players = targetTeam.players || [];
+      const imported = parseBulkPlayersLines(raw, targetTeam.players.length);
+      targetTeam.players.push(...imported);
+      if (bulkEl) bulkEl.value = '';
+      persistAll();
+      showToast(`${imported.length} jugador(es) agregado(s) a ${targetTeam.name}.`, 'emerald');
       renderApp();
     }
 
@@ -1548,14 +1160,16 @@
     }
 
     /**
-     * Renderiza la pestaña 2. Equipos: Tiras del club (editables y borrables con archivo),
-     * Torneos personalizables (Nombre + Año) con filtros por año/torneo, alta de planteles y Pase de Temporada.
+     * Renderiza la pestaña 2. Equipos: selector de 3 submenús desplegables
+     * (1- Config del club, 2- Nuevo Plantel con carga manual y masiva, 3- Pase de temporada)
+     * y botón "Volver al menú principal" en cada vista.
      */
     function renderEquiposTab() {
       const visibleTeams = getVisibleTeams();
       const lines = appState.lines || [];
       const archivedLines = appState.archivedLines || [];
       const tournaments = appState.tournaments || [];
+      const activeSubmenu = appState.teamsSubmenu || null;
 
       const years = Array.from(
         new Set([...tournaments.map((t) => t.year).filter(Boolean), ...visibleTeams.map((t) => t.season).filter(Boolean)])
@@ -1574,205 +1188,333 @@
         return true;
       });
 
+      const backToMainBtn = `
+        <button type="button" onclick="goToMainMenu();"
+          class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-200 transition">
+          🏠 Volver al menú principal
+        </button>
+      `;
+
       return `
         <div class="space-y-6">
-          <!-- Tiras del Club (editables y borrables manteniendo consolidación) -->
-          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-base sm:text-lg font-extrabold text-amber-300">🏷️ Tiras del Club</h2>
-                <p class="text-xs text-slate-400">
-                  Creá, editá o borrá tiras. Si una tira borrada tiene planteles cargados, se conserva en archivo para mantener la consolidación.
-                </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <input id="newLineInput" type="text" placeholder="Nueva tira (ej. VERDE)"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <button type="button" onclick="addClubLine();"
-                  class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 text-xs">
-                  + Tira
-                </button>
-              </div>
+          <!-- Cabecera de Equipos + Botón Volver al menú principal -->
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">🏐 Equipos</h2>
+              <p class="text-xs sm:text-sm text-slate-400">
+                Elegí un submenú para configurar el club, crear planteles (manual y masivo) o realizar pases de temporada.
+              </p>
             </div>
+            ${backToMainBtn}
+          </div>
 
-            <div class="flex flex-wrap gap-2">
-              ${
-                lines.length
-                  ? lines
-                      .map((l) =>
-                        appState.editingLineName === l
-                          ? `
-                            <div class="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 border border-emerald-500/50 px-2.5 py-1">
-                              <input id="editLineInput_${esc(l)}" type="text" value="${esc(l)}"
-                                class="w-28 bg-transparent text-xs font-bold text-white focus:outline-none" />
-                              <button type="button" onclick="editClubLine('${esc(l)}');" class="text-xs font-bold text-emerald-400">OK</button>
+          <!-- 3 Submenús principales de Equipos (aparecen al presionar la opción) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <button type="button"
+              onclick="appState.teamsSubmenu = appState.teamsSubmenu === 'club' ? null : 'club'; renderApp();"
+              class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${
+                activeSubmenu === 'club'
+                  ? 'bg-indigo-500/20 border-indigo-400 text-white shadow-lg'
+                  : 'bg-slate-900 hover:bg-slate-800/80 border-slate-800 text-slate-200'
+              }">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Submenú 1</div>
+                <div class="text-sm sm:text-base font-extrabold mt-0.5">🏅 Config del club</div>
+                <div class="text-xs text-slate-400 mt-0.5">Creación de torneos y tiras</div>
+              </div>
+              <span class="text-lg font-bold text-indigo-300">${activeSubmenu === 'club' ? '▴' : '▾'}</span>
+            </button>
+
+            <button type="button"
+              onclick="appState.teamsSubmenu = appState.teamsSubmenu === 'nuevo_plantel' ? null : 'nuevo_plantel'; renderApp();"
+              class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${
+                activeSubmenu === 'nuevo_plantel'
+                  ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-lg'
+                  : 'bg-slate-900 hover:bg-slate-800/80 border-slate-800 text-slate-200'
+              }">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Submenú 2</div>
+                <div class="text-sm sm:text-base font-extrabold mt-0.5">➕ Nuevo Plantel</div>
+                <div class="text-xs text-slate-400 mt-0.5">Carga manual y masiva incluida</div>
+              </div>
+              <span class="text-lg font-bold text-emerald-300">${activeSubmenu === 'nuevo_plantel' ? '▴' : '▾'}</span>
+            </button>
+
+            <button type="button"
+              onclick="appState.teamsSubmenu = appState.teamsSubmenu === 'pase_temporada' ? null : 'pase_temporada'; renderApp();"
+              class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${
+                activeSubmenu === 'pase_temporada'
+                  ? 'bg-sky-500/20 border-sky-400 text-white shadow-lg'
+                  : 'bg-slate-900 hover:bg-slate-800/80 border-slate-800 text-slate-200'
+              }">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Submenú 3</div>
+                <div class="text-sm sm:text-base font-extrabold mt-0.5">🔄 Pase de temporada</div>
+                <div class="text-xs text-slate-400 mt-0.5">Promoción conservando historial</div>
+              </div>
+              <span class="text-lg font-bold text-sky-300">${activeSubmenu === 'pase_temporada' ? '▴' : '▾'}</span>
+            </button>
+          </div>
+
+          ${
+            activeSubmenu === 'club'
+              ? `
+              <!-- 1- CONFIG DEL CLUB (Creación de torneos, tiras y filtros) -->
+              <div class="space-y-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-base sm:text-lg font-extrabold text-indigo-300">1 • Config del club (Torneos y Tiras)</h3>
+                  ${backToMainBtn}
+                </div>
+
+                <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+                  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <h4 class="text-sm sm:text-base font-extrabold text-amber-300">🏷️ Tiras del Club</h4>
+                      <p class="text-xs text-slate-400">
+                        Creá, editá o borrá tiras. Si una tira borrada tiene planteles cargados, se conserva en archivo para mantener la consolidación.
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <input id="newLineInput" type="text" placeholder="Nueva tira (ej. VERDE)"
+                        class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                      <button type="button" onclick="addClubLine();"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 text-xs">
+                        + Tira
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    ${
+                      lines.length
+                        ? lines
+                            .map((l) =>
+                              appState.editingLineName === l
+                                ? `
+                                  <div class="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 border border-emerald-500/50 px-2.5 py-1">
+                                    <input id="editLineInput_${esc(l)}" type="text" value="${esc(l)}"
+                                      class="w-28 bg-transparent text-xs font-bold text-white focus:outline-none" />
+                                    <button type="button" onclick="editClubLine('${esc(l)}');" class="text-xs font-bold text-emerald-400">OK</button>
+                                  </div>
+                                `
+                                : `
+                                  <div class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/35 px-3 py-1 text-xs font-bold text-emerald-200">
+                                    <span>Tira ${esc(l)}</span>
+                                    <button type="button" onclick="appState.editingLineName = '${esc(l)}'; renderApp();" title="Editar tira" class="text-sky-300 hover:text-sky-200">✏️</button>
+                                    <button type="button" onclick="deleteClubLine('${esc(l)}');" title="Borrar tira" class="text-rose-300 hover:text-rose-200">✕</button>
+                                  </div>
+                                `
+                            )
+                            .join('')
+                        : `<span class="text-xs text-slate-400">No hay tiras creadas aún.</span>`
+                    }
+                  </div>
+
+                  ${
+                    archivedLines.length
+                      ? `<div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
+                          📦 Tiras archivadas en consolidación histórica: <strong class="text-slate-300">${archivedLines.map(esc).join(', ')}</strong>
+                        </div>`
+                      : ''
+                  }
+                </div>
+
+                <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+                  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <h4 class="text-sm sm:text-base font-extrabold text-indigo-300">🏅 Torneos del Club (Nombre + Año)</h4>
+                      <p class="text-xs text-slate-400">
+                        Tip: nombrá "Torneo Anual FMV" para aplicar automáticamente Bo3 (Sub-12 a Sub-16) y Bo5 (Sub-18 y Sub-21).
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input id="newTournamentName" type="text" placeholder="Nombre (ej. Torneo Anual FMV)"
+                        class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                      <input id="newTournamentYear" type="number" value="${new Date().getFullYear()}" placeholder="Año"
+                        class="w-24 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                      <button type="button" onclick="addTournament();"
+                        class="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-3.5 py-2 text-xs">
+                        + Torneo
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Año</label>
+                      <select onchange="appState.filterYear = this.value; persistAll(); renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                        <option value="ALL" ${appState.filterYear === 'ALL' ? 'selected' : ''}>Todos los años</option>
+                        ${years.map((y) => `<option value="${esc(y)}" ${appState.filterYear === y ? 'selected' : ''}>${esc(y)}</option>`).join('')}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Torneo</label>
+                      <select onchange="appState.filterTournament = this.value; persistAll(); renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                        <option value="ALL" ${appState.filterTournament === 'ALL' ? 'selected' : ''}>Todos los torneos</option>
+                        ${tournaments
+                          .map(
+                            (t) =>
+                              `<option value="${esc(t.id)}" ${appState.filterTournament === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Torneo Activo</label>
+                      <select onchange="appState.activeTournamentId = this.value; syncLiveBestOf(); persistAll(); renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-indigo-500/50 px-3 py-2 text-xs font-bold text-indigo-200">
+                        <option value="">-- Seleccionar torneo activo --</option>
+                        ${filteredTournaments
+                          .map(
+                            (t) =>
+                              `<option value="${esc(t.id)}" ${appState.activeTournamentId === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `
+              : activeSubmenu === 'nuevo_plantel'
+              ? `
+              <!-- 2- NUEVO PLANTEL (con módulo de carga masiva y manual incluido acá) -->
+              <div class="space-y-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-base sm:text-lg font-extrabold text-emerald-400">2 • Nuevo Plantel (Carga Manual y Masiva)</h3>
+                  ${backToMainBtn}
+                </div>
+
+                <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <input id="newTeamName" type="text" placeholder="Nombre del Club / Equipo"
+                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <select id="newTeamCategory" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                      ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
+                    </select>
+                    <input id="newTeamSeason" type="number" value="${new Date().getFullYear()}" placeholder="Año / Temporada"
+                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <select id="newTeamLine" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                      ${(lines.length ? lines : ['ÚNICA']).map((l) => `<option value="${esc(l)}">Tira ${esc(l)}</option>`).join('')}
+                    </select>
+                  </div>
+
+                  <!-- Módulo de Carga Masiva al crear el plantel -->
+                  <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2">
+                    <label class="block text-xs font-bold text-emerald-300">
+                      📥 Carga Masiva de Jugadores (opcional — una línea por jugador: Dorsal; Nombre y Apellido; Puesto)
+                    </label>
+                    <textarea id="bulkPlayersInput" rows="4"
+                      placeholder="Ejemplo:&#10;10; Fidel Alarcon; ARMADOR&#10;13; Jonatan Nuñez; PUNTA&#10;17; Thiago Cabrera; CENTRAL"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"></textarea>
+                  </div>
+
+                  <button type="button" onclick="createNewTeam();"
+                    class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs sm:text-sm">
+                    💾 Crear Plantel
+                  </button>
+                </div>
+
+                ${
+                  visibleTeams.length
+                    ? `
+                    <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+                      <h4 class="text-sm font-extrabold text-sky-300">⚡ Carga Masiva a un Plantel Existente</h4>
+                      <textarea id="bulkPlayersToExistingInput" rows="3"
+                        placeholder="Pegá jugadores para sumarlos al plantel activo (${esc(getActiveTeam()?.name || '')}):&#10;7; Juan Perez; PUNTA&#10;2; Lucas Gomez; LÍBERO"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white font-mono"></textarea>
+                      <button type="button" onclick="addBulkPlayersToTeam('${esc(getActiveTeam()?.id || '')}');"
+                        class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2 text-xs">
+                        + Importar Jugadores al Plantel Activo
+                      </button>
+                    </div>
+                  `
+                    : ''
+                }
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  ${
+                    filteredTeams.length
+                      ? filteredTeams
+                          .map(
+                            (tm) => `
+                            <div class="rounded-2xl bg-slate-900 border ${appState.activeTeamId === tm.id ? 'border-emerald-500/60' : 'border-slate-800'} p-5 space-y-3">
+                              <div class="flex items-start justify-between gap-2">
+                                <div>
+                                  <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                                    ${esc(tm.category)} • Temp. ${esc(tm.season)} • Tira ${esc(tm.line)}
+                                  </span>
+                                  <h4 class="text-base sm:text-lg font-extrabold text-white mt-1">${esc(tm.name)}</h4>
+                                  <p class="text-xs text-slate-400">${(tm.players || []).length} jugadores registrados</p>
+                                </div>
+                                <div class="flex gap-2">
+                                  <button type="button" onclick="appState.activeTeamId = '${esc(tm.id)}'; appState.teamsSubmenu = null; appState.activeTab = 'prepartido'; persistAll(); renderApp();"
+                                    class="rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                                    Convocar
+                                  </button>
+                                  <button type="button" onclick="deleteTeamById('${esc(tm.id)}');"
+                                    class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-3 py-1.5 text-xs font-bold text-rose-300">
+                                    Borrar
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           `
-                          : `
-                            <div class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/35 px-3 py-1 text-xs font-bold text-emerald-200">
-                              <span>Tira ${esc(l)}</span>
-                              <button type="button" onclick="appState.editingLineName = '${esc(l)}'; renderApp();" title="Editar tira" class="text-sky-300 hover:text-sky-200">✏️</button>
-                              <button type="button" onclick="deleteClubLine('${esc(l)}');" title="Borrar tira" class="text-rose-300 hover:text-rose-200">✕</button>
-                            </div>
-                          `
-                      )
-                      .join('')
-                  : `<span class="text-xs text-slate-400">No hay tiras creadas aún.</span>`
-              }
-            </div>
-
-            ${
-              archivedLines.length
-                ? `<div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
-                    📦 Tiras archivadas en consolidación histórica: <strong class="text-slate-300">${archivedLines.map(esc).join(', ')}</strong>
-                  </div>`
-                : ''
-            }
-          </div>
-
-          <!-- Torneos Personalizables (Nombre + Año) y Filtros -->
-          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-base sm:text-lg font-extrabold text-indigo-300">🏅 Torneos y Filtros por Año / Torneo</h2>
-                <p class="text-xs text-slate-400">
-                  Definí torneos personalizados (Nombre + Año) y seleccioná el torneo activo para los partidos.
-                </p>
+                          )
+                          .join('')
+                      : `<div class="col-span-full rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center text-xs sm:text-sm text-slate-400">
+                          No hay planteles cargados aún. Creá el primero arriba.
+                        </div>`
+                  }
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <input id="newTournamentName" type="text" placeholder="Nombre (ej. Torneo Oficial FMV)"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <input id="newTournamentYear" type="number" value="${new Date().getFullYear()}" placeholder="Año"
-                  class="w-24 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <button type="button" onclick="addTournament();"
-                  class="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-3.5 py-2 text-xs">
-                  + Torneo
-                </button>
-              </div>
-            </div>
+            `
+              : activeSubmenu === 'pase_temporada'
+              ? `
+              <!-- 3- PASE DE TEMPORADA -->
+              <div class="space-y-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-base sm:text-lg font-extrabold text-sky-400">3 • Pase de temporada</h3>
+                  ${backToMainBtn}
+                </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Año</label>
-                <select onchange="appState.filterYear = this.value; persistAll(); renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  <option value="ALL" ${appState.filterYear === 'ALL' ? 'selected' : ''}>Todos los años</option>
-                  ${years.map((y) => `<option value="${esc(y)}" ${appState.filterYear === y ? 'selected' : ''}>${esc(y)}</option>`).join('')}
-                </select>
+                <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+                  <p class="text-xs sm:text-sm text-slate-400">
+                    Promové un plantel a la nueva temporada/categoría conservando los IDs de cada jugador para mantener el historial en Rankings.
+                  </p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select id="promoSourceTeam" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                      <option value="">Plantel origen...</option>
+                      ${visibleTeams
+                        .map((t) => `<option value="${esc(t.id)}">${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`)
+                        .join('')}
+                    </select>
+                    <select id="promoTargetCategory" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                      ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
+                    </select>
+                    <input id="promoTargetSeason" type="number" value="${new Date().getFullYear() + 1}" placeholder="Año destino"
+                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <input id="promoTargetName" type="text" placeholder="Nombre destino (opcional)"
+                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                  </div>
+                  <button type="button" onclick="executeSeasonPromotion();"
+                    class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs sm:text-sm">
+                    🔄 Ejecutar Pase de Temporada
+                  </button>
+                </div>
               </div>
-
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Torneo</label>
-                <select onchange="appState.filterTournament = this.value; persistAll(); renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  <option value="ALL" ${appState.filterTournament === 'ALL' ? 'selected' : ''}>Todos los torneos</option>
-                  ${tournaments
-                    .map(
-                      (t) =>
-                        `<option value="${esc(t.id)}" ${appState.filterTournament === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
-                    )
-                    .join('')}
-                </select>
+            `
+              : `
+              <div class="rounded-2xl bg-slate-900/70 border border-dashed border-slate-800 p-8 text-center space-y-2">
+                <p class="text-sm font-bold text-slate-300">Seleccioná uno de los 3 submenús de arriba para abrir su panel.</p>
+                <p class="text-xs text-slate-400">1. Config del club • 2. Nuevo Plantel • 3. Pase de temporada</p>
               </div>
-
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Torneo Activo para Partidos</label>
-                <select onchange="appState.activeTournamentId = this.value; persistAll(); renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-indigo-500/50 px-3 py-2 text-xs font-bold text-indigo-200">
-                  <option value="">-- Seleccionar torneo activo --</option>
-                  ${filteredTournaments
-                    .map(
-                      (t) =>
-                        `<option value="${esc(t.id)}" ${appState.activeTournamentId === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
-                    )
-                    .join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Crear Nuevo Plantel y Pase de Temporada -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-emerald-400">+ Nuevo Plantel</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input id="newTeamName" type="text" placeholder="Nombre del Club / Equipo"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <select id="newTeamCategory" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
-                </select>
-                <input id="newTeamSeason" type="number" value="${new Date().getFullYear()}" placeholder="Año / Temporada"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <select id="newTeamLine" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  ${(lines.length ? lines : ['ÚNICA']).map((l) => `<option value="${esc(l)}">Tira ${esc(l)}</option>`).join('')}
-                </select>
-              </div>
-              <button type="button" onclick="createNewTeam();"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 text-xs">
-                Guardar Plantel
-              </button>
-            </div>
-
-            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-sky-400">🔄 Pase de Temporada</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select id="promoSourceTeam" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  <option value="">Plantel origen...</option>
-                  ${visibleTeams
-                    .map((t) => `<option value="${esc(t.id)}">${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`)
-                    .join('')}
-                </select>
-                <select id="promoTargetCategory" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                  ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
-                </select>
-                <input id="promoTargetSeason" type="number" value="${new Date().getFullYear() + 1}" placeholder="Año destino"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                <input id="promoTargetName" type="text" placeholder="Nombre destino (opcional)"
-                  class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-              </div>
-              <button type="button" onclick="executeSeasonPromotion();"
-                class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2 text-xs">
-                Ejecutar Pase de Temporada
-              </button>
-            </div>
-          </div>
-
-          <!-- Listado de Planteles -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${
-              filteredTeams.length
-                ? filteredTeams
-                    .map(
-                      (tm) => `
-                      <div class="rounded-2xl bg-slate-900 border ${appState.activeTeamId === tm.id ? 'border-emerald-500/60' : 'border-slate-800'} p-5 space-y-3">
-                        <div class="flex items-start justify-between gap-2">
-                          <div>
-                            <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                              ${esc(tm.category)} • Temp. ${esc(tm.season)} • Tira ${esc(tm.line)}
-                            </span>
-                            <h4 class="text-base sm:text-lg font-extrabold text-white mt-1">${esc(tm.name)}</h4>
-                            <p class="text-xs text-slate-400">${(tm.players || []).length} jugadores registrados</p>
-                          </div>
-                          <div class="flex gap-2">
-                            <button type="button" onclick="appState.activeTeamId = '${esc(tm.id)}'; appState.activeTab = 'prepartido'; persistAll(); renderApp();"
-                              class="rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 px-3 py-1.5 text-xs font-bold text-emerald-300">
-                              Convocar
-                            </button>
-                            <button type="button" onclick="deleteTeamById('${esc(tm.id)}');"
-                              class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-3 py-1.5 text-xs font-bold text-rose-300">
-                              Borrar
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    `
-                    )
-                    .join('')
-                : `<div class="col-span-full rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center text-xs sm:text-sm text-slate-400">
-                    No hay planteles cargados para el filtro seleccionado. Creá uno arriba para comenzar.
-                  </div>`
-            }
-          </div>
+            `
+          }
         </div>
       `;
     }
@@ -1957,8 +1699,18 @@
               </div>
 
               <div>
-                <h1 class="text-xl font-extrabold tracking-tight text-white">Voley Stats Live</h1>
-                <p class="text-xs text-slate-400">Planilla táctica y estadística en vivo • ${esc(APP_VERSION)}</p>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Formato de Sets (Bo3 / Bo5)</label>
+                ${
+                  isFmv
+                    ? `<div class="rounded-xl bg-indigo-500/15 border border-indigo-400/40 px-3 py-2 text-xs font-bold text-indigo-200">
+                        FMV Anual (${esc(team.category)}): Mejor de ${effectiveBestOf} sets
+                      </div>`
+                    : `<select onchange="const t = getActiveTeam(); if(t){ t.lineup = t.lineup || {}; t.lineup.bestOf = Number(this.value); } appState.liveMatch.bestOf = Number(this.value); persistAll(); renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-bold text-white">
+                        <option value="3" ${effectiveBestOf === 3 ? 'selected' : ''}>Al mejor de 3 sets (Bo3)</option>
+                        <option value="5" ${effectiveBestOf === 5 ? 'selected' : ''}>Al mejor de 5 sets (Bo5)</option>
+                      </select>`
+                }
               </div>
             </div>
           </div>
@@ -2080,7 +1832,7 @@
                   (z) => `
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">${z.toUpperCase()} ${z === 'z1' ? '(Saque inicial)' : ''}</label>
-                    <select onchange="team.lineup = team.lineup || {}; team.lineup['${z}'] = this.value; persistAll();"
+                    <select onchange="const t = getActiveTeam(); if(t){ t.lineup = t.lineup || {}; t.lineup['${z}'] = this.value; } persistAll();"
                       class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
                       <option value="">-- Seleccionar titular --</option>
                       ${players
@@ -2100,7 +1852,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-800">
               <div>
                 <label class="block text-[11px] font-bold uppercase text-violet-300 mb-1">Doble Cambio: Armador que ingresa</label>
-                <select onchange="team.lineup = team.lineup || {}; team.lineup.doubleChange = team.lineup.doubleChange || {}; team.lineup.doubleChange.setterIn = this.value; persistAll();"
+                <select onchange="const t = getActiveTeam(); if(t){ t.lineup = t.lineup || {}; t.lineup.doubleChange = t.lineup.doubleChange || {}; t.lineup.doubleChange.setterIn = this.value; } persistAll();"
                   class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
                   <option value="">-- Armador suplente --</option>
                   ${players
@@ -2114,7 +1866,7 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-violet-300 mb-1">Doble Cambio: Opuesto que ingresa</label>
-                <select onchange="team.lineup = team.lineup || {}; team.lineup.doubleChange = team.lineup.doubleChange || {}; team.lineup.doubleChange.oppIn = this.value; persistAll();"
+                <select onchange="const t = getActiveTeam(); if(t){ t.lineup = t.lineup || {}; t.lineup.doubleChange = t.lineup.doubleChange || {}; t.lineup.doubleChange.oppIn = this.value; } persistAll();"
                   class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
                   <option value="">-- Opuesto suplente --</option>
                   ${players
@@ -2133,9 +1885,315 @@
     }
 
     /**
-     * Renderiza la pestaña 4. En Vivo: marcador, sets, regla de saques Sub-12/Sub-13,
-     * cancha de vóley con selección de jugador, suplentes debajo de la cancha (con Saque→Z5),
-     * botones de fundamentos y Guardar y Seguir / Cerrar Partido.
+     * Rota la cancha en sentido reglamentario del vóley: Z2->Z1, Z3->Z2, Z4->Z3, Z5->Z4, Z6->Z5, Z1->Z6.
+     */
+    function rotateCourtPositions(court) {
+      return {
+        z1: court.z2 || '',
+        z2: court.z3 || '',
+        z3: court.z4 || '',
+        z4: court.z5 || '',
+        z5: court.z6 || '',
+        z6: court.z1 || '',
+      };
+    }
+
+    /**
+     * Rotación manual desde el botón de cancha.
+     */
+    function manualRotateCourt() {
+      const lm = appState.liveMatch;
+      lm.undoStack.push(snapshotLiveMatch());
+      lm.court = rotateCourtPositions(lm.court);
+      lm.consecutiveServes = 0;
+      persistAll();
+      showToast('Rotación aplicada.', 'sky');
+      renderApp();
+    }
+
+    /**
+     * Aplica punto, posesión de saque, rotación automática tras recuperación de saque
+     * y límite de 3 saques consecutivos en Sub-12 y Sub-13.
+     */
+    function applyPointPossessionAndRotation(winner, isServeAction = false) {
+      const lm = appState.liveMatch;
+      const team = getActiveTeam();
+
+      if (winner === 'us') {
+        lm.scoreUs = (lm.scoreUs || 0) + 1;
+
+        if (lm.servingTeam === 'opp') {
+          lm.court = rotateCourtPositions(lm.court);
+          lm.servingTeam = 'us';
+          lm.consecutiveServes = isServeAction ? 1 : 0;
+        } else {
+          lm.servingTeam = 'us';
+          if (isServeAction) {
+            lm.consecutiveServes = (lm.consecutiveServes || 0) + 1;
+            if (team && hasThreeServeLimit(team.category) && lm.consecutiveServes >= 3) {
+              lm.court = rotateCourtPositions(lm.court);
+              lm.consecutiveServes = 0;
+              showToast(`Límite de 3 saques en ${team.category}: rotación automática.`, 'sky');
+            }
+          }
+        }
+        lm.lastPointWinner = 'us';
+      } else {
+        lm.scoreOpp = (lm.scoreOpp || 0) + 1;
+        lm.servingTeam = 'opp';
+        lm.consecutiveServes = 0;
+        lm.lastPointWinner = 'opp';
+      }
+    }
+
+    /**
+     * Registra una acción estadística de un jugador y actualiza marcador/rotación.
+     */
+    function recordStat(playerId, statKey) {
+      if (!playerId) return;
+      const lm = appState.liveMatch;
+      lm.undoStack.push(snapshotLiveMatch());
+
+      lm.playerStats = lm.playerStats || {};
+      if (!lm.playerStats[playerId]) {
+        lm.playerStats[playerId] = emptyPlayerStats();
+      }
+      lm.playerStats[playerId][statKey] = (lm.playerStats[playerId][statKey] || 0) + 1;
+
+      if (statKey === 'ace') {
+        applyPointPossessionAndRotation('us', true);
+      } else if (statKey === 'servePlus') {
+        if (lm.servingTeam === 'us') {
+          const team = getActiveTeam();
+          lm.consecutiveServes = (lm.consecutiveServes || 0) + 1;
+          if (team && hasThreeServeLimit(team.category) && lm.consecutiveServes >= 3) {
+            lm.court = rotateCourtPositions(lm.court);
+            lm.consecutiveServes = 0;
+            showToast(`3.er saque en ${team.category}: rotación automática.`, 'sky');
+          }
+        }
+      } else if (statKey === 'atkKill' || statKey === 'blkKill') {
+        applyPointPossessionAndRotation('us', false);
+      } else if (statKey === 'serveErr' || statKey === 'recErr' || statKey === 'atkErr' || statKey === 'otherErr') {
+        applyPointPossessionAndRotation('opp', false);
+      }
+
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Sustituye un jugador en cancha por un suplente; si moveToZ5 es true, pasa el ingreso a Z5 (Saque→Z5).
+     */
+    function substituteFromBench(benchPlayerId, moveToZ5 = false) {
+      const lm = appState.liveMatch;
+      const zone = lm.selectedCourtZone || 'z1';
+      if (!lm.court[zone]) {
+        showToast('Seleccioná primero una zona ocupada en cancha.', 'amber');
+        return;
+      }
+      lm.undoStack.push(snapshotLiveMatch());
+      if (moveToZ5 && zone !== 'z5') {
+        const displacedZ5 = lm.court.z5;
+        lm.court[zone] = displacedZ5;
+        lm.court.z5 = benchPlayerId;
+        lm.selectedCourtZone = 'z5';
+      } else {
+        lm.court[zone] = benchPlayerId;
+      }
+      persistAll();
+      showToast(moveToZ5 ? 'Cambio realizado y ubicado en Z5.' : 'Cambio realizado en cancha.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Alterna el rol activo del Líbero (Recepción / Defensa).
+     */
+    function toggleLiberoRoleOrCourt() {
+      const lm = appState.liveMatch;
+      lm.activeLiberoRole = lm.activeLiberoRole === 'def' ? 'rec' : 'def';
+      persistAll();
+      showToast(`Líbero configurado en modo ${lm.activeLiberoRole === 'def' ? 'Defensa' : 'Recepción'}.`, 'amber');
+      renderApp();
+    }
+
+    /**
+     * Ejecuta el Doble Cambio configurado en Prepartido (Armador + Opuesto).
+     */
+    function executeDoubleChange() {
+      const team = getActiveTeam();
+      if (!team) return;
+      const lm = appState.liveMatch;
+      const dc = team.lineup?.doubleChange || {};
+      if (!dc.setterIn || !dc.oppIn) {
+        showToast('Configurá primero el Armador y Opuesto del Doble Cambio en Prepartido.', 'amber');
+        return;
+      }
+
+      lm.undoStack.push(snapshotLiveMatch());
+      const zones = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'];
+      const players = team.players || [];
+
+      if (!lm.doubleChangeAppliedThisSet) {
+        const setterZone = zones.find((z) => players.find((p) => p.id === lm.court[z])?.position === 'ARMADOR') || 'z1';
+        const oppZone = zones.find((z) => z !== setterZone && players.find((p) => p.id === lm.court[z])?.position === 'OPUESTO') || 'z4';
+        lm.doubleChangePrev = {
+          setterZone,
+          prevSetterId: lm.court[setterZone],
+          oppZone,
+          prevOppId: lm.court[oppZone],
+        };
+        lm.court[setterZone] = dc.oppIn;
+        lm.court[oppZone] = dc.setterIn;
+        lm.doubleChangeAppliedThisSet = true;
+        showToast('Doble Cambio activado en cancha.', 'emerald');
+      } else if (lm.doubleChangePrev) {
+        lm.court[lm.doubleChangePrev.setterZone] = lm.doubleChangePrev.prevSetterId;
+        lm.court[lm.doubleChangePrev.oppZone] = lm.doubleChangePrev.prevOppId;
+        lm.doubleChangeAppliedThisSet = false;
+        showToast('Doble Cambio revertido.', 'sky');
+      }
+
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Cierra el set actual y prepara el siguiente.
+     */
+    function closeCurrentSet() {
+      const lm = appState.liveMatch;
+      if (lm.scoreUs === 0 && lm.scoreOpp === 0) {
+        showToast('El set actual está 0-0.', 'amber');
+        return;
+      }
+      const usWon = lm.scoreUs >= lm.scoreOpp;
+      lm.setsHistory = lm.setsHistory || [];
+      lm.setsHistory.push({
+        setNumber: lm.currentSet,
+        us: lm.scoreUs,
+        opp: lm.scoreOpp,
+      });
+      if (usWon) lm.setsWonUs += 1;
+      else lm.setsWonOpp += 1;
+
+      lm.currentSet += 1;
+      lm.scoreUs = 0;
+      lm.scoreOpp = 0;
+      lm.consecutiveServes = 0;
+      lm.doubleChangeAppliedThisSet = false;
+      lm.undoStack = [];
+      persistAll();
+      showToast(`Set ${lm.currentSet - 1} cerrado (${usWon ? 'Ganado' : 'Perdido'}).`, 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Guarda una instantánea del partido en Biblioteca sin cerrar ni reiniciar el encuentro en curso.
+     */
+    function saveMatchAndContinue() {
+      const team = getActiveTeam();
+      if (!team) return;
+      const lm = appState.liveMatch;
+      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
+
+      const recordId = lm.draftMatchId || uid('match');
+      lm.draftMatchId = recordId;
+
+      const matchPayload = {
+        id: recordId,
+        date: lm.date || new Date().toISOString().slice(0, 10),
+        teamId: team.id,
+        teamName: `${team.name} (${team.category})`,
+        season: team.season,
+        tournamentId: tor ? tor.id : '',
+        tournamentName: tor ? formatTournamentLabel(tor) : 'General',
+        opponent: lm.opponent || 'Rival',
+        bestOf: lm.bestOf || 3,
+        setsWonUs: lm.setsWonUs || 0,
+        setsWonOpp: lm.setsWonOpp || 0,
+        setsHistory: [...(lm.setsHistory || [])],
+        playerStats: JSON.parse(JSON.stringify(lm.playerStats || {})),
+        playersSnapshot: JSON.parse(JSON.stringify(team.players || [])),
+        isDraftInProgress: true,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const idx = (appState.savedMatches || []).findIndex((m) => m.id === recordId);
+      if (idx >= 0) appState.savedMatches[idx] = matchPayload;
+      else appState.savedMatches.unshift(matchPayload);
+
+      persistAll();
+      showToast('Partido guardado en Biblioteca. Podés seguir cargando datos.', 'sky');
+      renderApp();
+    }
+
+    /**
+     * Cierra definitivamente el partido, lo archiva en Biblioteca y reinicia el tablero en vivo.
+     */
+    function closeAndArchiveMatch() {
+      const team = getActiveTeam();
+      if (!team) return;
+      const lm = appState.liveMatch;
+      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
+
+      const setsHistory = [...(lm.setsHistory || [])];
+      let setsWonUs = lm.setsWonUs || 0;
+      let setsWonOpp = lm.setsWonOpp || 0;
+      if (lm.scoreUs > 0 || lm.scoreOpp > 0) {
+        setsHistory.push({ setNumber: lm.currentSet, us: lm.scoreUs, opp: lm.scoreOpp });
+        if (lm.scoreUs >= lm.scoreOpp) setsWonUs += 1;
+        else setsWonOpp += 1;
+      }
+
+      const recordId = lm.draftMatchId || uid('match');
+      const finalMatch = {
+        id: recordId,
+        date: lm.date || new Date().toISOString().slice(0, 10),
+        teamId: team.id,
+        teamName: `${team.name} (${team.category})`,
+        season: team.season,
+        tournamentId: tor ? tor.id : '',
+        tournamentName: tor ? formatTournamentLabel(tor) : 'General',
+        opponent: lm.opponent || 'Rival',
+        bestOf: lm.bestOf || 3,
+        setsWonUs,
+        setsWonOpp,
+        setsHistory,
+        playerStats: JSON.parse(JSON.stringify(lm.playerStats || {})),
+        playersSnapshot: JSON.parse(JSON.stringify(team.players || [])),
+        isDraftInProgress: false,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const idx = (appState.savedMatches || []).findIndex((m) => m.id === recordId);
+      if (idx >= 0) appState.savedMatches[idx] = finalMatch;
+      else appState.savedMatches.unshift(finalMatch);
+
+      appState.liveMatch = {
+        ...buildDefaultSeed().state.liveMatch,
+        opponent: '',
+        date: new Date().toISOString().slice(0, 10),
+      };
+      appState.activeTab = 'biblioteca';
+      persistAll();
+      showToast('Partido cerrado y guardado en Biblioteca.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Registra un punto directo del rival con snapshot de deshacer.
+     */
+    function lmUndoOrOppPoint() {
+      const lm = appState.liveMatch;
+      lm.undoStack.push(snapshotLiveMatch());
+      applyPointPossessionAndRotation('opp', false);
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Renderiza la pestaña 4. En Vivo.
      */
     function renderVivoTab() {
       const team = getActiveTeam();
@@ -2291,7 +2349,7 @@
                     const isSelected = selectedZone === cz.key;
                     const isServerZone = cz.key === 'z1' && lm.servingTeam === 'us';
                     return `
-                      <button type="button" onclick="lm.selectedCourtZone = '${cz.key}'; persistAll(); renderApp();"
+                      <button type="button" onclick="appState.liveMatch.selectedCourtZone = '${cz.key}'; persistAll(); renderApp();"
                         class="text-left rounded-xl p-3.5 transition border ${
                           isSelected
                             ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400/40'
@@ -2316,7 +2374,7 @@
               </div>
             </div>
 
-            <!-- Suplentes debajo de la cancha (se habilitan al tocar un jugador en cancha) -->
+            <!-- Suplentes debajo de la cancha -->
             <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs sm:text-sm font-bold text-white">
@@ -2427,19 +2485,176 @@
     }
 
     /**
-     * Registra un punto directo del rival con snapshot de deshacer.
+     * Renderiza la pestaña Rendimiento con destaque del MVP y planilla por jugador.
      */
-    function lmUndoOrOppPoint() {
-      const lm = appState.liveMatch;
-      lm.undoStack.push(snapshotLiveMatch());
-      applyPointPossessionAndRotation('opp', false);
-      persistAll();
-      renderApp();
+    function renderRendimientoTab() {
+      const scope = appState.performanceScope || 'live';
+      const activeTeam = getActiveTeam();
+      const allTeams = appState.teams || [];
+      const allMatches = appState.savedMatches || [];
+
+      const mapRows = new Map();
+      const pushPlayer = (pl, tmLabel, st) => {
+        if (!pl) return;
+        if (!mapRows.has(pl.id)) {
+          mapRows.set(pl.id, {
+            id: pl.id,
+            number: pl.number,
+            name: pl.name,
+            position: pl.position,
+            teamLabel: tmLabel,
+            stats: emptyPlayerStats(),
+          });
+        }
+        addStats(mapRows.get(pl.id).stats, st);
+      };
+
+      if (scope === 'live') {
+        if (activeTeam) {
+          (activeTeam.players || []).forEach((pl) => {
+            pushPlayer(
+              pl,
+              `${activeTeam.name} (${activeTeam.category})`,
+              appState.liveMatch?.playerStats?.[pl.id] || emptyPlayerStats()
+            );
+          });
+        }
+      } else {
+        allMatches.forEach((m) => {
+          const tm = allTeams.find((t) => t.id === m.teamId) || { name: m.teamName || 'Plantel', category: '' };
+          const roster = (m.playersSnapshot && m.playersSnapshot.length ? m.playersSnapshot : tm.players) || [];
+          Object.entries(m.playerStats || {}).forEach(([plId, st]) => {
+            const pl = roster.find((p) => p.id === plId);
+            if (pl) pushPlayer(pl, `${tm.name}${tm.category ? ` (${tm.category})` : ''}`, st);
+          });
+        });
+      }
+
+      const rows = Array.from(mapRows.values())
+        .map((r) => ({ ...r, metrics: computeMetrics(r.stats) }))
+        .sort((a, b) => b.metrics.mvpScore - a.metrics.mvpScore || b.metrics.points - a.metrics.points);
+
+      const mvp = rows.length && (rows[0].metrics.points > 0 || rows[0].metrics.mvpScore > 0) ? rows[0] : null;
+
+      return `
+        <div class="space-y-6">
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-cyan-300">📊 Rendimiento del Plantel y MVP</h2>
+              <p class="text-xs sm:text-sm text-slate-400">
+                Seguimiento de MVP, puntos, recepción, ataque, bloqueo, armado y errores.
+              </p>
+            </div>
+            <div class="inline-flex rounded-full bg-slate-950 border border-slate-800 p-1 self-start">
+              <button type="button" onclick="appState.performanceScope = 'live'; persistAll(); renderApp();"
+                class="rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                  scope === 'live' ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'
+                }">
+                Partido en Vivo
+              </button>
+              <button type="button" onclick="appState.performanceScope = 'historical'; persistAll(); renderApp();"
+                class="rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                  scope === 'historical' ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'
+                }">
+                Acumulado Histórico
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjeta Destacada MVP -->
+          <div class="rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-emerald-500/15 border border-amber-400/40 p-5">
+            ${
+              mvp
+                ? `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                      <div class="w-14 h-14 rounded-2xl bg-amber-400 text-slate-950 font-black flex items-center justify-center text-xl shadow-lg">
+                        MVP
+                      </div>
+                      <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Jugador Destacado</div>
+                        <div class="text-lg sm:text-xl font-black text-white">
+                          #${esc(mvp.number)} ${esc(mvp.name)} <span class="text-xs font-semibold text-slate-400">(${esc(mvp.position)})</span>
+                        </div>
+                        <div class="text-xs text-slate-300">${esc(mvp.teamLabel)}</div>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3 text-center">
+                      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2">
+                        <div class="text-lg font-black text-emerald-400">${mvp.metrics.points}</div>
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Puntos</div>
+                      </div>
+                      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2">
+                        <div class="text-lg font-black text-sky-300">${mvp.metrics.recPct}%</div>
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Rec %</div>
+                      </div>
+                      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2">
+                        <div class="text-lg font-black text-amber-300">${mvp.metrics.atkPct}%</div>
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Atq %</div>
+                      </div>
+                      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2">
+                        <div class="text-lg font-black text-cyan-300">${mvp.metrics.mvpScore}</div>
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Índice</div>
+                      </div>
+                    </div>
+                  </div>`
+                : `<p class="text-xs sm:text-sm text-slate-300">Todavía no hay acciones registradas para destacar un MVP en este alcance.</p>`
+            }
+          </div>
+
+          <!-- Tabla Completa de Rendimiento -->
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-slate-950 text-slate-400 border-b border-slate-800 text-xs uppercase">
+                    <th class="py-3 px-4">Jugador</th>
+                    <th class="py-3 px-3 text-center">Pts</th>
+                    <th class="py-3 px-3 text-center">Ace</th>
+                    <th class="py-3 px-3 text-center">Saq+</th>
+                    <th class="py-3 px-3 text-center">Rec %</th>
+                    <th class="py-3 px-3 text-center">Atq %</th>
+                    <th class="py-3 px-3 text-center">Bloq</th>
+                    <th class="py-3 px-3 text-center">Arm+</th>
+                    <th class="py-3 px-3 text-center">Err</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                  ${
+                    rows.length
+                      ? rows
+                          .map(
+                            (r) => `
+                            <tr class="hover:bg-slate-800/40">
+                              <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                                <span class="text-emerald-400 font-mono mr-1.5">#${esc(r.number)}</span>${esc(r.name)}
+                                <span class="ml-1.5 text-[10px] uppercase text-slate-400">${esc(r.position)}</span>
+                              </td>
+                              <td class="py-3 px-3 text-center font-extrabold text-emerald-400">${r.metrics.points}</td>
+                              <td class="py-3 px-3 text-center text-slate-200">${r.stats.ace || 0}</td>
+                              <td class="py-3 px-3 text-center text-slate-200">${r.stats.servePlus || 0}</td>
+                              <td class="py-3 px-3 text-center text-sky-300">${r.metrics.recPct}%</td>
+                              <td class="py-3 px-3 text-center text-amber-300">${r.metrics.atkPct}%</td>
+                              <td class="py-3 px-3 text-center text-slate-200">${r.stats.blkKill || 0}</td>
+                              <td class="py-3 px-3 text-center text-indigo-300">${r.stats.setAssist || 0}</td>
+                              <td class="py-3 px-3 text-center text-rose-400">${r.metrics.errors}</td>
+                            </tr>
+                          `
+                          )
+                          .join('')
+                      : `<tr><td colspan="9" class="py-8 text-center text-slate-400">Sin datos de rendimiento disponibles.</td></tr>`
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     /**
-     * Renderiza la pestaña 5. Rankings de Rendimiento por Jugador con selector "Histórico" / "En Vivo"
-     * y filtros por Partido, Torneo, Equipo y Temporada.
+     * Renderiza la pestaña 5. Rankings con líderes (Mejor Anotador, Mejor Bloqueador,
+     * Mejor Sacador y Menos Errores) filtrables por Partido, Torneo y Temporada
+     * (incluyendo Torneo Anual Metro FMV).
      */
     function renderRankingsTab() {
       const rf = appState.rankingFilters || {
@@ -2461,6 +2676,9 @@
       )
         .sort()
         .reverse();
+
+      const selectedTor = allTournaments.find((t) => t.id === rf.tournamentId);
+      const isFmvSelected = isFmvAnnualTournament(selectedTor);
 
       const aggregated = new Map();
 
@@ -2517,18 +2735,71 @@
         });
       }
 
-      const rows = Array.from(aggregated.values())
-        .map((item) => ({ ...item, metrics: computeMetrics(item.stats) }))
-        .sort((a, b) => b.metrics.points - a.metrics.points || b.stats.ace - a.stats.ace);
+      const rows = Array.from(aggregated.values()).map((item) => ({
+        ...item,
+        metrics: computeMetrics(item.stats),
+      }));
+
+      const bestScorer = [...rows].sort((a, b) => b.metrics.points - a.metrics.points)[0] || null;
+      const bestBlocker = [...rows].sort((a, b) => (b.stats.blkKill || 0) - (a.stats.blkKill || 0))[0] || null;
+      const bestServer =
+        [...rows].sort(
+          (a, b) =>
+            (b.stats.ace || 0) + (b.stats.servePlus || 0) - ((a.stats.ace || 0) + (a.stats.servePlus || 0))
+        )[0] || null;
+      const fewestErrors =
+        [...rows].sort((a, b) => a.metrics.errors - b.metrics.errors || b.metrics.points - a.metrics.points)[0] || null;
+
+      const sortedTableRows = [...rows].sort(
+        (a, b) => b.metrics.points - a.metrics.points || (b.stats.ace || 0) - (a.stats.ace || 0)
+      );
+
+      const leaderCards = [
+        {
+          title: '🔥 Mejor Anotador',
+          player: bestScorer,
+          valueText: bestScorer ? `${bestScorer.metrics.points} pts` : 'Sin datos',
+          tone: 'border-emerald-500/40 text-emerald-300',
+        },
+        {
+          title: '🧱 Mejor Bloqueador',
+          player: bestBlocker,
+          valueText: bestBlocker ? `${bestBlocker.stats.blkKill || 0} bloq pts` : 'Sin datos',
+          tone: 'border-amber-500/40 text-amber-300',
+        },
+        {
+          title: '⚡ Mejor Sacador',
+          player: bestServer,
+          valueText: bestServer
+            ? `${bestServer.stats.ace || 0} ace / ${bestServer.stats.servePlus || 0} saq+`
+            : 'Sin datos',
+          tone: 'border-sky-500/40 text-sky-300',
+        },
+        {
+          title: '🛡️ Menos Errores',
+          player: fewestErrors,
+          valueText: fewestErrors ? `${fewestErrors.metrics.errors} err` : 'Sin datos',
+          tone: 'border-indigo-500/40 text-indigo-300',
+        },
+      ];
 
       return `
         <div class="space-y-6">
           <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <h2 class="text-lg sm:text-xl font-extrabold text-fuchsia-400">🏆 Rankings de Rendimiento por Jugador</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-lg sm:text-xl font-extrabold text-fuchsia-400">🏆 Rankings de Rendimiento por Jugador</h2>
+                  ${
+                    isFmvSelected
+                      ? `<span class="rounded-full bg-indigo-500/20 border border-indigo-400/50 px-3 py-0.5 text-xs font-extrabold text-indigo-200">
+                          Torneo Anual Metro FMV
+                        </span>`
+                      : ''
+                  }
+                </div>
                 <p class="text-xs sm:text-sm text-slate-400">
-                  Consolidado estadístico de puntos, saque, recepción, ataque, bloqueo y armado
+                  Filtrá por partido, torneo o temporada (incluyendo el Torneo Anual Metro FMV).
                 </p>
               </div>
 
@@ -2610,7 +2881,27 @@
             </div>
           </div>
 
-          <!-- Tabla de Rankings -->
+          <!-- 4 Líderes Destacados -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            ${leaderCards
+              .map(
+                (lc) => `
+                <div class="rounded-2xl bg-slate-900 border ${lc.tone} p-4 space-y-1.5">
+                  <div class="text-xs font-extrabold uppercase tracking-wider ${lc.tone.split(' ')[1] || 'text-white'}">${esc(lc.title)}</div>
+                  <div class="text-sm sm:text-base font-extrabold text-white truncate">
+                    ${lc.player ? `#${esc(lc.player.number)} ${esc(lc.player.name)}` : 'Sin registros'}
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-400">
+                    <span class="truncate">${lc.player ? esc(lc.player.teamLabel) : '--'}</span>
+                    <span class="font-bold text-white shrink-0 ml-2">${esc(lc.valueText)}</span>
+                  </div>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+
+          <!-- Tabla Completa de Rankings -->
           <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs sm:text-sm">
@@ -2629,8 +2920,8 @@
                 </thead>
                 <tbody class="divide-y divide-slate-800/80">
                   ${
-                    rows.length
-                      ? rows
+                    sortedTableRows.length
+                      ? sortedTableRows
                           .map(
                             (r) => `
                             <tr class="hover:bg-slate-800/40">
@@ -2658,6 +2949,76 @@
           </div>
         </div>
       `;
+    }
+
+    /**
+     * Solicita confirmación en modal para eliminar un partido de Biblioteca.
+     */
+    function promptDeleteMatch(matchId) {
+      const m = (appState.savedMatches || []).find((item) => item.id === matchId);
+      if (!m) return;
+      appState.modal = {
+        type: 'confirm_delete_match',
+        payload: { matchId, label: `${m.teamName} vs ${m.opponent} (${m.date})` },
+      };
+      renderApp();
+    }
+
+    /**
+     * Ejecuta el borrado del partido confirmado en el modal.
+     */
+    function confirmDeleteMatch() {
+      const matchId = appState.modal?.payload?.matchId;
+      if (matchId) {
+        appState.savedMatches = (appState.savedMatches || []).filter((m) => m.id !== matchId);
+      }
+      appState.modal = { type: null, payload: null };
+      persistAll();
+      showToast('Partido eliminado de la Biblioteca.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Exporta la planilla de un partido guardado a CSV descargable.
+     */
+    function exportMatchToCsv(matchId) {
+      const m = (appState.savedMatches || []).find((item) => item.id === matchId);
+      if (!m) return;
+      const lines = [
+        ['Dorsal', 'Jugador', 'Puesto', 'Puntos', 'Ace', 'Saque+', 'ErrSaq', 'Rec+', 'ErrRec', 'Arm+', 'AtqPts', 'ErrAtq', 'BloqPts', 'BloqToque', 'OtroErr'].join(','),
+      ];
+      (m.playersSnapshot || []).forEach((pl) => {
+        const st = (m.playerStats || {})[pl.id] || emptyPlayerStats();
+        const met = computeMetrics(st);
+        lines.push(
+          [
+            pl.number,
+            `"${(pl.name || '').replace(/"/g, '""')}"`,
+            pl.position,
+            met.points,
+            st.ace || 0,
+            st.servePlus || 0,
+            st.serveErr || 0,
+            st.recPlus || 0,
+            st.recErr || 0,
+            st.setAssist || 0,
+            st.atkKill || 0,
+            st.atkErr || 0,
+            st.blkKill || 0,
+            st.blkTouch || 0,
+            st.otherErr || 0,
+          ].join(',')
+        );
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `planilla_${(m.opponent || 'partido').replace(/\s+/g, '_')}_${m.date}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     /**
@@ -2729,7 +3090,7 @@
     }
 
     /**
-     * Renderiza la vista de Preferencias de Mi Perfil (incluye el selector de vista previa: Celular / Tablet V / Tablet H / Full).
+     * Renderiza la vista de Preferencias de Mi Perfil.
      */
     function renderPerfilTab() {
       const prefs = appState.profilePrefs || { previewMode: 'full', compactCards: false };
@@ -2775,6 +3136,173 @@
     }
 
     /**
+     * Registra una solicitud de reseteo de contraseña enviada desde la pantalla de inicio de sesión.
+     */
+    function requestPasswordReset() {
+      const username = (document.getElementById('forgotUsernameInput')?.value || '').trim();
+      const note = (document.getElementById('forgotNoteInput')?.value || '').trim();
+      if (!username) {
+        showToast('Ingresá tu usuario para solicitar el reseteo.', 'amber');
+        return;
+      }
+
+      const matchedUser = appUsers.find((u) => (u.username || '').toLowerCase() === username.toLowerCase());
+      appState.passwordResetRequests = appState.passwordResetRequests || [];
+
+      const existingIdx = appState.passwordResetRequests.findIndex(
+        (r) => (r.username || '').toLowerCase() === username.toLowerCase() && r.status === 'pending'
+      );
+      const reqObj = {
+        id: existingIdx >= 0 ? appState.passwordResetRequests[existingIdx].id : uid('pwdreq'),
+        username: matchedUser ? matchedUser.username : username,
+        userExists: !!matchedUser,
+        note,
+        requestedAt: new Date().toISOString(),
+        status: 'pending',
+      };
+
+      if (existingIdx >= 0) {
+        appState.passwordResetRequests[existingIdx] = reqObj;
+      } else {
+        appState.passwordResetRequests.unshift(reqObj);
+      }
+
+      appState.forgotPasswordOpen = false;
+      addAuditLog(`Solicitud de reseteo de clave enviada por usuario: ${reqObj.username}`);
+      persistAll();
+      showToast('Solicitud enviada. El Administrador podrá resetear tu clave desde su panel.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Resetea la contraseña de un usuario desde el panel de Administración y marca la notificación como resuelta.
+     */
+    function adminResolvePasswordReset(reqId, newPassword = '1234') {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
+      const req = (appState.passwordResetRequests || []).find((r) => r.id === reqId);
+      if (!req) return;
+
+      const user = appUsers.find((u) => (u.username || '').toLowerCase() === (req.username || '').toLowerCase());
+      if (user) {
+        user.password = newPassword;
+      }
+      req.status = 'resolved';
+      req.resolvedAt = new Date().toISOString();
+      addAuditLog(`Admin reseteó la contraseña de ${req.username} a "${newPassword}".`);
+      persistAll();
+      showToast(
+        user
+          ? `Contraseña de "${user.username}" reseteada a "${newPassword}".`
+          : `Solicitud marcada como resuelta (usuario no encontrado en la lista).`,
+        'emerald'
+      );
+      renderApp();
+    }
+
+    /**
+     * Descarta una solicitud de reseteo de contraseña en el panel de Administración.
+     */
+    function adminDismissPasswordReset(reqId) {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
+      appState.passwordResetRequests = (appState.passwordResetRequests || []).filter((r) => r.id !== reqId);
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Guarda o actualiza un usuario en el panel de Administración.
+     */
+    function saveAdminUser() {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
+      const fullName = (document.getElementById('admFullName')?.value || '').trim();
+      const username = (document.getElementById('admUsername')?.value || '').trim();
+      const password = (document.getElementById('admPassword')?.value || '').trim();
+      const role = document.getElementById('admRole')?.value || 'coach';
+      const checkboxes = Array.from(document.querySelectorAll('.adm-team-checkbox:checked'));
+      const assignedTeamIds = checkboxes.map((cb) => cb.value);
+
+      if (!username || !password) {
+        showToast('Completá usuario y contraseña.', 'amber');
+        return;
+      }
+
+      const editId = appState.adminForm?.editUserId;
+      if (editId) {
+        const idx = appUsers.findIndex((u) => u.id === editId);
+        if (idx >= 0) {
+          appUsers[idx] = {
+            ...appUsers[idx],
+            fullName: fullName || appUsers[idx].fullName || username,
+            username,
+            password,
+            role,
+            assignedTeamIds,
+          };
+        }
+        addAuditLog(`Usuario actualizado: ${username}`);
+      } else {
+        if (appUsers.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+          showToast('Ya existe un usuario con ese nombre.', 'rose');
+          return;
+        }
+        appUsers.push({
+          id: uid('usr'),
+          fullName: fullName || username,
+          username,
+          password,
+          role,
+          assignedTeamIds,
+        });
+        addAuditLog(`Nuevo usuario creado: ${username} (${role})`);
+      }
+
+      appState.adminForm = {
+        editUserId: null,
+        fullName: '',
+        username: '',
+        password: '',
+        role: 'coach',
+        assignedTeamIds: [],
+      };
+      persistAll();
+      showToast('Usuario guardado correctamente.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Elimina un usuario evitando borrar al último administrador.
+     */
+    function deleteAdminUser(userId) {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
+      const target = appUsers.find((u) => u.id === userId);
+      if (!target) return;
+      const adminCount = appUsers.filter((u) => u.role === 'admin').length;
+      if (target.role === 'admin' && adminCount <= 1) {
+        showToast('No podés eliminar el último administrador activo.', 'rose');
+        return;
+      }
+      appUsers = appUsers.filter((u) => u.id !== userId);
+      addAuditLog(`Usuario eliminado: ${target.username}`);
+      persistAll();
+      showToast(`Usuario "${target.username}" eliminado.`, 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Restaura la base local manteniendo siempre al usuario defeadmin (clave 1234).
+     */
+    function confirmResetDatabase() {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') return;
+      const seed = buildDefaultSeed();
+      appState = seed.state;
+      appUsers = preserveExistingUsers([], seed.users);
+      appState.modal = { type: null, payload: null };
+      persistAll();
+      showToast('Base de datos reiniciada.', 'emerald');
+      renderApp();
+    }
+
+    /**
      * Renderiza la pestaña de Administración (exclusiva para rol admin).
      */
     function renderAdminTab() {
@@ -2784,6 +3312,7 @@
 
       const form = appState.adminForm || {
         editUserId: null,
+        fullName: '',
         username: '',
         password: '',
         role: 'coach',
@@ -2842,8 +3371,10 @@
           <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
             <h2 class="text-lg font-extrabold text-white">👥 Gestión de Usuarios y Planteles</h2>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input id="admUsername" type="text" value="${esc(form.username)}" placeholder="Usuario"
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <input id="admFullName" type="text" value="${esc(form.fullName || '')}" placeholder="Nombre y apellido"
+                class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+              <input id="admUsername" type="text" value="${esc(form.username)}" placeholder="Usuario (login)"
                 class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
               <input id="admPassword" type="text" value="${esc(form.password)}" placeholder="Contraseña"
                 class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
@@ -2877,7 +3408,7 @@
               </button>
               ${
                 form.editUserId
-                  ? `<button type="button" onclick="appState.adminForm = { editUserId: null, username: '', password: '', role: 'coach', assignedTeamIds: [] }; renderApp();"
+                  ? `<button type="button" onclick="appState.adminForm = { editUserId: null, fullName: '', username: '', password: '', role: 'coach', assignedTeamIds: [] }; renderApp();"
                       class="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">Cancelar</button>`
                   : ''
               }
@@ -2885,22 +3416,57 @@
 
             <div class="divide-y divide-slate-800 pt-2">
               ${appUsers
-                .map(
-                  (u) => `
-                  <div class="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                    <div>
-                      <span class="font-bold text-white">${esc(u.username)}</span>
-                      <span class="ml-2 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300">${esc(u.role)}</span>
+                .map((u) => {
+                  const isLoggedIn =
+                    currentSessionUser &&
+                    (currentSessionUser.id === u.id ||
+                      (currentSessionUser.username || '').toLowerCase() === (u.username || '').toLowerCase());
+                  const assignedLabels =
+                    u.role === 'admin'
+                      ? ['Todos los planteles (Admin)']
+                      : (u.assignedTeamIds || [])
+                          .map((tid) => (appState.teams || []).find((t) => t.id === tid))
+                          .filter(Boolean)
+                          .map((t) => `${t.name} • ${t.category} (${t.season})`);
+                  const displayFullName = u.fullName || u.username;
+
+                  return `
+                  <div class="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs sm:text-sm">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-extrabold text-white">${esc(displayFullName)}</span>
+                        <span class="rounded-md bg-slate-800/90 border border-slate-700 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
+                          Login: ${esc(u.username)}
+                        </span>
+                        <span class="rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 text-[11px] font-bold text-sky-300">
+                          ${esc(u.role)}
+                        </span>
+                        <span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          isLoggedIn
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-slate-800 text-slate-400'
+                        }">
+                          ${isLoggedIn ? '● Sesión activa' : '○ Sin sesión activa'}
+                        </span>
+                      </div>
+                      <div class="text-xs text-slate-400">
+                        <strong class="text-slate-300">Planteles asignados:</strong>
+                        ${
+                          assignedLabels.length
+                            ? assignedLabels.map((lbl) => `<span class="ml-1 inline-block rounded bg-slate-800/80 px-2 py-0.5 text-[11px] text-slate-200">${esc(lbl)}</span>`).join('')
+                            : `<span class="text-slate-500">Ninguno asignado</span>`
+                        }
+                      </div>
                     </div>
-                    <div class="flex gap-2">
-                      <button type="button" onclick="appState.adminForm = { editUserId: '${esc(u.id)}', username: '${esc(u.username)}', password: '${esc(u.password)}', role: '${esc(u.role)}', assignedTeamIds: ${JSON.stringify(u.assignedTeamIds || [])} }; renderApp();"
+                    <div class="flex gap-2 shrink-0">
+                      <button type="button" onclick="appState.adminForm = { editUserId: '${esc(u.id)}', fullName: '${esc(displayFullName)}', username: '${esc(u.username)}', password: '${esc(u.password)}', role: '${esc(u.role)}', assignedTeamIds: ${JSON.stringify(u.assignedTeamIds || [])} }; renderApp();"
                         class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200">Editar</button>
                       <button type="button" onclick="deleteAdminUser('${esc(u.id)}');"
                         class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 px-2.5 py-1 text-xs font-semibold text-rose-300">Eliminar</button>
                     </div>
                   </div>
-                `
-                )
+                `;
+                })
                 .join('')}
             </div>
           </div>
@@ -2939,6 +3505,91 @@
             </div>
           </div>
         </div>
+      `;
+    }
+
+    /**
+     * Renderiza la barra superior fija con contexto de usuario, plantel activo, torneo activo y pestañas.
+     */
+    function renderTopBars() {
+      const visibleTeams = getVisibleTeams();
+      const activeTeam = getActiveTeam();
+      const activeTor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
+      const isAdmin = currentSessionUser?.role === 'admin';
+      const pendingResetsCount = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending').length;
+
+      const navItems = [
+        { id: 'inicio', label: '🏠 Inicio' },
+        { id: 'equipos', label: '🏐 Equipos' },
+        { id: 'prepartido', label: '📋 Prepartido' },
+        { id: 'vivo', label: '⚡ En Vivo' },
+        { id: 'rendimiento', label: '📊 Rendimiento' },
+        { id: 'rankings', label: '🏆 Rankings' },
+        { id: 'biblioteca', label: '📚 Biblioteca' },
+      ];
+      if (isAdmin) {
+        navItems.push({
+          id: 'admin',
+          label: pendingResetsCount > 0 ? `⚙️ Admin (${pendingResetsCount})` : '⚙️ Admin',
+        });
+      }
+
+      return `
+        <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 shadow-lg">
+          <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-emerald-400">
+                  Conectado como ${esc(currentSessionUser.username)} • ${isAdmin ? 'Administrador' : 'Entrenador'}
+                </span>
+                ${
+                  visibleTeams.length
+                    ? `<select onchange="appState.activeTeamId = this.value; persistAll(); renderApp();"
+                        class="rounded-full bg-slate-900 border border-slate-700 px-3 py-1 text-xs font-bold text-white focus:outline-none focus:border-emerald-500">
+                        ${visibleTeams
+                          .map(
+                            (t) =>
+                              `<option value="${esc(t.id)}" ${activeTeam?.id === t.id ? 'selected' : ''}>🏐 ${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`
+                          )
+                          .join('')}
+                      </select>`
+                    : `<span class="rounded-full bg-slate-900 border border-slate-800 px-3 py-1 text-xs text-slate-400">Sin planteles cargados</span>`
+                }
+                <span class="rounded-full bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-200">
+                  🏅 ${esc(formatTournamentLabel(activeTor))}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="appState.activeTab = 'perfil'; renderApp();"
+                  class="rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 transition">
+                  👤 Mi Perfil
+                </button>
+                <button type="button" onclick="logoutUser();"
+                  class="rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-3 py-1 text-xs font-bold text-rose-300 transition">
+                  Salir
+                </button>
+              </div>
+            </div>
+
+            <nav class="flex items-center gap-2 overflow-x-auto pb-1">
+              ${navItems
+                .map(
+                  (item) => `
+                  <button type="button" onclick="appState.activeTab = '${item.id}'; persistAll(); renderApp();"
+                    class="shrink-0 rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold transition ${
+                      appState.activeTab === item.id
+                        ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                        : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800'
+                    }">
+                    ${item.label}
+                  </button>
+                `
+                )
+                .join('')}
+            </nav>
+          </div>
+        </header>
       `;
     }
 
@@ -3066,6 +3717,9 @@
           break;
         case 'vivo':
           tabContent = renderVivoTab();
+          break;
+        case 'rendimiento':
+          tabContent = renderRendimientoTab();
           break;
         case 'rankings':
           tabContent = renderRankingsTab();
