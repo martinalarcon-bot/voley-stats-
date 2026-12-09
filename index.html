@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.4.6</title>
+  <title>Vóley Stats Live • v1.4.7</title>
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,7 +63,7 @@
               CANCHA & NUBE
             </span>
             <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              v1.4.6
+              v1.4.7
             </span>
           </div>
         </div>
@@ -110,7 +110,7 @@
                 <div class="flex items-center gap-2">
                   <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
                   <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                    v1.4.6
+                    v1.4.7
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
@@ -200,7 +200,7 @@
   <div id="modal-root"></div>
 
   <script>
-    const APP_VERSION = '1.4.6';
+    const APP_VERSION = '1.4.7';
     const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos
     const STORAGE_KEY = 'voley_stats_live_state_v14';
     const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v14';
@@ -253,17 +253,17 @@
 
     const TACTICAL_GROUPS = [
       {
-        title: 'Saque',
+        title: 'Armado',
         actions: [
-          { code: 'ACE', label: '⚡ Ace / Punto Saque', sub: '+1 Punto Propio', type: 'point_us', tone: 'emerald' },
-          { code: 'SRV_OK', label: '🎯 Saque Positivo', sub: 'Dificulta recepción', type: 'neutral', tone: 'sky' },
-          { code: 'SRV_ERR', label: '❌ Error de Saque', sub: '+1 Punto Rival', type: 'point_them', tone: 'rose' }
+          { code: 'SET_AST', label: '🎯 Armado de Punto (Asistencia)', sub: 'Habilitación perfecta / Punto valorizado', type: 'setter_assist', tone: 'emerald' },
+          { code: 'SET_OK', label: '👌 Armado Positivo', sub: 'Deja atacante 1 vs 1', type: 'neutral', tone: 'sky' },
+          { code: 'SET_ERR', label: '⚠️ Error de Armado', sub: 'Mala entrega / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
         ]
       },
       {
         title: 'Ataque',
         actions: [
-          { code: 'ATK_PT', label: '💥 Punto de Ataque', sub: '+1 Punto Propio', type: 'point_us', tone: 'emerald' },
+          { code: 'ATK_PT', label: '💥 Punto de Ataque', sub: '+1 Punto Propio (y suma al Armador)', type: 'point_us', tone: 'emerald' },
           { code: 'ATK_DEF', label: '🛡️ Ataque Defendido', sub: 'Continúa rally', type: 'neutral', tone: 'sky' },
           { code: 'ATK_ERR', label: '🚫 Error de Ataque', sub: 'Bloqueado / Fuera (+1 Rival)', type: 'point_them', tone: 'rose' },
           { code: 'SET_ERR', label: '⚠️ Error de Armado', sub: 'Mala entrega / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
@@ -2243,6 +2243,23 @@
 
       const isK1Mode = tacticalChainState && tacticalChainState.mode === 'K1_ATTACK';
       const attackGroup = TACTICAL_GROUPS.find(g => g.title === 'Ataque');
+      const selectedPlayerObj = rosterToUse.find(p => p.id === selectedLivePlayerId) || null;
+      const isLiberoSelected = selectedPlayerObj && normalizeText(selectedPlayerObj.role) === 'libero';
+      const isSetterSelected = selectedPlayerObj && normalizeText(selectedPlayerObj.role) === 'armador';
+
+      // Filtrar grupos según puesto: el Líbero solo ve acciones reglamentarias (Recepción, Defensa y pase de armado sin saque/ataque/bloqueo)
+      const visibleGroups = isLiberoSelected
+        ? [
+            TACTICAL_GROUPS.find(g => g.title === 'Recepción y Defensa'),
+            {
+              title: 'Armado / Pase de Líbero (sin salto en zona)',
+              actions: [
+                { code: 'SET_OK', label: '👌 Pase / Armado de Líbero', sub: 'Habilitación desde defensa', type: 'neutral', tone: 'sky' },
+                { code: 'SET_ERR', label: '⚠️ Error de Pase / Armado', sub: 'Invasión / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
+              ]
+            }
+          ].filter(Boolean)
+        : TACTICAL_GROUPS;
 
       container.innerHTML = `
         <!-- Marcador Superior -->
@@ -2332,7 +2349,7 @@
 
           <!-- Paso 2: Fundamentos Tácticos (o Secuencia K1 encadenada) -->
           <div class="lg:col-span-7 bg-slate-900 border ${isK1Mode ? 'border-emerald-500/60 shadow-lg shadow-emerald-500/10' : 'border-slate-800'} rounded-3xl p-4 sm:p-5 space-y-4">
-            ${isK1Mode ? `
+            ${isK1Mode && !isLiberoSelected ? `
               <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
                 <div>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
@@ -2358,12 +2375,28 @@
                 `).join('')}
               </div>
             ` : `
-              <div>
-                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Paso 2 • Fundamento Táctico</span>
-                <h3 class="text-sm sm:text-base font-black text-white">Registrá la acción del jugador seleccionado</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider ${isLiberoSelected ? 'text-amber-400' : (isSetterSelected ? 'text-sky-400' : 'text-emerald-400')}">
+                    ${isLiberoSelected
+                      ? '🛡️ Modo Líbero Activo • Solo acciones reglamentarias (sin saque/ataque/bloqueo)'
+                      : (isSetterSelected
+                        ? '🎯 Armador Seleccionado • Sus armados y puntos de ataque suman valorización'
+                        : 'Paso 2 • Fundamento Táctico')}
+                  </span>
+                  <h3 class="text-sm sm:text-base font-black text-white">
+                    ${selectedPlayerObj ? `#${selectedPlayerObj.number} ${escapeHtml(selectedPlayerObj.name)} (${escapeHtml(selectedPlayerObj.role)})` : 'Registrá la acción del jugador seleccionado'}
+                  </h3>
+                </div>
+                ${isK1Mode ? `
+                  <button type="button" onclick="exitTacticalChain()"
+                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">
+                    ✕ Salir K1
+                  </button>
+                ` : ''}
               </div>
 
-              ${TACTICAL_GROUPS.map(grp => `
+              ${visibleGroups.map(grp => `
                 <div class="space-y-2">
                   <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">${escapeHtml(grp.title)}</h4>
                   <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -2409,12 +2442,26 @@
       const team = getActiveTeam();
       const player = (team?.players || []).find(p => p.id === selectedLivePlayerId);
 
+      // Si el jugador seleccionado es Líbero, bloquear reglamentariamente acciones de Saque, Ataque o Bloqueo
+      if (player && normalizeText(player.role) === 'libero' && ['ACE', 'SRV_OK', 'SRV_ERR', 'ATK_PT', 'ATK_DEF', 'ATK_ERR', 'BLK_PT', 'BLK_TCH', 'BLK_ERR'].includes(code)) {
+        toast('El Líbero no realiza saque, ataque ni bloqueo reglamentariamente', 'warning');
+        return;
+      }
+
+      // Detectar armador activo en cancha para valorizar su armado cuando se concreta un punto de ataque o asistencia
+      const courtPlayers = (team?.players || []).filter(p => (team.courtIds || []).includes(p.id));
+      const activeSetter = (player && normalizeText(player.role) === 'armador')
+        ? player
+        : courtPlayers.find(p => normalizeText(p.role) === 'armador');
+
       state.liveMatch.events.push({
         id: uid('ev'),
         set: state.liveMatch.currentSet,
         playerId: player ? player.id : '',
         playerName: player ? player.name : 'Equipo',
         playerNumber: player ? player.number : 0,
+        setterId: (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) ? activeSetter.id : (code === 'SET_AST' && player ? player.id : ''),
+        setterName: (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) ? activeSetter.name : (code === 'SET_AST' && player ? player.name : ''),
         code: meta.code,
         label: meta.label,
         group: meta.group,
@@ -2435,7 +2482,7 @@
           receiverName: player ? player.name : 'Receptor'
         };
         const firstAttacker = (team?.players || []).find(p =>
-          (team.courtIds || []).includes(p.id) && p.id !== selectedLivePlayerId && p.role !== 'Líbero' && p.role !== 'Armador'
+          (team.courtIds || []).includes(p.id) && p.id !== selectedLivePlayerId && normalizeText(p.role) !== 'libero' && normalizeText(p.role) !== 'armador'
         );
         if (firstAttacker) selectedLivePlayerId = firstAttacker.id;
       } else {
@@ -2446,6 +2493,8 @@
       renderEnVivo();
       if (code === 'REC_PERF' || code === 'REC_OK') {
         toast(`${meta.label} → Armado listo: seleccioná atacante y definición`, 'info');
+      } else if (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) {
+        toast(`#${player?.number} Punto de Ataque (+1 Armado valorizado a #${activeSetter.number} ${activeSetter.name})`, 'success');
       } else {
         toast(`${player ? '#' + player.number + ' ' : ''}${meta.label}`, meta.type === 'point_them' ? 'warning' : 'success');
       }
@@ -2563,33 +2612,47 @@
       });
 
       const playerStats = {};
+      const ensurePlayerRow = (id, name, number) => {
+        const key = id || name;
+        if (!playerStats[key]) {
+          playerStats[key] = {
+            playerId: id,
+            name: name || 'Jugador',
+            number: number || 0,
+            points: 0,
+            errors: 0,
+            actions: 0,
+            aces: 0,
+            attacks: 0,
+            blocks: 0,
+            setterAssists: 0
+          };
+        }
+        return playerStats[key];
+      };
+
       filteredMatches.forEach(m => {
         (m.events || []).forEach(ev => {
-          const key = ev.playerId || ev.playerName;
-          if (!playerStats[key]) {
-            playerStats[key] = {
-              playerId: ev.playerId,
-              name: ev.playerName,
-              number: ev.playerNumber,
-              points: 0,
-              errors: 0,
-              actions: 0,
-              aces: 0,
-              attacks: 0,
-              blocks: 0
-            };
-          }
-          const st = playerStats[key];
+          const st = ensurePlayerRow(ev.playerId, ev.playerName, ev.playerNumber);
           st.actions++;
           if (ev.type === 'point_us') st.points++;
           if (ev.type === 'point_them') st.errors++;
           if (ev.code === 'ACE') st.aces++;
           if (ev.code === 'ATK_PT') st.attacks++;
           if (ev.code === 'BLK_PT') st.blocks++;
+          if (ev.code === 'SET_AST') st.setterAssists++;
+
+          // Valorizar punto de armado al armador involucrado en la jugada
+          if (ev.setterId && ev.code !== 'SET_AST') {
+            const setterRow = ensurePlayerRow(ev.setterId, ev.setterName, 0);
+            setterRow.setterAssists++;
+          }
         });
       });
 
-      const rows = Object.values(playerStats).sort((a, b) => (b.points - b.errors) - (a.points - a.errors));
+      const rows = Object.values(playerStats).sort((a, b) =>
+        ((b.points + b.setterAssists) - b.errors) - ((a.points + a.setterAssists) - a.errors)
+      );
 
       container.innerHTML = `
         <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
@@ -2623,6 +2686,7 @@
                 <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
                   <th class="py-2.5 px-2">Jugador</th>
                   <th class="py-2.5 px-2 text-center">Pts</th>
+                  <th class="py-2.5 px-2 text-center" title="Puntos de armado / asistencias valorizadas">Arm. Pts</th>
                   <th class="py-2.5 px-2 text-center">Err</th>
                   <th class="py-2.5 px-2 text-center">Balance</th>
                   <th class="py-2.5 px-2 text-center">Aces</th>
@@ -2632,18 +2696,22 @@
               </thead>
               <tbody class="divide-y divide-slate-800/60">
                 ${rows.length === 0 ? `
-                  <tr><td colspan="7" class="py-8 text-center text-slate-500">No hay acciones registradas para este filtro.</td></tr>
-                ` : rows.map(r => `
+                  <tr><td colspan="8" class="py-8 text-center text-slate-500">No hay acciones registradas para este filtro.</td></tr>
+                ` : rows.map(r => {
+                  const totalBalance = (r.points + r.setterAssists) - r.errors;
+                  return `
                   <tr class="hover:bg-slate-950/60">
-                    <td class="py-2.5 px-2 font-bold text-white">#${r.number} ${escapeHtml(r.name)}</td>
+                    <td class="py-2.5 px-2 font-bold text-white">${r.number ? `#${r.number} ` : ''}${escapeHtml(r.name)}</td>
                     <td class="py-2.5 px-2 text-center font-black text-emerald-400">${r.points}</td>
+                    <td class="py-2.5 px-2 text-center font-black text-amber-300">${r.setterAssists}</td>
                     <td class="py-2.5 px-2 text-center font-black text-rose-400">${r.errors}</td>
-                    <td class="py-2.5 px-2 text-center font-black text-sky-300">${r.points - r.errors > 0 ? '+' : ''}${r.points - r.errors}</td>
+                    <td class="py-2.5 px-2 text-center font-black text-sky-300">${totalBalance > 0 ? '+' : ''}${totalBalance}</td>
                     <td class="py-2.5 px-2 text-center text-slate-300">${r.aces}</td>
                     <td class="py-2.5 px-2 text-center text-slate-300">${r.attacks}</td>
                     <td class="py-2.5 px-2 text-center text-slate-300">${r.blocks}</td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
