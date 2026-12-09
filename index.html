@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="app-release-baseline" content="v1.8.9-publicable" />
-  <meta name="app-version" content="v1.10.3" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.3)</title>
+  <meta name="app-release-baseline" content="v1.10.4-estable" />
+  <meta name="app-version" content="v1.10.5" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.5)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,12 +41,12 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.4';
+    const APP_VERSION = 'v1.10.5';
     const RELEASE_BASELINE = Object.freeze({
-      version: 'v1.8.9',
-      tag: 'v1.8.9-publicable',
+      version: 'v1.10.4',
+      tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión base publicable fijada y preservada en el código.'
+      notes: 'Nueva versión base estable definida por el usuario (preservando v1.8.9 como origen).'
     });
 
     // Configuración por defecto de Supabase: solo el rol 'admin' puede ver/modificar credenciales.
@@ -101,11 +101,12 @@
       if (!statusBanner || !statusBanner.message) return '';
       const palette = {
         success: 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200',
-        error: 'bg-rose-950/80 border-rose-500/40 text-rose-200',
         warning: 'bg-amber-950/80 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-950/80 border-rose-500/40 text-rose-200',
         info: 'bg-sky-950/80 border-sky-500/40 text-sky-200'
       };
       const cls = palette[statusBanner.type] || palette.info;
+
       return `
         <div class="max-w-7xl mx-auto px-4 pt-3">
           <div class="rounded-2xl border ${cls} px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
@@ -3214,7 +3215,7 @@
             <!-- Líbero correspondiente debajo de la cancha -->
             <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="font-extrabold uppercase tracking-wider text-sky-300">Líbero correspondiente:</span>
+                <span class="font-extrabold uppercase tracking-wider text-sky-300">Líbero correspondiente (${esc(correspondingRoleLabel)}):</span>
                 ${
                   correspondingLibero
                     ? `<button type="button" onclick="selectedLivePlayerId='${esc(correspondingLibero.id)}'; renderApp();"
