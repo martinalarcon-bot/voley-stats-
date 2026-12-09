@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vóley Stats Live • v1.6.0</title>
+  <title>Vóley Stats Live • v1.6.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -52,7 +52,7 @@
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.6.0
+                v1.6.1
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -501,27 +501,28 @@
         return;
       }
 
-      if (fb) fb.textContent = 'Verificando endpoint REST de Supabase...';
+      if (fb) fb.textContent = 'Verificando tabla voley_stats_db en Supabase...';
       try {
-        const res = await fetch(`${url}/rest/v1/`, {
+        const res = await fetch(`${url}/rest/v1/voley_stats_db?select=id&limit=1`, {
           method: 'GET',
           headers: {
             apikey: apiKey,
             Authorization: `Bearer ${apiKey}`
           }
         });
-        if (res.ok || res.status === 404) {
+        if (res.ok) {
           syncMeta.status = 'connected';
           persistSupabaseMeta();
           renderSupabasePanel();
-          if (fb) fb.textContent = `Conexión alcanzada con Supabase (${url}) • HTTP ${res.status}.`;
-          showToast('Conexión con Supabase verificada');
+          if (fb) fb.textContent = `Conexión OK con tabla "voley_stats_db" en ${url}.`;
+          showToast('Conexión y tabla verificadas');
         } else {
+          const detail = await res.text().catch(() => '');
           syncMeta.status = 'error';
           persistSupabaseMeta();
           renderSupabasePanel();
-          if (fb) fb.textContent = `Respuesta de Supabase: HTTP ${res.status}. Revisá la API Key.`;
-          showToast('Revisá la API Key de Supabase');
+          if (fb) fb.textContent = `HTTP ${res.status} en ${url}/rest/v1/voley_stats_db. ${detail || 'Ejecutá el script SQL en Supabase.'}`;
+          showToast(`Error HTTP ${res.status} en Supabase`);
         }
       } catch (err) {
         syncMeta.status = 'error';
@@ -539,11 +540,17 @@
         return;
       }
       const fb = document.getElementById('supa-feedback');
-      if (!supabaseConfig.url || !supabaseConfig.apiKey) {
+      const url = (document.getElementById('supa-url-input')?.value || supabaseConfig.url || '').trim().replace(/\/+$/, '');
+      const apiKey = (document.getElementById('supa-key-input')?.value || supabaseConfig.apiKey || '').trim();
+
+      if (!url || !apiKey) {
         if (fb) fb.textContent = 'Primero guardá la URL y la API Key de Supabase.';
         showToast('Falta configurar Supabase URL y API Key');
         return;
       }
+
+      supabaseConfig = { url, apiKey };
+      persistSupabaseMeta();
 
       try {
         const payload = {
@@ -552,16 +559,35 @@
           state_json: state,
           users_json: users
         };
-        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?on_conflict=id`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: supabaseConfig.apiKey,
-            Authorization: `Bearer ${supabaseConfig.apiKey}`,
-            Prefer: 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify(payload)
+
+        const headers = {
+          'Content-Type': 'application/json',
+          apikey: apiKey,
+          Authorization: `Bearer ${apiKey}`,
+          Prefer: 'return=minimal'
+        };
+
+        // Intentamos actualizar primero con PATCH y si no existe fila hacemos POST
+        let res = await fetch(`${url}/rest/v1/voley_stats_db?id=eq.club_db_main`, {
+          method: 'PATCH',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({
+            updated_at: payload.updated_at,
+            state_json: payload.state_json,
+            users_json: payload.users_json
+          })
         });
+
+        if (res.ok) {
+          const updatedRows = await res.json().catch(() => []);
+          if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            res = await fetch(`${url}/rest/v1/voley_stats_db`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(payload)
+            });
+          }
+        }
 
         if (res.ok || res.status === 201 || res.status === 204) {
           syncMeta.status = 'connected';
@@ -572,11 +598,12 @@
           if (fb) fb.textContent = `Base subida a Supabase correctamente (${syncMeta.lastSyncAt}).`;
           showToast('Base sincronizada hacia Supabase');
         } else {
+          const errText = await res.text().catch(() => '');
           syncMeta.status = 'error';
           persistSupabaseMeta();
           renderSupabasePanel();
-          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status}. Verificá que exista la tabla "voley_stats_db" o permisos RLS.`;
-          showToast('Error al subir DB a Supabase');
+          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status}: ${errText || 'Verificá tabla voley_stats_db, permisos GRANT/RLS o API Key.'}`;
+          showToast(`Error HTTP ${res.status} al subir DB`);
         }
       } catch (err) {
         syncMeta.status = 'error';
@@ -594,26 +621,30 @@
         return;
       }
       const fb = document.getElementById('supa-feedback');
-      if (!supabaseConfig.url || !supabaseConfig.apiKey) {
+      const url = (document.getElementById('supa-url-input')?.value || supabaseConfig.url || '').trim().replace(/\/+$/, '');
+      const apiKey = (document.getElementById('supa-key-input')?.value || supabaseConfig.apiKey || '').trim();
+
+      if (!url || !apiKey) {
         if (fb) fb.textContent = 'Primero guardá la URL y la API Key de Supabase.';
         showToast('Falta configurar Supabase URL y API Key');
         return;
       }
 
       try {
-        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main&select=*`, {
+        const res = await fetch(`${url}/rest/v1/voley_stats_db?id=eq.club_db_main&select=*`, {
           method: 'GET',
           headers: {
-            apikey: supabaseConfig.apiKey,
-            Authorization: `Bearer ${supabaseConfig.apiKey}`
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`
           }
         });
 
         if (!res.ok) {
+          const errText = await res.text().catch(() => '');
           syncMeta.status = 'error';
           persistSupabaseMeta();
           renderSupabasePanel();
-          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status} al consultar "voley_stats_db".`;
+          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status}: ${errText || 'No se pudo consultar voley_stats_db.'}`;
           showToast('No se pudo bajar la DB de Supabase');
           return;
         }
