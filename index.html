@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.8.9-publicable" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.5)</title>
+  <meta name="app-version" content="v1.9.7" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.7)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -40,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.9.6';
+    const APP_VERSION = 'v1.9.7';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -1462,7 +1463,7 @@
       newLive.opponentName = opponentName;
       newLive.bestOf = bestOf;
       newLive.rosterIds = rosterIds;
-      newLive.court = court;
+      newLive.court = { ...court };
       newLive.benchIds = benchIds;
       newLive.defLiberoId = defLiberoId;
       newLive.recLiberoId = recLiberoId;
@@ -1472,8 +1473,27 @@
       newLive.plays = [{
         id: uid('play'),
         setNumber: 1,
-        text: `Inicio de partido contra ${opponentName} (${bestOf === 3 ? 'Al mejor de 3' : 'Al mejor de 5'}).`
+        text: `Inicio de partido contra ${opponentName} (${bestOf === 3 ? 'Al mejor de 3' : 'Al mejor de 5'}). Centrales iniciales en Z3 y Z6.`
       }];
+
+      // Antes del primer saque, el líbero ingresa por el central que está en Z3
+      const initialLiberoId = recLiberoId || defLiberoId || null;
+      const initialLibero = getPlayerById(initialLiberoId);
+      const z3Player = getPlayerById(newLive.court.Z3);
+      if (initialLibero && z3Player && isCentralPlayer(z3Player) && initialLibero.id !== z3Player.id) {
+        newLive.court.Z3 = initialLibero.id;
+        newLive.activeLiberoId = initialLibero.id;
+        newLive.replacedByLiberoId = z3Player.id;
+        newLive.benchIds = newLive.benchIds.filter((id) => id !== initialLibero.id);
+        if (!newLive.benchIds.includes(z3Player.id)) {
+          newLive.benchIds.push(z3Player.id);
+        }
+        newLive.plays.unshift({
+          id: uid('play'),
+          setNumber: 1,
+          text: `Antes del primer saque: líbero #${initialLibero.number} ${initialLibero.name} ingresa en Z3 por central #${z3Player.number} ${z3Player.name}.`
+        });
+      }
 
       appState.liveMatch = newLive;
       appState.activeTeamId = selectedTeamId;
@@ -1596,6 +1616,82 @@
           }
         }
       });
+    }
+
+    function swapLiberoWithPlayer(targetCourtPlayerId, roleType = 'rec') {
+      const lm = appState.liveMatch;
+      if (!lm || !targetCourtPlayerId) return;
+      const libId = roleType === 'def'
+        ? (lm.defLiberoId || lm.recLiberoId)
+        : (lm.recLiberoId || lm.defLiberoId);
+      const lib = getPlayerById(libId);
+      const targetPlayer = getPlayerById(targetCourtPlayerId);
+      if (!lib || !targetPlayer || lib.id === targetPlayer.id) return;
+
+      snapshotLiveMatch();
+
+      // Si el jugador en cancha ya es el líbero, sale y reingresa su reemplazado (o el primero del banco disponible)
+      if (isLiberoPlayer(targetPlayer)) {
+        const restoreId = lm.replacedByLiberoId || lm.benchIds[0] || null;
+        for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+          if (lm.court[z] === targetPlayer.id) {
+            lm.court[z] = restoreId;
+          }
+        }
+        if (restoreId) {
+          lm.benchIds = lm.benchIds.filter((id) => id !== restoreId);
+        }
+        if (!lm.benchIds.includes(targetPlayer.id)) {
+          lm.benchIds.push(targetPlayer.id);
+        }
+        lm.activeLiberoId = null;
+        lm.replacedByLiberoId = null;
+        const restored = getPlayerById(restoreId);
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Líbero #${targetPlayer.number} ${targetPlayer.name} sale${restored ? ` e ingresa #${restored.number} ${restored.name}` : ''}.`
+        });
+        persistAll();
+        renderApp();
+        return;
+      }
+
+      // Si ya había un líbero activo en cancha por otro jugador, primero lo devolvemos a su lugar
+      if (lm.activeLiberoId && lm.replacedByLiberoId && lm.replacedByLiberoId !== targetPlayer.id) {
+        const prevLib = getPlayerById(lm.activeLiberoId);
+        const prevReplaced = getPlayerById(lm.replacedByLiberoId);
+        if (prevLib && prevReplaced) {
+          for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+            if (lm.court[z] === prevLib.id) {
+              lm.court[z] = prevReplaced.id;
+            }
+          }
+          lm.benchIds = lm.benchIds.filter((id) => id !== prevReplaced.id);
+          if (!lm.benchIds.includes(prevLib.id)) lm.benchIds.push(prevLib.id);
+        }
+      }
+
+      for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+        if (lm.court[z] === targetPlayer.id) {
+          lm.court[z] = lib.id;
+        }
+      }
+      lm.activeLiberoId = lib.id;
+      lm.replacedByLiberoId = targetPlayer.id;
+      lm.benchIds = lm.benchIds.filter((id) => id !== lib.id);
+      if (!lm.benchIds.includes(targetPlayer.id)) {
+        lm.benchIds.push(targetPlayer.id);
+      }
+
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: `Líbero #${lib.number} ${lib.name} ingresa por #${targetPlayer.number} ${targetPlayer.name}.`
+      });
+      persistAll();
+      setBanner(`Líbero #${lib.number} ${lib.name} ingresó por #${targetPlayer.number} ${targetPlayer.name}.`, 'info');
+      renderApp();
     }
 
     function rotateCourtClockwise(lm, silent = false) {
@@ -2122,7 +2218,7 @@
                 class="text-xs font-semibold text-sky-400 hover:text-sky-300">
                 🔑 Me olvidé la contraseña
               </button>
-              <span class="text-[11px] text-slate-500">Base ${esc(RELEASE_BASELINE.version)}</span>
+              <span class="text-[11px] text-slate-500">${esc(APP_VERSION)} • Base ${esc(RELEASE_BASELINE.version)}</span>
             </div>
 
             ${
@@ -2183,7 +2279,7 @@
             </div>
 
             <div class="flex items-center gap-2 text-xs">
-              <span class="text-slate-500 font-semibold hidden sm:inline">${esc(APP_VERSION)}</span>
+              <span class="text-slate-500 font-semibold hidden sm:inline">${esc(APP_VERSION)} (Base ${esc(RELEASE_BASELINE.version)})</span>
               <button type="button" onclick="logoutUser()"
                 class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3 py-1.5">
                 Salir
@@ -2718,6 +2814,8 @@
       const selectedTeam = getTeamById(pm.teamId) || teams[0] || null;
       const teamPlayers = selectedTeam ? getTeamPlayers(selectedTeam.id) : [];
       const liberos = teamPlayers.filter((p) => isLiberoPlayer(p));
+      const setters = teamPlayers.filter((p) => String(p.position || '').toUpperCase().includes('ARM'));
+      const opposites = teamPlayers.filter((p) => String(p.position || '').toUpperCase().includes('OP'));
 
       const zoneSelect = (zoneKey, labelText) => {
         const currentVal = pm.court?.[zoneKey] || '';
@@ -2841,10 +2939,10 @@
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Doble Cambio: Armador que ingresa</label>
                 <select id="pre-sub-setter" onchange="appState.preMatch.doubleSubSetterId=this.value||null; persistAll(true);"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Seleccionar --</option>
-                  ${teamPlayers
+                  <option value="">${setters.length ? '-- Seleccionar Armador --' : '-- Sin jugadores ARMADOR en el plantel --'}</option>
+                  ${setters
                     .map(
-                      (p) => `<option value="${esc(p.id)}" ${pm.doubleSubSetterId === p.id ? 'selected' : ''}>#${esc(p.number)} ${esc(p.name)}</option>`
+                      (p) => `<option value="${esc(p.id)}" ${pm.doubleSubSetterId === p.id ? 'selected' : ''}>#${esc(p.number)} ${esc(p.name)} (${esc(p.position)})</option>`
                     )
                     .join('')}
                 </select>
@@ -2853,10 +2951,10 @@
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Doble Cambio: Opuesto que ingresa</label>
                 <select id="pre-sub-opposite" onchange="appState.preMatch.doubleSubOppositeId=this.value||null; persistAll(true);"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Seleccionar --</option>
-                  ${teamPlayers
+                  <option value="">${opposites.length ? '-- Seleccionar Opuesto --' : '-- Sin jugadores OPUESTO en el plantel --'}</option>
+                  ${opposites
                     .map(
-                      (p) => `<option value="${esc(p.id)}" ${pm.doubleSubOppositeId === p.id ? 'selected' : ''}>#${esc(p.number)} ${esc(p.name)}</option>`
+                      (p) => `<option value="${esc(p.id)}" ${pm.doubleSubOppositeId === p.id ? 'selected' : ''}>#${esc(p.number)} ${esc(p.name)} (${esc(p.position)})</option>`
                     )
                     .join('')}
                 </select>
@@ -2980,6 +3078,31 @@
               </select>
             </div>
           </div>
+
+          <!-- Reemplazo libre del Líbero por cualquier jugador en cancha -->
+          ${
+            lm.recLiberoId || lm.defLiberoId
+              ? `<div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase text-amber-300">🔄 Cambio de Líbero por Cualquier Jugador</div>
+                    <div class="text-xs text-slate-400">Elegí un jugador en cancha para que entre el líbero por él (o sacá al líbero si ya está en cancha).</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <select id="vivo-libero-target" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                      ${onCourtPlayers
+                        .map(
+                          (p) => `<option value="${esc(p.id)}">#${esc(p.number)} ${esc(p.name)} (${esc(p.position)})</option>`
+                        )
+                        .join('')}
+                    </select>
+                    <button type="button" onclick="swapLiberoWithPlayer(document.getElementById('vivo-libero-target')?.value, 'rec')"
+                      class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-2 text-xs">
+                      Entrar / Salir Líbero
+                    </button>
+                  </div>
+                </div>`
+              : ''
+          }
 
           <!-- Cancha Z1-Z6 -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
