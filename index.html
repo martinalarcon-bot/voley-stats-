@@ -40,7 +40,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.9.5';
+    const APP_VERSION = 'v1.9.6';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -1065,9 +1065,44 @@
       renderApp();
     }
 
+    function normalizeBirthDateInput(rawDate = '') {
+      const clean = String(rawDate || '').trim();
+      if (!clean) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+      const dmy = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmy) {
+        const day = dmy[1].padStart(2, '0');
+        const month = dmy[2].padStart(2, '0');
+        const year = dmy[3];
+        return `${year}-${month}-${day}`;
+      }
+      return clean;
+    }
+
+    function normalizePositionInput(rawPos = '') {
+      const upper = String(rawPos || '')
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!upper) return 'PUNTA';
+      if (POSITIONS.includes(upper)) return upper;
+      if (upper.includes('ARM')) return 'ARMADOR';
+      if (upper.includes('OP')) return 'OPUESTO';
+      if (upper.includes('CEN')) return 'CENTRAL';
+      if (upper.includes('LIB')) return 'LÍBERO';
+      if (upper.includes('PUN') || upper.includes('REC')) return 'PUNTA';
+      return 'PUNTA';
+    }
+
     function importBulkPlayersToDb() {
-      const rawText = (document.getElementById('bulk-players-text')?.value || '').trim();
-      const targetTeamId = document.getElementById('db-player-team')?.value || appState.activeTeamId || '';
+      if (!appState) return;
+      appState.playersDb = Array.isArray(appState.playersDb) ? appState.playersDb : [];
+
+      const textarea = document.getElementById('bulk-players-text');
+      const rawText = String(textarea?.value ?? '').trim();
+      const teamSelect = document.getElementById('db-player-team');
+      const targetTeamId = teamSelect?.value || appState.activeTeamId || '';
       const targetTeam = getTeamById(targetTeamId);
 
       if (!rawText) {
@@ -1075,54 +1110,65 @@
         return;
       }
 
-      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const lines = rawText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !/^#{1,3}\s/.test(l));
+
       let importedCount = 0;
 
       lines.forEach((lineStr) => {
-        const parts = lineStr.split(/[;|\t,]/).map((s) => s.trim());
-        if (!parts[0] && !parts[1]) return;
+        // Soporta separadores ; | tabulador o coma (cuando no es formato YYYY-MM-DD)
+        const parts = lineStr.split(/[;|\t]|,(?=\s*(?:[^0-9]|$))/g).map((s) => s.trim());
+        const nonEmpty = parts.filter((s) => s !== '');
+        if (!nonEmpty.length) return;
 
         let number = '';
         let name = '';
         let position = 'PUNTA';
         let birthDate = '';
 
-        if (/^\d+$/.test(parts[0])) {
+        if (/^\d+$/.test(parts[0] || '')) {
           number = parts[0];
-          name = parts[1] || `Jugador ${number}`;
-          position = (parts[2] || 'PUNTA').toUpperCase();
-          birthDate = parts[3] || '';
+          name = (parts[1] || '').trim();
+          position = normalizePositionInput(parts[2] || 'PUNTA');
+          birthDate = normalizeBirthDateInput(parts[3] || '');
         } else {
-          name = parts[0];
-          number = parts[1] || '';
-          position = (parts[2] || 'PUNTA').toUpperCase();
-          birthDate = parts[3] || '';
+          name = (parts[0] || '').trim();
+          if (/^\d+$/.test(parts[1] || '')) {
+            number = parts[1];
+            position = normalizePositionInput(parts[2] || 'PUNTA');
+            birthDate = normalizeBirthDateInput(parts[3] || '');
+          } else {
+            position = normalizePositionInput(parts[1] || 'PUNTA');
+            birthDate = normalizeBirthDateInput(parts[2] || '');
+            number = (parts[3] || '').trim();
+          }
         }
 
-        if (!POSITIONS.includes(position)) {
-          if (position.includes('ARM')) position = 'ARMADOR';
-          else if (position.includes('OP')) position = 'OPUESTO';
-          else if (position.includes('CEN')) position = 'CENTRAL';
-          else if (position.includes('LIB') || position.includes('LÍB')) position = 'LÍBERO';
-          else position = 'PUNTA';
-        }
+        if (!name && !number) return;
+        if (!name) name = `Jugador #${number}`;
 
-        const existing = (appState.playersDb || []).find(
-          (p) => String(p.name || '').toLowerCase() === name.toLowerCase()
+        const existing = appState.playersDb.find(
+          (p) => String(p.name || '').trim().toLowerCase() === name.toLowerCase()
         );
+
         if (existing) {
           if (number) existing.number = number;
-          if (position) existing.position = position;
+          existing.position = normalizePositionInput(position || existing.position || 'PUNTA');
           if (birthDate) existing.birthDate = birthDate;
           if (targetTeam) {
             existing.teamIds = Array.from(new Set([...(existing.teamIds || []), targetTeam.id]));
+            if (!existing.line || existing.line === 'ÚNICA') {
+              existing.line = targetTeam.line || 'ÚNICA';
+            }
           }
         } else {
           appState.playersDb.push({
             id: uid('ply'),
             number,
             name,
-            position,
+            position: normalizePositionInput(position),
             birthDate,
             line: targetTeam?.line || 'ÚNICA',
             teamIds: targetTeam ? [targetTeam.id] : []
@@ -1131,9 +1177,17 @@
         importedCount++;
       });
 
+      if (importedCount === 0) {
+        setBanner('No se detectaron filas válidas para importar.', 'warning');
+        return;
+      }
+
       logAudit('BULK_IMPORT_PLAYERS', `Importó ${importedCount} jugadores`);
       persistAll();
-      setBanner(`Se procesaron ${importedCount} jugadores en la DB general.`, 'success');
+      setBanner(
+        `Se importaron ${importedCount} jugador${importedCount === 1 ? '' : 'es'} a la DB general${targetTeam ? ` y se asignaron a ${formatTeamLabel(targetTeam)}` : ''}.`,
+        'success'
+      );
       renderApp();
     }
 
