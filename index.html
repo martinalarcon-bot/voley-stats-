@@ -311,7 +311,13 @@
                 <h3 class="text-base font-extrabold text-cyan-300">🧬 DB de Jugadores (Padrón Único del Club)</h3>
                 <p class="text-xs text-slate-400">Cada jugador conserva un ID único en toda su carrera deportiva entre categorías y temporadas</p>
               </div>
-              <input id="padron-search-input" type="text" oninput="renderPadronTab()" placeholder="🔍 Buscar jugador por nombre o ID..." class="px-3.5 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs text-white w-full sm:w-64" />
+              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <select id="padron-sort-select" onchange="renderPadronTab()" class="px-3 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-cyan-200">
+                  <option value="alpha">Orden: Alfabético (A–Z)</option>
+                  <option value="birth_year">Orden: Año de Nacimiento</option>
+                </select>
+                <input id="padron-search-input" type="text" oninput="renderPadronTab()" placeholder="🔍 Buscar jugador por nombre o ID..." class="px-3.5 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs text-white flex-1 sm:w-64" />
+              </div>
             </div>
 
             <!-- Alta o edición en DB global de jugadores -->
@@ -336,13 +342,13 @@
                 </button>
               </div>
             </form>
-
-            <div id="master-players-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+            <!-- Grilla de Planteles -->
+            <div id="team-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
           </div>
         </div>
 
         <!-- =========================================================
-             4. PREPARTIDO: CONVOCATORIA, EDICIÓN Y FORMACIÓN Z1–Z6 + LÍBERO
+             3. DB DE JUGADORES (PADRÓN CENTRALIZADO DEL CLUB)
              ========================================================= -->
         <div id="tab-prepartido" class="tab-panel hidden space-y-4">
           <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
@@ -761,27 +767,29 @@
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Línea / Tira</label>
-              <select id="sp-new-line" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
-                <option value="BLANCA">BLANCA</option>
-                <option value="VERDE">VERDE</option>
-                <option value="NEGRA">NEGRA</option>
-                <option value="ÚNICA">ÚNICA</option>
-              </select>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Jugadores que pasan al nuevo plantel (conservan su ID):</label>
+              <div class="flex items-center justify-between mb-1.5 text-[11px]">
+                <span class="text-slate-400">Seleccioná quiénes continúan en la nueva temporada:</span>
+                <div class="flex gap-2">
+                  <button type="button" onclick="toggleAllSeasonPassPlayers(true)" class="text-indigo-300 hover:underline font-bold cursor-pointer">Marcar todos</button>
+                  <button type="button" onclick="toggleAllSeasonPassPlayers(false)" class="text-slate-400 hover:underline font-bold cursor-pointer">Desmarcar todos</button>
+                </div>
+              </div>
+              <div id="sp-players-checklist" class="max-h-48 overflow-y-auto space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-2xl p-3"></div>
             </div>
-          </div>
 
-          <div>
-            <div class="text-[11px] font-semibold text-slate-300 mb-1.5">Jugadores que pasan al nuevo plantel (conservan su ID):</div>
-            <div id="sp-players-checklist" class="max-h-48 overflow-y-auto space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-2xl p-3"></div>
-          </div>
-
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="closeSeasonPassModal()" class="px-4 py-2 rounded-2xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
-            <button type="button" onclick="executeSeasonPass()" class="px-4 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold cursor-pointer">
-              Crear Plantel Nueva Temporada →
-            </button>
-          </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                <input id="sp-keep-source" type="checkbox" checked class="accent-indigo-500" />
+                <span>Conservar plantel anterior en el historial</span>
+              </label>
+              <div class="flex gap-2">
+                <button type="button" onclick="closeSeasonPassModal()" class="px-4 py-2 rounded-2xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
+                <button type="button" onclick="executeSeasonPass()" class="px-4 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold cursor-pointer">
+                  Confirmar Pase de Temporada →
+                </button>
+              </div>
+            </div>
         </div>
       </div>
 
@@ -856,6 +864,7 @@
             year: 2026,
             category: 'Sub-14',
             line: 'BLANCA',
+            tournamentIds: ['tor_1'],
             players: [
               { id: 'p_1', name: 'Luciano Heredia', number: 1, position: 'OPUESTO', birthDate: '2012-04-12' },
               { id: 'p_2', name: 'Lautaro Mate', number: 5, position: 'LÍBERO', birthDate: '2012-08-21' },
@@ -873,6 +882,7 @@
             year: 2026,
             category: 'Sub-15',
             line: 'VERDE',
+            tournamentIds: ['tor_1', 'tor_2'],
             players: [
               { id: 'p_5', name: 'Ciro Alarcón', number: 12, position: 'CENTRAL', birthDate: '2011-05-19' },
               { id: 'p_6', name: 'Manuel Falchetti', number: 14, position: 'PUNTA', birthDate: '2011-09-07' }
@@ -1520,6 +1530,61 @@
       showToast('Plantel eliminado');
     }
 
+    function updateTeamSeasonYear(teamId, yearVal) {
+      const t = state.teams.find(item => item.id === teamId);
+      if (!t) return;
+      const year = parseInt(yearVal, 10) || new Date().getFullYear();
+      t.year = year;
+      t.name = `${t.club || 'DBANF'} ${t.line || 'BLANCA'} • ${t.category || 'Sub-14'} (${year})`;
+      saveState();
+      renderAll();
+      showToast(`Temporada ${year} asignada a ${t.name}`);
+    }
+
+    function toggleTeamTournament(teamId, torId) {
+      const t = state.teams.find(item => item.id === teamId);
+      if (!t) return;
+      if (!Array.isArray(t.tournamentIds)) t.tournamentIds = state.activeTournamentId ? [state.activeTournamentId] : [];
+      if (t.tournamentIds.includes(torId)) {
+        t.tournamentIds = t.tournamentIds.filter(id => id !== torId);
+      } else {
+        t.tournamentIds.push(torId);
+      }
+      saveState();
+      renderAll();
+      showToast('Torneos actualizados en ' + t.name);
+    }
+
+    function togglePlayerInTeam(teamId, playerId) {
+      const t = state.teams.find(item => item.id === teamId);
+      if (!t) return;
+      const exists = t.players.some(p => p.id === playerId);
+      if (exists) {
+        t.players = t.players.filter(p => p.id !== playerId);
+        showToast('Jugador quitado del plantel');
+      } else {
+        const master = getAllClubPlayers().find(p => p.id === playerId);
+        if (!master) return;
+        t.players.push({
+          id: master.id,
+          name: master.name,
+          number: master.number,
+          position: master.position,
+          birthDate: master.birthDate || ''
+        });
+        showToast(`${master.name} asignado a ${t.name}`);
+      }
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function toggleAllSeasonPassPlayers(checked) {
+      document.querySelectorAll('.sp-player-chk').forEach(chk => {
+        chk.checked = checked;
+      });
+    }
+
     function openSeasonPassModal() {
       const visible = getVisibleTeams();
       if (!visible.length) {
@@ -1583,6 +1648,9 @@
 
       const newTeamId = 't_' + Date.now();
       const newTeamName = `${club} ${newLine} • ${newCat} (${newYear})`;
+      const keepSourceEl = document.getElementById('sp-keep-source');
+      const keepSource = keepSourceEl ? keepSourceEl.checked : true;
+
       state.teams.push({
         id: newTeamId,
         club,
@@ -1590,8 +1658,13 @@
         year: newYear,
         category: newCat,
         line: newLine,
+        tournamentIds: Array.isArray(srcTeam.tournamentIds) && srcTeam.tournamentIds.length ? [...srcTeam.tournamentIds] : (state.activeTournamentId ? [state.activeTournamentId] : []),
         players: promotedPlayers
       });
+
+      if (!keepSource) {
+        state.teams = state.teams.filter(t => t.id !== srcTeam.id);
+      }
 
       const user = getCurrentUser();
       if (user && user.role === 'coach') {
@@ -1601,11 +1674,11 @@
 
       state.activeTeamId = newTeamId;
       ensureValidSelection();
-      addAuditLog(`Ejecutó Pase de Temporada desde ${srcTeam.name} hacia ${newTeamName}`);
+      addAuditLog(`Ejecutó Pase de Temporada desde ${srcTeam.name} hacia ${newTeamName} (${promotedPlayers.length} jugadores)`);
       saveState();
       closeSeasonPassModal();
       renderAll();
-      showToast(`Pase de temporada completado: ${promotedPlayers.length} jugadores promovidos`);
+      showToast(`Pase de temporada completado: ${promotedPlayers.length} jugadores promovidos a ${newYear}`);
     }
 
     /* =========================================================
@@ -1712,12 +1785,23 @@
       const grid = document.getElementById('master-players-grid');
       if (!grid) return;
       const q = (document.getElementById('padron-search-input')?.value || '').trim().toLowerCase();
+      const sortMode = document.getElementById('padron-sort-select')?.value || 'alpha';
       const activeTeam = getActiveTeam();
       const activeIds = new Set(activeTeam ? activeTeam.players.map(p => p.id) : []);
 
-      const list = getAllClubPlayers().filter(p =>
-        !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.position.toLowerCase().includes(q)
-      );
+      const list = getAllClubPlayers()
+        .filter(p =>
+          !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.position.toLowerCase().includes(q)
+        )
+        .sort((a, b) => {
+          if (sortMode === 'birth_year') {
+            const yearA = a.birthDate ? parseInt(String(a.birthDate).slice(0, 4), 10) : 9999;
+            const yearB = b.birthDate ? parseInt(String(b.birthDate).slice(0, 4), 10) : 9999;
+            if (yearA !== yearB) return yearA - yearB;
+            return String(a.birthDate || '').localeCompare(String(b.birthDate || ''));
+          }
+          return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+        });
 
       if (!list.length) {
         grid.innerHTML = '<p class="text-xs text-slate-400">No se encontraron jugadores en la base.</p>';
@@ -2711,20 +2795,70 @@
         if (!visibleTeams.length) {
           teamsGrid.innerHTML = '<p class="text-xs text-slate-400">No hay planteles disponibles para tu usuario todavía.</p>';
         } else {
+          const allClubPlayers = getAllClubPlayers().sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+          const tournaments = state.tournaments || [];
           teamsGrid.innerHTML = visibleTeams.map(t => {
             const selected = t.id === state.activeTeamId;
+            const assignedTors = new Set(Array.isArray(t.tournamentIds) ? t.tournamentIds : []);
+            const teamPlayerIds = new Set((t.players || []).map(p => p.id));
             return `
-              <div onclick="selectTeam('${t.id}')" class="p-3.5 rounded-2xl border transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+              <div onclick="selectTeam('${t.id}')" class="p-4 rounded-2xl border transition cursor-pointer flex flex-col justify-between gap-3 ${
                 selected ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
               }">
-                <div>
+                <div class="space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${t.category} • ${t.year}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${t.category} • Temp. ${t.year}</span>
                     ${selected ? '<span class="text-[10px] font-extrabold text-emerald-300">● ACTIVO</span>' : ''}
                   </div>
-                  <div class="text-xs font-extrabold text-white mt-1.5">${t.name}</div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">${t.players.length} jugadores convocados</div>
+                  <div class="text-sm font-extrabold text-white">${t.name}</div>
+
+                  <!-- Temporada de juego del plantel -->
+                  <div onclick="event.stopPropagation()" class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1.5 rounded-xl border border-slate-800/90">
+                    <span class="text-[11px] font-semibold text-slate-300">📅 Temporada:</span>
+                    <input type="number" min="2020" max="2035" value="${t.year || 2026}" onchange="updateTeamSeasonYear('${t.id}', this.value)" class="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-emerald-300 text-right" />
+                  </div>
+
+                  <!-- Torneos asignados al plantel -->
+                  <div onclick="event.stopPropagation()" class="space-y-1">
+                    <div class="text-[11px] font-semibold text-indigo-300">🏅 Torneos asignados:</div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${tournaments.map(tor => {
+                        const activeTor = assignedTors.has(tor.id);
+                        return `
+                          <button type="button" onclick="toggleTeamTournament('${t.id}', '${tor.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                            activeTor
+                              ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
+                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          }">
+                            ${activeTor ? '✓ ' : '+ '}${tor.name}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Jugadores que componen el plantel -->
+                  <div onclick="event.stopPropagation()" class="space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[11px] font-semibold text-cyan-300">🧬 Jugadores del plantel (${t.players.length}):</span>
+                    </div>
+                    <div class="max-h-28 overflow-y-auto flex flex-wrap gap-1 bg-slate-950/60 p-2 rounded-xl border border-slate-800/80">
+                      ${allClubPlayers.map(mp => {
+                        const inTeam = teamPlayerIds.has(mp.id);
+                        return `
+                          <button type="button" onclick="togglePlayerInTeam('${t.id}', '${mp.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                            inTeam
+                              ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+                              : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+                          }">
+                            ${inTeam ? '✓ ' : '+ '}#${mp.number} ${mp.name.split(' ')[0]}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
                 </div>
+
                 <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-800/80">
                   <button type="button" onclick="editTeam('${t.id}', event)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">
                     Editar
