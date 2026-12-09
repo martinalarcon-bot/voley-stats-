@@ -101,8 +101,8 @@
       if (!statusBanner || !statusBanner.message) return '';
       const palette = {
         success: 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200',
-        warning: 'bg-amber-950/80 border-amber-500/40 text-amber-200',
         error: 'bg-rose-950/80 border-rose-500/40 text-rose-200',
+        warning: 'bg-amber-950/80 border-amber-500/40 text-amber-200',
         info: 'bg-sky-950/80 border-sky-500/40 text-sky-200'
       };
       const cls = palette[statusBanner.type] || palette.info;
