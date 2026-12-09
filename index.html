@@ -45,14 +45,11 @@
     <header class="sticky top-0 z-30 bg-[#0a1220]/95 backdrop-blur border-b border-slate-800/80 px-3 py-2.5">
       <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
-          <button type="button" onclick="switchTab('inicio')" title="Volver al Inicio" class="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0 cursor-pointer hover:bg-emerald-500/25 transition">
-            🏐
-          </button>
-          <div class="min-w-0">
+          <div class="flex items-center gap-2.5 min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.0
+                v1.7.3
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -62,14 +59,17 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Estado de sincronización visible en el encabezado -->
+          <!-- Estado de sincronización + Botón directo de Sincro en encabezado -->
           <div id="header-sync-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-[11px] font-semibold text-slate-300">
             <span id="header-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
             <span id="header-sync-text">Sincro: Local</span>
+            <button id="header-sync-btn" type="button" onclick="syncPushToSupabase()" title="Sincronizar ahora en la nube" class="hidden ml-1 px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold text-[10px] cursor-pointer transition">
+              ☁️ Sincro
+            </button>
           </div>
 
-          <!-- Botón Ruedita de Configuración (solo Admin) -->
-          <button id="header-gear-btn" type="button" onclick="openAdminConfigTab()" title="Configuración y Administración" class="hidden w-9 h-9 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 flex items-center justify-center text-base transition cursor-pointer">
+          <!-- Botón Ruedita de Configuración -->
+          <button id="header-gear-btn" type="button" onclick="openConfigTab()" title="Configuración y Preferencias" class="hidden w-9 h-9 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 flex items-center justify-center text-base transition cursor-pointer">
             ⚙️
           </button>
 
@@ -149,7 +149,30 @@
             <button type="button" data-tab="padron" onclick="switchTab('padron')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer">🧬 DB Jugadores</button>
             <button type="button" data-tab="rankings" onclick="switchTab('rankings')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer">🏆 Rankings</button>
             <button type="button" data-tab="biblioteca" onclick="switchTab('biblioteca')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer">📚 Biblioteca</button>
-            <button type="button" onclick="logoutUser()" class="px-3 py-2 rounded-2xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer">Salir</button>
+            <button type="button" onclick="requestLogout()" class="px-3 py-2 rounded-2xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer">Salir</button>
+          </div>
+        </div>
+
+        <!-- Modal de confirmación al cerrar sesión si autoSync está desactivado -->
+        <div id="logout-confirm-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-[#0d1626] border border-amber-500/40 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="space-y-1">
+              <h4 class="text-base font-extrabold text-amber-300">💾 Guardar antes de cerrar sesión</h4>
+              <p id="logout-confirm-desc" class="text-xs text-slate-300 leading-relaxed">
+                Tenés desactivado el guardado automático en la nube. ¿Querés guardar la información de esta sesión antes de desloguearte?
+              </p>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800">
+              <button type="button" onclick="cancelLogoutModal()" class="px-3.5 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer">
+                Cancelar
+              </button>
+              <button type="button" onclick="confirmLogoutNow(false)" class="px-3.5 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs font-bold text-rose-200 cursor-pointer">
+                Salir sin guardar
+              </button>
+              <button type="button" onclick="confirmLogoutNow(true)" class="px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-xs font-extrabold text-slate-950 cursor-pointer">
+                ☁️ Guardar y Salir
+              </button>
+            </div>
           </div>
         </div>
 
@@ -272,12 +295,10 @@
               <input id="edit-team-id" type="hidden" />
               <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <input id="team-club-input" type="text" placeholder="Club / Nombre (ej. DBANF)" value="DBANF" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
-                <select id="team-line-input" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
-                  <option value="BLANCA">Línea BLANCA</option>
-                  <option value="VERDE">Línea VERDE</option>
-                  <option value="NEGRA">Línea NEGRA</option>
-                  <option value="ÚNICA">Línea ÚNICA</option>
-                </select>
+                <div class="flex gap-1.5">
+                  <select id="team-line-input" onchange="syncCustomLineInput('team-line-input', 'team-line-custom')" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+                  <input id="team-line-custom" type="text" placeholder="Tira..." class="hidden w-28 px-2.5 py-2 rounded-xl bg-slate-950 border border-emerald-500/50 text-xs text-white" />
+                </div>
                 <select id="team-cat-input" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
                   <option value="Sub-12">Sub-12</option>
                   <option value="Sub-13">Sub-13</option>
@@ -290,6 +311,25 @@
                 </select>
                 <input id="team-year-input" type="number" min="2020" max="2035" value="2026" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
               </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="toggleNewTeamBox(false)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+                <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
+              </div>
+            </form>
+
+            <!-- Gestión de Tiras del Club (Verde y Blanca + Personalizables) -->
+            <div class="bg-slate-900/50 border border-slate-800/90 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-extrabold text-emerald-300 mr-1">🎨 Tiras del Club:</span>
+                <div id="club-lines-badges" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <form onsubmit="addCustomClubLine(event)" class="flex items-center gap-1.5">
+                <input id="new-club-line-input" type="text" placeholder="Nueva tira (ej. ROJA)" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/30 text-emerald-200 text-xs font-extrabold cursor-pointer">
+                  + Tira
+                </button>
+              </form>
+            </div>
               <div class="flex justify-end gap-2">
                 <button type="button" onclick="toggleNewTeamBox(false)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
@@ -594,10 +634,25 @@
         </div>
 
         <!-- =========================================================
-             8. CONFIGURACIÓN Y ADMINISTRACIÓN (SOLO ADMIN - RUEDITA ⚙️)
+             8. CONFIGURACIÓN Y ADMINISTRACIÓN (RUEDITA ⚙️)
              ========================================================= -->
         <div id="tab-config" class="tab-panel hidden space-y-4">
-          <div id="admin-panel" class="bg-[#0d1626] border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-5">
+          <!-- Preferencias del Perfil Conectado (visible para cualquier usuario logueado) -->
+          <div class="bg-[#0d1626] border border-emerald-500/30 rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-emerald-300">👤 Preferencias de Mi Perfil</h3>
+                <p class="text-xs text-slate-400">Configurá si querés que los cambios se guarden automáticamente en la nube o si preferís confirmar al salir</p>
+              </div>
+              <label class="flex items-center gap-2.5 bg-slate-900/90 border border-slate-700 px-3.5 py-2 rounded-2xl cursor-pointer">
+                <input id="profile-autosync-toggle" type="checkbox" onchange="toggleCurrentUserAutoSync(this.checked)" class="w-4 h-4 accent-emerald-500" />
+                <span class="text-xs font-extrabold text-white">☁️ Guardado automático en la nube</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Panel Exclusivo de Administrador -->
+          <div id="admin-panel" class="hidden bg-[#0d1626] border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
               <div>
                 <h3 class="text-base font-extrabold text-amber-300">⚙️ Configuración y Administración del Club</h3>
@@ -767,13 +822,13 @@
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Jugadores que pasan al nuevo plantel (conservan su ID):</label>
-              <div class="flex items-center justify-between mb-1.5 text-[11px]">
-                <span class="text-slate-400">Seleccioná quiénes continúan en la nueva temporada:</span>
-                <div class="flex gap-2">
-                  <button type="button" onclick="toggleAllSeasonPassPlayers(true)" class="text-indigo-300 hover:underline font-bold cursor-pointer">Marcar todos</button>
-                  <button type="button" onclick="toggleAllSeasonPassPlayers(false)" class="text-slate-400 hover:underline font-bold cursor-pointer">Desmarcar todos</button>
-                </div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nueva Tira / Línea</label>
+              <div class="flex gap-1.5">
+                <select id="sp-new-line" onchange="syncCustomLineInput('sp-new-line', 'sp-new-line-custom')" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+                <input id="sp-new-line-custom" type="text" placeholder="Tira..." class="hidden w-28 px-2.5 py-2 rounded-xl bg-slate-950 border border-indigo-500/50 text-xs text-white" />
+              </div>
+            </div>
+            <div class="sm:col-span-2">
               </div>
               <div id="sp-players-checklist" class="max-h-48 overflow-y-auto space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-2xl p-3"></div>
             </div>
@@ -819,8 +874,8 @@
     const SUPA_KEY = 'voley_stats_live_v158_supabase';
 
     const DEFAULT_USERS = [
-      { id: 'u_admin', username: 'admin', password: '123', role: 'admin', active: true, assignedTeamIds: [] },
-      { id: 'u_profe1', username: 'profe', password: '123', role: 'coach', active: true, assignedTeamIds: ['t_sub14_b'] }
+      { id: 'u_admin', username: 'admin', password: '123', role: 'admin', active: true, autoSync: true, assignedTeamIds: [] },
+      { id: 'u_profe1', username: 'profe', password: '123', role: 'coach', active: true, autoSync: false, assignedTeamIds: ['t_sub14_b'] }
     ];
 
     function emptyStats() {
@@ -852,6 +907,7 @@
         k1Mode: false,
         rankingScope: 'all',
         previewViewport: 'full',
+        clubLines: ['VERDE', 'BLANCA'],
         tournaments: [
           { id: 'tor_1', name: 'Torneo Oficial FMV 2026' },
           { id: 'tor_2', name: 'Copa Abierta Metropolitana' }
@@ -923,6 +979,286 @@
       lastSyncAt: null,
       pendingChanges: false
     };
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    function getCurrentUser() {
+      if (!state || !state.sessionUserId || !Array.isArray(users)) return null;
+      const found = users.find(u => u.id === state.sessionUserId);
+      if (!found || found.active === false) return null;
+      return found;
+    }
+
+    function getVisibleTeams() {
+      const user = getCurrentUser();
+      const allTeams = Array.isArray(state.teams) ? state.teams : [];
+      if (!user) return [];
+      if (user.role === 'admin') return allTeams;
+      const assigned = new Set(Array.isArray(user.assignedTeamIds) ? user.assignedTeamIds : []);
+      return allTeams.filter(t => assigned.has(t.id));
+    }
+
+    function getActiveTeam() {
+      const visible = getVisibleTeams();
+      if (!visible.length) return null;
+      return visible.find(t => t.id === state.activeTeamId) || visible[0];
+    }
+
+    function getSelectedPlayer() {
+      const team = getActiveTeam();
+      if (!team || !Array.isArray(team.players)) return null;
+      return team.players.find(p => p.id === state.selectedPlayerId) || team.players[0] || null;
+    }
+
+    function ensureValidSelection() {
+      const visible = getVisibleTeams();
+      if (!visible.length) {
+        state.activeTeamId = null;
+        state.selectedPlayerId = null;
+        return;
+      }
+      if (!visible.some(t => t.id === state.activeTeamId)) {
+        state.activeTeamId = visible[0].id;
+      }
+      const activeTeam = getActiveTeam();
+      if (activeTeam && Array.isArray(activeTeam.players) && activeTeam.players.length > 0) {
+        if (!activeTeam.players.some(p => p.id === state.selectedPlayerId)) {
+          state.selectedPlayerId = activeTeam.players[0].id;
+        }
+      } else {
+        state.selectedPlayerId = null;
+      }
+      if (!state.activeTournamentId && Array.isArray(state.tournaments) && state.tournaments.length > 0) {
+        state.activeTournamentId = state.tournaments[0].id;
+      }
+    }
+
+    function getClubLines() {
+      if (!Array.isArray(state.clubLines) || state.clubLines.length === 0) {
+        state.clubLines = ['VERDE', 'BLANCA'];
+      }
+      return state.clubLines;
+    }
+
+    function populateLineSelect(selectId, selectedValue, customInputId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const lines = getClubLines();
+      const normalized = String(selectedValue || lines[0] || 'VERDE').toUpperCase();
+      const isKnown = lines.some(l => l.toUpperCase() === normalized);
+
+      sel.innerHTML =
+        lines.map(l => `<option value="${l}" ${isKnown && l.toUpperCase() === normalized ? 'selected' : ''}>Tira ${l}</option>`).join('') +
+        `<option value="__CUSTOM__" ${!isKnown ? 'selected' : ''}>+ Personalizada...</option>`;
+
+      const customEl = customInputId ? document.getElementById(customInputId) : null;
+      if (customEl) {
+        if (!isKnown) {
+          customEl.classList.remove('hidden');
+          customEl.value = selectedValue || '';
+        } else {
+          customEl.classList.add('hidden');
+          customEl.value = '';
+        }
+      }
+    }
+
+    function syncCustomLineInput(selectId, customInputId) {
+      const sel = document.getElementById(selectId);
+      const customEl = document.getElementById(customInputId);
+      if (!sel || !customEl) return;
+      if (sel.value === '__CUSTOM__') {
+        customEl.classList.remove('hidden');
+        customEl.focus();
+      } else {
+        customEl.classList.add('hidden');
+      }
+    }
+
+    function resolveLineValue(selectId, customInputId) {
+      const sel = document.getElementById(selectId);
+      const customEl = document.getElementById(customInputId);
+      if (sel && sel.value === '__CUSTOM__') {
+        const customVal = (customEl?.value || '').trim().toUpperCase();
+        if (customVal && !getClubLines().map(l => l.toUpperCase()).includes(customVal)) {
+          state.clubLines.push(customVal);
+        }
+        return customVal || getClubLines()[0] || 'VERDE';
+      }
+      return (sel?.value || getClubLines()[0] || 'VERDE').toUpperCase();
+    }
+
+    function addCustomClubLine(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('new-club-line-input');
+      const val = (input?.value || '').trim().toUpperCase();
+      if (!val) return;
+      const lines = getClubLines();
+      if (!lines.map(l => l.toUpperCase()).includes(val)) {
+        lines.push(val);
+      }
+      if (input) input.value = '';
+      populateLineSelect('team-line-input', val, 'team-line-custom');
+      saveState();
+      renderAll();
+      showToast(`Tira ${val} agregada al club`);
+    }
+
+    function selectTournament(torId) {
+      state.activeTournamentId = torId;
+      saveState();
+      renderAll();
+    }
+
+    function addTournament(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('new-tournament-input');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+      const newTor = { id: 'tor_' + Date.now(), name };
+      if (!Array.isArray(state.tournaments)) state.tournaments = [];
+      state.tournaments.push(newTor);
+      state.activeTournamentId = newTor.id;
+      if (input) input.value = '';
+      saveState();
+      renderAll();
+      showToast(`Torneo "${name}" agregado`);
+    }
+
+    function selectTeam(teamId) {
+      if (!teamId) return;
+      state.activeTeamId = teamId;
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function toggleNewTeamBox(forceShow) {
+      const box = document.getElementById('team-form-box');
+      if (!box) return;
+      const shouldShow = typeof forceShow === 'boolean' ? forceShow : box.classList.contains('hidden');
+      box.classList.toggle('hidden', !shouldShow);
+      if (shouldShow && !document.getElementById('edit-team-id').value) {
+        document.getElementById('team-form-title').textContent = 'Crear Nuevo Plantel';
+        document.getElementById('team-club-input').value = 'DBANF';
+        populateLineSelect('team-line-input', getClubLines()[0] || 'VERDE', 'team-line-custom');
+        document.getElementById('team-cat-input').value = 'Sub-14';
+        document.getElementById('team-year-input').value = '2026';
+      }
+    }
+
+    function saveTeamFromForm(ev) {
+      ev.preventDefault();
+      const editId = document.getElementById('edit-team-id').value;
+      const club = (document.getElementById('team-club-input').value || 'DBANF').trim();
+      const line = resolveLineValue('team-line-input', 'team-line-custom');
+      const category = document.getElementById('team-cat-input').value;
+      const year = parseInt(document.getElementById('team-year-input').value, 10) || 2026;
+      const fullName = `${club} ${line} • ${category} (${year})`;
+
+      if (editId) {
+        const target = state.teams.find(t => t.id === editId);
+        if (target) {
+          target.club = club;
+          target.line = line;
+          target.category = category;
+          target.year = year;
+          target.name = fullName;
+        }
+        showToast(`Plantel "${fullName}" actualizado`);
+      } else {
+        const newTeamId = 't_' + Date.now();
+        state.teams.push({
+          id: newTeamId,
+          club,
+          name: fullName,
+          year,
+          category,
+          line,
+          tournamentIds: state.activeTournamentId ? [state.activeTournamentId] : [],
+          players: []
+        });
+        const user = getCurrentUser();
+        if (user && user.role === 'coach') {
+          user.assignedTeamIds = [...(user.assignedTeamIds || []), newTeamId];
+          saveUsers();
+        }
+        state.activeTeamId = newTeamId;
+        showToast(`Plantel "${fullName}" creado`);
+      }
+
+      document.getElementById('edit-team-id').value = '';
+      toggleNewTeamBox(false);
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function editTeam(teamId, ev) {
+      if (ev) ev.stopPropagation();
+      const t = state.teams.find(item => item.id === teamId);
+      if (!t) return;
+      document.getElementById('edit-team-id').value = t.id;
+      document.getElementById('team-form-title').textContent = 'Editar Plantel';
+      document.getElementById('team-club-input').value = t.club || 'DBANF';
+      populateLineSelect('team-line-input', t.line || 'VERDE', 'team-line-custom');
+      document.getElementById('team-cat-input').value = t.category || 'Sub-14';
+      document.getElementById('team-year-input').value = t.year || 2026;
+      toggleNewTeamBox(true);
+    }
+
+    function deleteTeam(teamId, ev) {
+      if (ev) ev.stopPropagation();
+      state.teams = state.teams.filter(t => t.id !== teamId);
+      users.forEach(u => {
+        if (Array.isArray(u.assignedTeamIds)) {
+          u.assignedTeamIds = u.assignedTeamIds.filter(id => id !== teamId);
+        }
+      });
+      saveUsers();
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast('Plantel eliminado');
+    }
+
+    function switchTab(tabName) {
+      if (tabName === 'config') {
+        const user = getCurrentUser();
+        if (!user) return;
+      }
+      state.activeTab = tabName;
+      saveState();
+      renderAll();
+    }
+
+    function setPreviewViewport(vp, skipSave) {
+      const frame = document.getElementById('viewport-frame');
+      const valid = ['mobile', 'tablet-v', 'tablet-h', 'full'].includes(vp) ? vp : 'full';
+      if (frame) {
+        frame.classList.remove('viewport-mobile', 'viewport-tablet-v', 'viewport-tablet-h', 'viewport-full');
+        frame.classList.add('viewport-' + valid);
+      }
+      document.querySelectorAll('.vp-btn').forEach(btn => {
+        const isAct = btn.dataset.vp === valid;
+        btn.className = isAct
+          ? 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 transition'
+          : 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition';
+      });
+      state.previewViewport = valid;
+      if (!skipSave) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    }
 
     function addAuditLog(actionText) {
       const u = getCurrentUser();
@@ -1110,6 +1446,7 @@
           renderSupabasePanel();
           if (fb) fb.textContent = `Base subida a Supabase correctamente (${syncMeta.lastSyncAt}).`;
           showToast('Base sincronizada hacia Supabase');
+          return true;
         } else {
           const errText = await res.text().catch(() => '');
           syncMeta.status = 'error';
@@ -1117,12 +1454,14 @@
           renderSupabasePanel();
           if (fb) fb.textContent = `Supabase respondió HTTP ${res.status}: ${errText || 'Verificá tabla voley_stats_db o API Key.'}`;
           showToast(`Error HTTP ${res.status} al subir DB`);
+          return false;
         }
       } catch (err) {
         syncMeta.status = 'error';
         persistSupabaseMeta();
         renderSupabasePanel();
         if (fb) fb.textContent = 'Error de red al intentar subir la DB a Supabase.';
+        return false;
       }
     }
 
@@ -1185,6 +1524,11 @@
       const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
       const headerDot = document.getElementById('header-sync-dot');
       const headerText = document.getElementById('header-sync-text');
+      const headerSyncBtn = document.getElementById('header-sync-btn');
+
+      if (headerSyncBtn) {
+        headerSyncBtn.classList.toggle('hidden', !configured);
+      }
 
       if (headerDot && headerText) {
         if (!configured) {
@@ -1261,6 +1605,7 @@
       users.forEach(u => {
         if (!Array.isArray(u.assignedTeamIds)) u.assignedTeamIds = [];
         if (typeof u.active !== 'boolean') u.active = true;
+        if (typeof u.autoSync !== 'boolean') u.autoSync = u.role === 'admin';
       });
     }
 
@@ -1287,103 +1632,106 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (supabaseConfig.url && supabaseConfig.apiKey) {
+      const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
+      if (configured) {
         syncMeta.pendingChanges = true;
         persistSupabaseMeta();
       }
       renderSupabasePanel();
-    }
-
-    function showToast(msg) {
-      const box = document.getElementById('toast-box');
-      if (!box) return;
-      box.textContent = msg;
-      box.classList.remove('hidden');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
-    }
-
-    function setPreviewViewport(mode, silent = false) {
-      const valid = ['mobile', 'tablet-v', 'tablet-h', 'full'];
-      const target = valid.includes(mode) ? mode : 'full';
-      state.previewViewport = target;
-      saveState();
-
-      const frame = document.getElementById('viewport-frame');
-      if (frame) {
-        frame.classList.remove('viewport-mobile', 'viewport-tablet-v', 'viewport-tablet-h', 'viewport-full');
-        frame.classList.add('viewport-' + target);
-      }
-
-      document.querySelectorAll('.vp-btn').forEach(btn => {
-        const active = btn.dataset.vp === target;
-        btn.className = active
-          ? 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 transition cursor-pointer'
-          : 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer';
-      });
-
-      if (!silent) {
-        const labels = {
-          'mobile': '📱 Vista previa Celular (390px)',
-          'tablet-v': '📲 Vista previa Tablet Vertical (768px)',
-          'tablet-h': '📟 Vista previa Tablet Horizontal (1024px)',
-          'full': '💻 Vista previa Pantalla Completa'
-        };
-        showToast(labels[target]);
+      const currentUser = getCurrentUser();
+      if (configured && currentUser && currentUser.autoSync === true && !window.__autoSyncInFlight) {
+        window.__autoSyncInFlight = true;
+        syncPushToSupabase().finally(() => {
+          window.__autoSyncInFlight = false;
+        });
       }
     }
 
-    function getCurrentUser() {
-      return users.find(u => u.id === state.sessionUserId) || null;
-    }
-
-    function getVisibleTeams() {
+    function toggleCurrentUserAutoSync(enabled) {
       const user = getCurrentUser();
-      if (!user) return [];
-      if (user.role === 'admin') return state.teams;
-      const allowed = new Set(user.assignedTeamIds || []);
-      return state.teams.filter(t => allowed.has(t.id));
+      if (!user) return;
+      user.autoSync = Boolean(enabled);
+      saveUsers();
+      addAuditLog(`${user.autoSync ? 'Activó' : 'Desactivó'} guardado automático en la nube para ${user.username}`);
+      saveState();
+      renderAll();
+      showToast(user.autoSync ? 'Guardado automático en la nube ACTIVADO' : 'Guardado automático en la nube DESACTIVADO');
     }
 
-    function ensureValidSelection() {
-      const visible = getVisibleTeams();
-      if (!visible.some(t => t.id === state.activeTeamId)) {
-        state.activeTeamId = visible.length ? visible[0].id : null;
-      }
-      const team = getActiveTeam();
-      if (team && team.players.length) {
-        if (!team.players.some(p => p.id === state.selectedPlayerId)) {
-          state.selectedPlayerId = team.players[0].id;
+    function toggleUserAutoSyncById(userId, enabled) {
+      const target = users.find(u => u.id === userId);
+      if (!target) return;
+      target.autoSync = Boolean(enabled);
+      saveUsers();
+      addAuditLog(`${target.autoSync ? 'Activó' : 'Desactivó'} auto-guardado en nube para ${target.username}`);
+      saveState();
+      renderAll();
+    }
+
+    function openConfigTab() {
+      switchTab('config');
+    }
+
+    function requestLogout() {
+      const user = getCurrentUser();
+      if (!user) return;
+      const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
+      const hasAutoSync = user.autoSync === true;
+
+      if (configured && !hasAutoSync) {
+        const modal = document.getElementById('logout-confirm-modal');
+        const desc = document.getElementById('logout-confirm-desc');
+        if (desc) {
+          desc.textContent = syncMeta.pendingChanges
+            ? 'Tenés desactivado el guardado automático en la nube y hay cambios pendientes en esta sesión. ¿Querés guardar en la nube antes de desloguearte?'
+            : 'Tenés desactivado el guardado automático en la nube. ¿Querés guardar la información de esta sesión antes de desloguearte?';
         }
-      } else {
-        state.selectedPlayerId = null;
+        if (modal) {
+          modal.classList.remove('hidden');
+          return;
+        }
       }
+      confirmLogoutNow(false);
     }
 
-    function getActiveTeam() {
-      return state.teams.find(t => t.id === state.activeTeamId) || null;
+    function cancelLogoutModal() {
+      const modal = document.getElementById('logout-confirm-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
-    function getSelectedPlayer() {
-      const team = getActiveTeam();
-      if (!team) return null;
-      return team.players.find(p => p.id === state.selectedPlayerId) || null;
+    async function confirmLogoutNow(shouldSaveFirst) {
+      cancelLogoutModal();
+      if (shouldSaveFirst && supabaseConfig.url && supabaseConfig.apiKey) {
+        await syncPushToSupabase();
+      }
+      logoutUser();
+    }
+
+    function logoutUser() {
+      state.sessionUserId = null;
+      state.activeTab = 'inicio';
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
     }
 
     function handleLogin(ev) {
       ev.preventDefault();
-      const uVal = (document.getElementById('login-user').value || '').trim();
-      const pVal = (document.getElementById('login-pass').value || '').trim();
+      const uVal = (document.getElementById('login-user')?.value || '').trim();
+      const pVal = (document.getElementById('login-pass')?.value || '').trim();
       const errEl = document.getElementById('login-error');
 
-      const found = users.find(u => u.username.toLowerCase() === uVal.toLowerCase() && u.password === pVal);
+      const found = users.find(
+        u => u.username.toLowerCase() === uVal.toLowerCase() && String(u.password) === pVal
+      );
+
       if (!found) {
         errEl.textContent = 'Usuario o contraseña incorrectos.';
         errEl.classList.remove('hidden');
         return;
       }
+
       if (found.active === false) {
-        errEl.textContent = 'Esta cuenta se encuentra suspendida. Contactá al Administrador.';
+        errEl.textContent = 'Tu cuenta se encuentra suspendida. Consultá con el administrador.';
         errEl.classList.remove('hidden');
         return;
       }
@@ -1394,140 +1742,7 @@
       ensureValidSelection();
       saveState();
       renderAll();
-      showToast('Bienvenido, ' + found.username);
-    }
-
-    function logoutUser() {
-      state.sessionUserId = null;
-      state.k1Mode = false;
-      saveState();
-      renderAll();
-    }
-
-    function switchTab(tab) {
-      const user = getCurrentUser();
-      if (tab === 'config' && (!user || user.role !== 'admin')) {
-        showToast('Solo el perfil Administrador puede acceder a Configuración.');
-        return;
-      }
-      state.activeTab = tab;
-      saveState();
-      renderAll();
-    }
-
-    function openAdminConfigTab() {
-      switchTab('config');
-    }
-
-    function selectTeam(teamId) {
-      state.activeTeamId = teamId;
-      state.k1Mode = false;
-      ensureValidSelection();
-      saveState();
-      renderAll();
-    }
-
-    /* =========================================================
-       EQUIPOS, TORNEOS Y PASE DE TEMPORADA
-       ========================================================= */
-    function selectTournament(torId) {
-      state.activeTournamentId = torId;
-      saveState();
-      renderAll();
-    }
-
-    function addTournament(ev) {
-      ev.preventDefault();
-      const inp = document.getElementById('new-tournament-input');
-      const name = (inp.value || '').trim();
-      if (!name) return;
-      const newTor = { id: 'tor_' + Date.now(), name };
-      if (!Array.isArray(state.tournaments)) state.tournaments = [];
-      state.tournaments.push(newTor);
-      state.activeTournamentId = newTor.id;
-      inp.value = '';
-      saveState();
-      renderAll();
-      showToast('Torneo creado: ' + name);
-    }
-
-    function toggleNewTeamBox(forceOpen) {
-      const box = document.getElementById('team-form-box');
-      if (!box) return;
-      const shouldShow = typeof forceOpen === 'boolean' ? forceOpen : box.classList.contains('hidden');
-      if (shouldShow) {
-        document.getElementById('edit-team-id').value = '';
-        document.getElementById('team-form-title').textContent = 'Crear Nuevo Plantel';
-        box.classList.remove('hidden');
-      } else {
-        box.classList.add('hidden');
-      }
-    }
-
-    function editTeam(teamId, ev) {
-      if (ev) ev.stopPropagation();
-      const t = state.teams.find(item => item.id === teamId);
-      if (!t) return;
-      document.getElementById('edit-team-id').value = t.id;
-      document.getElementById('team-form-title').textContent = 'Editar Plantel';
-      document.getElementById('team-club-input').value = t.club || t.name.split(' ')[0] || 'DBANF';
-      document.getElementById('team-line-input').value = t.line || 'BLANCA';
-      document.getElementById('team-cat-input').value = t.category || 'Sub-14';
-      document.getElementById('team-year-input').value = t.year || 2026;
-      document.getElementById('team-form-box').classList.remove('hidden');
-    }
-
-    function saveTeamFromForm(ev) {
-      ev.preventDefault();
-      const editId = document.getElementById('edit-team-id').value;
-      const club = (document.getElementById('team-club-input').value || 'DBANF').trim();
-      const line = document.getElementById('team-line-input').value;
-      const category = document.getElementById('team-cat-input').value;
-      const year = parseInt(document.getElementById('team-year-input').value, 10) || new Date().getFullYear();
-      const fullName = `${club} ${line} • ${category} (${year})`;
-
-      if (editId) {
-        const target = state.teams.find(t => t.id === editId);
-        if (target) {
-          target.club = club;
-          target.line = line;
-          target.category = category;
-          target.year = year;
-          target.name = fullName;
-        }
-        showToast('Plantel actualizado');
-      } else {
-        const newId = 't_' + Date.now();
-        state.teams.push({
-          id: newId,
-          club,
-          name: fullName,
-          year,
-          category,
-          line,
-          players: []
-        });
-        const user = getCurrentUser();
-        if (user && user.role === 'coach') {
-          user.assignedTeamIds = [...(user.assignedTeamIds || []), newId];
-          saveUsers();
-        }
-        state.activeTeamId = newId;
-        showToast('Nuevo plantel creado: ' + fullName);
-      }
-
-      toggleNewTeamBox(false);
-      saveState();
-      renderAll();
-    }
-
-    function deleteTeam(teamId, ev) {
-      if (ev) ev.stopPropagation();
-      state.teams = state.teams.filter(t => t.id !== teamId);
-      ensureValidSelection();
-      saveState();
-      renderAll();
-      showToast('Plantel eliminado');
+      showToast(`Bienvenido, ${found.username}`);
     }
 
     function updateTeamSeasonYear(teamId, yearVal) {
@@ -1610,7 +1825,7 @@
         return;
       }
       document.getElementById('sp-new-year').value = (Number(srcTeam.year) || 2026) + 1;
-      document.getElementById('sp-new-line').value = srcTeam.line || 'BLANCA';
+      populateLineSelect('sp-new-line', srcTeam.line || 'VERDE', 'sp-new-line-custom');
 
       if (!srcTeam.players.length) {
         listEl.innerHTML = '<p class="text-xs text-slate-400">El plantel origen no tiene jugadores cargados.</p>';
@@ -1636,7 +1851,7 @@
 
       const newYear = parseInt(document.getElementById('sp-new-year').value, 10) || ((Number(srcTeam.year) || 2026) + 1);
       const newCat = document.getElementById('sp-new-cat').value;
-      const newLine = document.getElementById('sp-new-line').value;
+      const newLine = resolveLineValue('sp-new-line', 'sp-new-line-custom');
       const club = srcTeam.club || srcTeam.name.split(' ')[0] || 'DBANF';
 
       const selectedIds = new Set(
@@ -2750,10 +2965,13 @@
       loginView.classList.add('hidden');
       workspace.classList.remove('hidden');
       const isAdmin = user.role === 'admin';
-      if (gearBtn) gearBtn.classList.toggle('hidden', !isAdmin);
-      if (!isAdmin && state.activeTab === 'config') {
-        state.activeTab = 'inicio';
-      }
+      const adminPanel = document.getElementById('admin-panel');
+      if (adminPanel) adminPanel.classList.toggle('hidden', !isAdmin);
+
+      const autoSyncChk = document.getElementById('profile-autosync-toggle');
+      if (autoSyncChk) autoSyncChk.checked = user.autoSync === true;
+
+      if (gearBtn) gearBtn.classList.remove('hidden');
       ensureValidSelection();
 
       const visibleTeams = getVisibleTeams();
@@ -2788,6 +3006,17 @@
         torSel.innerHTML = (state.tournaments || []).map(t =>
           `<option value="${t.id}" ${t.id === state.activeTournamentId ? 'selected' : ''}>${t.name}</option>`
         ).join('');
+      }
+
+      const linesBadges = document.getElementById('club-lines-badges');
+      if (linesBadges) {
+        linesBadges.innerHTML = getClubLines().map(l =>
+          `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">Tira ${l}</span>`
+        ).join('');
+      }
+
+      if (!document.getElementById('team-line-input')?.options.length) {
+        populateLineSelect('team-line-input', getClubLines()[0] || 'VERDE', 'team-line-custom');
       }
 
       const teamsGrid = document.getElementById('team-cards-grid');
@@ -2891,6 +3120,13 @@
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
                     isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
                   }">${isActive ? 'ACTIVO' : 'SUSPENDIDO'}</span>
+                  <button type="button" onclick="toggleUserAutoSyncById('${u.id}', ${u.autoSync !== true})" class="text-[10px] font-bold px-2 py-0.5 rounded-full border cursor-pointer ${
+                    u.autoSync === true
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }">
+                    ${u.autoSync === true ? '☁️ Auto-Sync: ON' : '☁️ Auto-Sync: OFF'}
+                  </button>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   <button type="button" onclick="editUser('${u.id}')" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
