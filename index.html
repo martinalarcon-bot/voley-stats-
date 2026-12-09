@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.8.9-publicable" />
-  <meta name="app-version" content="v1.9.9" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.9)</title>
+  <meta name="app-version" content="v1.10.0" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.0)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.9.9';
+    const APP_VERSION = 'v1.10.0';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -74,7 +74,7 @@
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
     let selectedLivePlayerId = null;
-    let viewportPreviewMode = 'desktop'; // 'desktop' | 'tablet' | 'mobile'
+    let viewportPreviewMode = 'desktop'; // 'desktop' | 'tablet_land' | 'tablet' | 'mobile'
 
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -756,7 +756,7 @@
     }
 
     function setViewportPreviewMode(mode) {
-      if (['desktop', 'tablet', 'mobile'].includes(mode)) {
+      if (['desktop', 'tablet_land', 'tablet', 'mobile'].includes(mode)) {
         viewportPreviewMode = mode;
         renderApp();
       }
@@ -765,7 +765,8 @@
     function renderViewportSwitcherHtml() {
       const modes = [
         { id: 'mobile', label: '📱 Celular', hint: '390px' },
-        { id: 'tablet', label: '📲 Tablet', hint: '768px' },
+        { id: 'tablet', label: '📲 Tablet Vertical', hint: '768px' },
+        { id: 'tablet_land', label: '📲 Tablet Horizontal', hint: '1024px' },
         { id: 'desktop', label: '💻 Notebook', hint: '100%' }
       ];
       return `
@@ -3048,7 +3049,20 @@
       const roster = getMatchRoster(lm);
       const courtIds = new Set(Object.values(lm.court || {}).filter(Boolean));
       const onCourtPlayers = roster.filter((p) => courtIds.has(p.id));
-      const availablePlayers = onCourtPlayers.length ? onCourtPlayers : roster;
+      const designatedLiberos = [lm.defLiberoId, lm.recLiberoId]
+        .filter(Boolean)
+        .map((id) => getPlayerById(id))
+        .filter(Boolean);
+
+      const selectableMap = new Map();
+      (onCourtPlayers.length ? onCourtPlayers : roster).forEach((p) => {
+        if (p && p.id) selectableMap.set(p.id, p);
+      });
+      designatedLiberos.forEach((lib) => {
+        if (lib && lib.id) selectableMap.set(lib.id, lib);
+      });
+      const availablePlayers = Array.from(selectableMap.values());
+
       if (!selectedLivePlayerId || !availablePlayers.some((p) => p.id === selectedLivePlayerId)) {
         selectedLivePlayerId = getPlayerById(lm.court?.Z1)?.id || availablePlayers[0]?.id || null;
       }
@@ -3309,6 +3323,15 @@
                     <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
                       class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
                       Err. Rec
+                    </button>
+
+                    <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'CONTINUE')"
+                      class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                      Armado + / Asist.
+                    </button>
+                    <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'SET_ERROR')"
+                      class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                      Err. Armado
                     </button>
 
                     <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
@@ -3795,6 +3818,8 @@
           ? 'max-w-[390px] mx-auto border-x border-slate-800/90 shadow-2xl'
           : viewportPreviewMode === 'tablet'
           ? 'max-w-[768px] mx-auto border-x border-slate-800/80 shadow-xl'
+          : viewportPreviewMode === 'tablet_land'
+          ? 'max-w-[1024px] mx-auto border-x border-slate-800/80 shadow-xl'
           : 'w-full';
 
       root.innerHTML = `
