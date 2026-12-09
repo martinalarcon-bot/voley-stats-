@@ -61,6 +61,12 @@
           </div>
         </div>
 
+        <!-- Estado de sincronización visible en el encabezado -->
+        <div id="header-sync-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-[11px] font-semibold text-slate-300">
+          <span id="header-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="header-sync-text">Sincro: Local</span>
+        </div>
+
         <!-- Selector de vista previa: Celular / Tablet V / Tablet H / Full -->
         <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
           <button type="button" data-vp="mobile" onclick="setPreviewViewport('mobile')" class="vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
@@ -187,16 +193,37 @@
             <!-- Listado de Usuarios + Asignación de Planteles -->
             <div id="users-list" class="space-y-3"></div>
 
-            <!-- Configuración Supabase DB (Solo Administrador) -->
-            <div class="bg-slate-900/70 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Configuración Supabase DB y Estado de Sincro (Solo Administrador) -->
+            <div id="supabase-admin-card" class="bg-slate-900/80 border border-cyan-500/40 rounded-2xl p-4 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                 <div>
-                  <h4 class="text-sm font-extrabold text-cyan-300">🗄️ Conexión Supabase DB (Solo Admin)</h4>
-                  <p class="text-[11px] text-slate-400">Cargá la Project URL y la Anon / API Key para sincronizar la base en la nube</p>
+                  <h4 class="text-sm font-extrabold text-cyan-300">🗄️ Configuración de DB (Supabase) y Estado de Sincro</h4>
+                  <p class="text-[11px] text-slate-400">Cargá la Project URL y la API Key (anon / public) y controlá el estado de sincronización</p>
                 </div>
-                <span id="supa-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                  No configurada
-                </span>
+                <div class="flex items-center gap-2">
+                  <span id="sync-state-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    Estado: Local (Sin nube)
+                  </span>
+                  <span id="supa-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    API Key: No cargada
+                  </span>
+                </div>
+              </div>
+
+              <!-- Resumen de estado de sincronización -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 text-[11px]">
+                <div>
+                  <span class="text-slate-400 block">Modo de Persistencia</span>
+                  <strong id="sync-mode-label" class="text-white">LocalStorage (Dispositivo)</strong>
+                </div>
+                <div>
+                  <span class="text-slate-400 block">Última Sincronización</span>
+                  <strong id="sync-last-time" class="text-cyan-300">Aún no sincronizado</strong>
+                </div>
+                <div>
+                  <span class="text-slate-400 block">Cambios Pendientes</span>
+                  <strong id="sync-pending-label" class="text-emerald-300">Al día</strong>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -217,11 +244,19 @@
                 <button type="button" onclick="testSupabaseConnection()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 font-bold text-xs cursor-pointer">
                   🔌 Probar Conexión
                 </button>
-                <button type="button" onclick="clearSupabaseConfig()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs cursor-pointer">
+                <button type="button" onclick="syncPushToSupabase()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 font-bold text-xs cursor-pointer">
+                  ⬆️ Sincronizar / Subir DB
+                </button>
+                <button type="button" onclick="syncPullFromSupabase()" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 font-bold text-xs cursor-pointer">
+                  ⬇️ Bajar DB
+                </button>
+                <button type="button" onclick="clearSupabaseConfig()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs cursor-pointer">
                   🗑️ Borrar Credenciales
                 </button>
               </div>
-              <p id="supa-feedback" class="text-[11px] text-slate-400"></p>
+              <p id="supa-feedback" class="text-[11px] text-slate-300 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2">
+                Listo para configurar o probar la conexión con Supabase.
+              </p>
             </div>
           </div>
         </div>
@@ -374,6 +409,11 @@
     let users = [];
     let state = createDefaultData();
     let supabaseConfig = { url: '', apiKey: '' };
+    let syncMeta = {
+      status: 'local', // 'local' | 'connected' | 'pending' | 'error'
+      lastSyncAt: null,
+      pendingChanges: false
+    };
 
     function loadSupabaseConfig() {
       try {
@@ -384,10 +424,24 @@
             url: (parsed.url || '').trim(),
             apiKey: (parsed.apiKey || '').trim()
           };
+          if (parsed.syncMeta) {
+            syncMeta = { ...syncMeta, ...parsed.syncMeta };
+          }
         }
       } catch (e) {
         supabaseConfig = { url: '', apiKey: '' };
       }
+      if (supabaseConfig.url && supabaseConfig.apiKey && syncMeta.status === 'local') {
+        syncMeta.status = 'connected';
+      }
+    }
+
+    function persistSupabaseMeta() {
+      localStorage.setItem(SUPA_KEY, JSON.stringify({
+        url: supabaseConfig.url,
+        apiKey: supabaseConfig.apiKey,
+        syncMeta
+      }));
     }
 
     function saveSupabaseConfig() {
@@ -405,8 +459,11 @@
       }
 
       supabaseConfig = { url: urlInput, apiKey: keyInput };
-      localStorage.setItem(SUPA_KEY, JSON.stringify(supabaseConfig));
+      syncMeta.status = 'connected';
+      persistSupabaseMeta();
       renderSupabasePanel();
+      const fb = document.getElementById('supa-feedback');
+      if (fb) fb.textContent = `Credenciales guardadas para ${urlInput}. Podés probar la conexión o subir la DB.`;
       showToast('Credenciales de Supabase guardadas para el Admin');
     }
 
@@ -417,12 +474,15 @@
         return;
       }
       supabaseConfig = { url: '', apiKey: '' };
+      syncMeta = { status: 'local', lastSyncAt: null, pendingChanges: false };
       localStorage.removeItem(SUPA_KEY);
       const urlEl = document.getElementById('supa-url-input');
       const keyEl = document.getElementById('supa-key-input');
       if (urlEl) urlEl.value = '';
       if (keyEl) keyEl.value = '';
       renderSupabasePanel();
+      const fb = document.getElementById('supa-feedback');
+      if (fb) fb.textContent = 'Credenciales eliminadas. Trabajando en modo local.';
       showToast('Credenciales de Supabase eliminadas');
     }
 
@@ -451,25 +511,174 @@
           }
         });
         if (res.ok || res.status === 404) {
+          syncMeta.status = 'connected';
+          persistSupabaseMeta();
+          renderSupabasePanel();
           if (fb) fb.textContent = `Conexión alcanzada con Supabase (${url}) • HTTP ${res.status}.`;
           showToast('Conexión con Supabase verificada');
         } else {
+          syncMeta.status = 'error';
+          persistSupabaseMeta();
+          renderSupabasePanel();
           if (fb) fb.textContent = `Respuesta de Supabase: HTTP ${res.status}. Revisá la API Key.`;
           showToast('Revisá la API Key de Supabase');
         }
       } catch (err) {
+        syncMeta.status = 'error';
+        persistSupabaseMeta();
+        renderSupabasePanel();
         if (fb) fb.textContent = `No se pudo conectar a ${url}. Verificá la URL o red.`;
         showToast('Error al conectar con Supabase');
       }
     }
 
+    async function syncPushToSupabase() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('Solo el perfil Administrador puede sincronizar la DB.');
+        return;
+      }
+      const fb = document.getElementById('supa-feedback');
+      if (!supabaseConfig.url || !supabaseConfig.apiKey) {
+        if (fb) fb.textContent = 'Primero guardá la URL y la API Key de Supabase.';
+        showToast('Falta configurar Supabase URL y API Key');
+        return;
+      }
+
+      try {
+        const payload = {
+          id: 'club_db_main',
+          updated_at: new Date().toISOString(),
+          state_json: state,
+          users_json: users
+        };
+        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: supabaseConfig.apiKey,
+            Authorization: `Bearer ${supabaseConfig.apiKey}`,
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok || res.status === 201 || res.status === 204) {
+          syncMeta.status = 'connected';
+          syncMeta.lastSyncAt = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          syncMeta.pendingChanges = false;
+          persistSupabaseMeta();
+          renderSupabasePanel();
+          if (fb) fb.textContent = `Base subida a Supabase correctamente (${syncMeta.lastSyncAt}).`;
+          showToast('Base sincronizada hacia Supabase');
+        } else {
+          syncMeta.status = 'error';
+          persistSupabaseMeta();
+          renderSupabasePanel();
+          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status}. Verificá que exista la tabla "voley_stats_db" o permisos RLS.`;
+          showToast('Error al subir DB a Supabase');
+        }
+      } catch (err) {
+        syncMeta.status = 'error';
+        persistSupabaseMeta();
+        renderSupabasePanel();
+        if (fb) fb.textContent = 'Error de red al intentar subir la DB a Supabase.';
+        showToast('Sin conexión con Supabase');
+      }
+    }
+
+    async function syncPullFromSupabase() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('Solo el perfil Administrador puede bajar la DB.');
+        return;
+      }
+      const fb = document.getElementById('supa-feedback');
+      if (!supabaseConfig.url || !supabaseConfig.apiKey) {
+        if (fb) fb.textContent = 'Primero guardá la URL y la API Key de Supabase.';
+        showToast('Falta configurar Supabase URL y API Key');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main&select=*`, {
+          method: 'GET',
+          headers: {
+            apikey: supabaseConfig.apiKey,
+            Authorization: `Bearer ${supabaseConfig.apiKey}`
+          }
+        });
+
+        if (!res.ok) {
+          syncMeta.status = 'error';
+          persistSupabaseMeta();
+          renderSupabasePanel();
+          if (fb) fb.textContent = `Supabase respondió HTTP ${res.status} al consultar "voley_stats_db".`;
+          showToast('No se pudo bajar la DB de Supabase');
+          return;
+        }
+
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].state_json) {
+          const prevSession = state.sessionUserId;
+          state = { ...createDefaultData(), ...rows[0].state_json, sessionUserId: prevSession };
+          if (Array.isArray(rows[0].users_json) && rows[0].users_json.length > 0) {
+            users = rows[0].users_json;
+            saveUsers();
+          }
+          saveState();
+          syncMeta.status = 'connected';
+          syncMeta.lastSyncAt = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          syncMeta.pendingChanges = false;
+          persistSupabaseMeta();
+          renderAll();
+          const fbAfter = document.getElementById('supa-feedback');
+          if (fbAfter) fbAfter.textContent = `Base bajada y aplicada desde Supabase (${syncMeta.lastSyncAt}).`;
+          showToast('Base actualizada desde Supabase');
+        } else {
+          if (fb) fb.textContent = 'No se encontraron registros en "voley_stats_db" para club_db_main.';
+          showToast('Sin registros remotos aún');
+        }
+      } catch (err) {
+        syncMeta.status = 'error';
+        persistSupabaseMeta();
+        renderSupabasePanel();
+        if (fb) fb.textContent = 'Error de red al bajar la DB desde Supabase.';
+        showToast('Error al bajar DB');
+      }
+    }
+
     function renderSupabasePanel() {
+      const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
+      const headerDot = document.getElementById('header-sync-dot');
+      const headerText = document.getElementById('header-sync-text');
+
+      if (headerDot && headerText) {
+        if (!configured) {
+          headerDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          headerText.textContent = 'Sincro: Local';
+        } else if (syncMeta.status === 'error') {
+          headerDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+          headerText.textContent = 'Sincro: Error';
+        } else if (syncMeta.pendingChanges) {
+          headerDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          headerText.textContent = 'Sincro: Pendiente';
+        } else {
+          headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          headerText.textContent = syncMeta.lastSyncAt ? `Sincro: OK (${syncMeta.lastSyncAt})` : 'Sincro: Lista';
+        }
+      }
+
       const user = getCurrentUser();
       if (!user || user.role !== 'admin') return;
 
       const urlEl = document.getElementById('supa-url-input');
       const keyEl = document.getElementById('supa-key-input');
       const badge = document.getElementById('supa-status-badge');
+      const stateBadge = document.getElementById('sync-state-badge');
+      const modeLabel = document.getElementById('sync-mode-label');
+      const lastTimeEl = document.getElementById('sync-last-time');
+      const pendingEl = document.getElementById('sync-pending-label');
 
       if (urlEl && document.activeElement !== urlEl) {
         urlEl.value = supabaseConfig.url || '';
@@ -478,12 +687,38 @@
         keyEl.value = supabaseConfig.apiKey || '';
       }
 
-      const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
       if (badge) {
-        badge.textContent = configured ? 'API Key Cargada' : 'No configurada';
+        badge.textContent = configured ? 'API Key: Cargada' : 'API Key: No cargada';
         badge.className = configured
           ? 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
           : 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
+
+      if (stateBadge) {
+        if (!configured) {
+          stateBadge.textContent = 'Estado: Local (Sin nube)';
+          stateBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        } else if (syncMeta.status === 'error') {
+          stateBadge.textContent = 'Estado: Error de Sincro';
+          stateBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        } else if (syncMeta.pendingChanges) {
+          stateBadge.textContent = 'Estado: Cambios Pendientes';
+          stateBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        } else {
+          stateBadge.textContent = 'Estado: Conectado / Sincronizado';
+          stateBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+      }
+
+      if (modeLabel) {
+        modeLabel.textContent = configured ? 'Supabase + LocalStorage' : 'LocalStorage (Dispositivo)';
+      }
+      if (lastTimeEl) {
+        lastTimeEl.textContent = syncMeta.lastSyncAt ? `Hoy a las ${syncMeta.lastSyncAt}` : 'Aún no sincronizado';
+      }
+      if (pendingEl) {
+        pendingEl.textContent = syncMeta.pendingChanges ? 'Hay cambios sin subir' : 'Al día';
+        pendingEl.className = syncMeta.pendingChanges ? 'text-amber-300' : 'text-emerald-300';
       }
     }
 
@@ -520,6 +755,11 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (supabaseConfig.url && supabaseConfig.apiKey) {
+        syncMeta.pendingChanges = true;
+        persistSupabaseMeta();
+      }
+      renderSupabasePanel();
     }
 
     function showToast(msg) {
