@@ -46,10 +46,10 @@
       <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.7
+                v1.7.8
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -383,6 +383,9 @@
               </div>
               <button type="button" onclick="deleteSelectedPadronPlayers()" class="px-3.5 py-1.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-200 font-extrabold text-xs cursor-pointer transition">
                 🗑️ Borrar Seleccionados
+              </button>
+              <button type="button" onclick="unifyDuplicateClubPlayers()" class="px-3.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 font-extrabold text-xs cursor-pointer transition">
+                🔗 Unificar Duplicados
               </button>
             </div>
 
@@ -921,10 +924,27 @@
     const STORAGE_KEY = 'voley_stats_live_v157_state';
     const USERS_KEY = 'voley_stats_live_v157_users';
     const SUPA_KEY = 'voley_stats_live_v158_supabase';
+    const APP_VERSION = 'v1.7.8';
 
     const DEFAULT_USERS = [
-      { id: 'u_admin', username: 'admin', password: '123', role: 'admin', active: true, autoSync: true, assignedTeamIds: [] },
-      { id: 'u_profe1', username: 'profe', password: '123', role: 'coach', active: true, autoSync: false, assignedTeamIds: ['t_sub14_b'] }
+      {
+        id: 'u_admin_1',
+        username: 'admin',
+        password: '123',
+        role: 'admin',
+        active: true,
+        autoSync: true,
+        assignedTeamIds: []
+      },
+      {
+        id: 'u_coach_1',
+        username: 'profe',
+        password: '123',
+        role: 'coach',
+        active: true,
+        autoSync: false,
+        assignedTeamIds: ['t_dbanf_sub14_2026']
+      }
     ];
 
     function emptyStats() {
@@ -950,68 +970,46 @@
       return {
         sessionUserId: null,
         activeTab: 'inicio',
-        activeTeamId: 't_sub14_b',
-        activeTournamentId: 'tor_1',
-        selectedPlayerId: 'p_1',
-        k1Mode: false,
-        rankingScope: 'all',
+        activeTeamId: 't_dbanf_sub14_2026',
+        activeTournamentId: 'tor_2026_1',
+        selectedPlayerId: null,
         previewViewport: 'full',
+        rankingScope: 'all',
+        k1Mode: false,
         clubLines: ['VERDE', 'BLANCA'],
         tournaments: [
-          { id: 'tor_1', name: 'Torneo Oficial FMV 2026' },
-          { id: 'tor_2', name: 'Copa Abierta Metropolitana' }
+          { id: 'tor_2026_1', name: 'Torneo Oficial 2026' },
+          { id: 'tor_2026_2', name: 'Copa Amistad / Abierto' }
         ],
         teams: [
           {
-            id: 't_sub14_b',
+            id: 't_dbanf_sub14_2026',
             club: 'DBANF',
             name: 'DBANF BLANCA • Sub-14 (2026)',
             year: 2026,
             category: 'Sub-14',
             line: 'BLANCA',
-            tournamentIds: ['tor_1'],
+            tournamentIds: ['tor_2026_1'],
             players: [
-              { id: 'p_1', name: 'Luciano Heredia', number: 1, position: 'OPUESTO', birthDate: '2012-04-12' },
-              { id: 'p_2', name: 'Lautaro Mate', number: 5, position: 'LÍBERO', birthDate: '2012-08-21' },
-              { id: 'p_3', name: 'Marcos Curis', number: 9, position: 'ARMADOR', birthDate: '2012-02-10' },
-              { id: 'p_4', name: 'Gael García', number: 8, position: 'PUNTA', birthDate: '2012-11-03' },
-              { id: 'p_7', name: 'Benjamín Rossi', number: 4, position: 'CENTRAL', birthDate: '2012-06-14' },
-              { id: 'p_8', name: 'Santino Paz', number: 11, position: 'PUNTA', birthDate: '2012-01-29' },
-              { id: 'p_9', name: 'Tomás Méndez', number: 7, position: 'CENTRAL', birthDate: '2012-09-18' }
-            ]
-          },
-          {
-            id: 't_sub15_v',
-            club: 'DBANF',
-            name: 'DBANF VERDE • Sub-15 (2026)',
-            year: 2026,
-            category: 'Sub-15',
-            line: 'VERDE',
-            tournamentIds: ['tor_1', 'tor_2'],
-            players: [
-              { id: 'p_5', name: 'Ciro Alarcón', number: 12, position: 'CENTRAL', birthDate: '2011-05-19' },
-              { id: 'p_6', name: 'Manuel Falchetti', number: 14, position: 'PUNTA', birthDate: '2011-09-07' }
+              { id: 'p_1', name: 'Benicio Rodriguez Sambran', number: 1, position: 'PUNTA', age: 14, birthDate: '2012-06-15' },
+              { id: 'p_2', name: 'Facundo Rigoberto Herrero Barbieri', number: 2, position: 'LÍBERO', age: 14, birthDate: '2012-06-15' },
+              { id: 'p_3', name: 'Santiago Facundo Marcial', number: 3, position: 'PUNTA', age: 13, birthDate: '2013-06-15' },
+              { id: 'p_4', name: 'Bruno Ezequiel Chiarot', number: 4, position: 'PUNTA', age: 14, birthDate: '2012-06-15' }
             ]
           }
         ],
+        masterPlayers: [],
         liveMatch: {
-          rival: 'Rival',
-          date: new Date().toISOString().slice(0, 10),
           setNumber: 1,
           ownSets: 0,
           oppSets: 0,
           ownScore: 0,
           oppScore: 0,
+          rival: 'Rival',
+          date: new Date().toISOString().slice(0, 10),
           setsHistory: [],
-          courtZones: {
-            Z1: 'p_3',
-            Z2: 'p_4',
-            Z3: 'p_7',
-            Z4: 'p_1',
-            Z5: 'p_8',
-            Z6: 'p_9'
-          },
-          liberoId: 'p_2',
+          courtZones: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
+          liberoId: null,
           stats: {},
           history: []
         },
@@ -1023,43 +1021,369 @@
     let users = [];
     let state = createDefaultData();
     let supabaseConfig = { url: '', apiKey: '' };
-    let syncMeta = {
-      status: 'local',
-      lastSyncAt: null,
-      pendingChanges: false
-    };
+    let syncMeta = { status: 'local', lastSyncAt: null, pendingChanges: false };
 
-    function getAllClubPlayers() {
-      const map = new Map();
+    function selectTeam(teamId) {
+      if (!teamId) return;
+      state.activeTeamId = teamId;
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function selectTournament(torId) {
+      state.activeTournamentId = torId;
+      saveState();
+      renderAll();
+    }
+
+    function addTournament(ev) {
+      ev.preventDefault();
+      const inp = document.getElementById('new-tournament-input');
+      const name = (inp?.value || '').trim();
+      if (!name) return;
+      const newId = 'tor_' + Date.now();
+      state.tournaments.push({ id: newId, name });
+      state.activeTournamentId = newId;
+      if (inp) inp.value = '';
+      saveState();
+      renderAll();
+      showToast(`Torneo "${name}" agregado`);
+    }
+
+    function addCustomClubLine(ev) {
+      ev.preventDefault();
+      const inp = document.getElementById('new-club-line-input');
+      const raw = (inp?.value || '').trim().toUpperCase();
+      if (!raw) return;
+      const lines = getClubLines();
+      if (!lines.some(l => l.toUpperCase() === raw)) {
+        lines.push(raw);
+        state.clubLines = lines;
+      }
+      if (inp) inp.value = '';
+      populateLineSelect('team-line-input', raw, 'team-line-custom');
+      populateLineSelect('sp-new-line', raw, 'sp-new-line-custom');
+      saveState();
+      renderAll();
+      showToast(`Tira "${raw}" agregada`);
+    }
+
+    function toggleNewTeamBox(forceState) {
+      const box = document.getElementById('team-form-box');
+      if (!box) return;
+      const shouldShow = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+      box.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        if (!document.getElementById('edit-team-id').value) {
+          document.getElementById('team-form-title').textContent = 'Crear Nuevo Plantel';
+          populateLineSelect('team-line-input', getClubLines()[0] || 'BLANCA', 'team-line-custom');
+        }
+      } else {
+        document.getElementById('edit-team-id').value = '';
+      }
+    }
+
+    function syncCustomLineInput(selectId, customInputId) {
+      const sel = document.getElementById(selectId);
+      const customEl = document.getElementById(customInputId);
+      if (!sel || !customEl) return;
+      if (sel.value === '__CUSTOM__') {
+        customEl.classList.remove('hidden');
+        customEl.focus();
+      } else {
+        customEl.classList.add('hidden');
+      }
+    }
+
+    function resolveLineValue(selectId, customInputId) {
+      const sel = document.getElementById(selectId);
+      const customEl = document.getElementById(customInputId);
+      if (!sel) return 'BLANCA';
+      if (sel.value === '__CUSTOM__') {
+        const val = (customEl?.value || '').trim().toUpperCase() || 'BLANCA';
+        const lines = getClubLines();
+        if (!lines.some(l => l.toUpperCase() === val)) {
+          lines.push(val);
+          state.clubLines = lines;
+        }
+        return val;
+      }
+      return String(sel.value || 'BLANCA').toUpperCase();
+    }
+
+    function editMasterPlayer(playerId) {
+      const p = getAllClubPlayers().find(item => item.id === playerId);
+      if (!p) return;
+      document.getElementById('master-edit-id').value = p.id;
+      document.getElementById('master-name').value = p.name || '';
+      document.getElementById('master-number').value = p.number || '';
+      document.getElementById('master-pos').value = p.position || 'PUNTA';
+      document.getElementById('master-birth').value = p.birthDate || '';
+    }
+
+    function resetMasterPlayerForm() {
+      document.getElementById('master-edit-id').value = '';
+      document.getElementById('master-name').value = '';
+      document.getElementById('master-number').value = '';
+      document.getElementById('master-pos').value = 'PUNTA';
+      document.getElementById('master-birth').value = '';
+    }
+
+    function saveMasterPlayer(ev) {
+      ev.preventDefault();
+      const editId = document.getElementById('master-edit-id').value;
+      const name = (document.getElementById('master-name').value || '').trim();
+      const number = parseInt(document.getElementById('master-number').value, 10) || (getAllClubPlayers().length + 1);
+      const position = document.getElementById('master-pos').value;
+      const birthDate = document.getElementById('master-birth').value || '';
+      if (!name) return;
+
+      if (editId) {
+        state.teams.forEach(t => {
+          (t.players || []).forEach(p => {
+            if (p.id === editId) {
+              p.name = name;
+              p.number = number;
+              p.position = position;
+              p.birthDate = birthDate;
+            }
+          });
+        });
+        if (Array.isArray(state.masterPlayers)) {
+          state.masterPlayers.forEach(mp => {
+            if (mp.id === editId) {
+              mp.name = name;
+              mp.number = number;
+              mp.position = position;
+              mp.birthDate = birthDate;
+            }
+          });
+        }
+        showToast('Jugador actualizado en la DB');
+      } else {
+        const newPlayer = {
+          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          name,
+          number,
+          position,
+          birthDate
+        };
+        if (!Array.isArray(state.masterPlayers)) state.masterPlayers = [];
+        state.masterPlayers.push(newPlayer);
+        const activeTeam = getActiveTeam();
+        if (activeTeam) {
+          activeTeam.players.push({ ...newPlayer });
+        }
+        showToast(`${name} agregado a la DB de Jugadores`);
+      }
+
+      unifyDuplicateClubPlayers(true);
+      resetMasterPlayerForm();
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function importFromPadron(playerId) {
+      const activeTeam = getActiveTeam();
+      if (!activeTeam) {
+        showToast('Seleccioná un plantel primero.');
+        return;
+      }
+      const master = getAllClubPlayers().find(p => p.id === playerId);
+      if (!master) return;
+      if (!activeTeam.players.some(p => p.id === master.id)) {
+        activeTeam.players.push({
+          id: master.id,
+          name: master.name,
+          number: master.number,
+          position: master.position,
+          birthDate: master.birthDate || ''
+        });
+      }
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast(`${master.name} sumado a ${activeTeam.name}`);
+    }
+
+    function normalizePlayerIdentityKey(player) {
+      const cleanName = String(player?.name || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ');
+      const birthYear = player?.birthDate
+        ? String(player.birthDate).slice(0, 4)
+        : (typeof player?.age === 'number'
+            ? String((new Date().getFullYear()) - player.age)
+            : '');
+      return `${cleanName}__${birthYear}`;
+    }
+
+    function mergeStatsMaps(targetStats, sourceStats) {
+      if (!sourceStats || typeof sourceStats !== 'object') return;
+      const base = emptyStats();
+      Object.keys(base).forEach(k => {
+        targetStats[k] = (targetStats[k] || 0) + (sourceStats[k] || 0);
+      });
+    }
+
+    function unifyDuplicateClubPlayers(silent) {
+      // Agrupa jugadores que representan a la misma persona por identidad (nombre normalizado + año de nacimiento/edad)
+      // y les asigna un único ID canónico en todos los planteles, partidos y estadísticas.
+      const identityToCanonicalId = new Map();
+      const oldIdToCanonicalId = new Map();
+
+      const allRaw = [];
       if (Array.isArray(state.masterPlayers)) {
-        state.masterPlayers.forEach(mp => {
-          if (mp && mp.id) {
-            map.set(mp.id, {
-              ...mp,
-              teams: []
-            });
+        state.masterPlayers.forEach(p => { if (p && p.id) allRaw.push(p); });
+      }
+      (state.teams || []).forEach(t => {
+        (t.players || []).forEach(p => { if (p && p.id) allRaw.push(p); });
+      });
+
+      allRaw.forEach(p => {
+        const key = normalizePlayerIdentityKey(p);
+        if (!key || key.startsWith('__')) return;
+        let canonId = identityToCanonicalId.get(key);
+        if (!canonId) {
+          canonId = p.id;
+          identityToCanonicalId.set(key, canonId);
+        }
+        oldIdToCanonicalId.set(p.id, canonId);
+      });
+
+      let mergedCount = 0;
+      const seenIds = new Set(oldIdToCanonicalId.keys());
+      seenIds.forEach(oldId => {
+        const canonId = oldIdToCanonicalId.get(oldId);
+        if (canonId && oldId !== canonId) mergedCount += 1;
+      });
+
+      const resolveId = (pid) => oldIdToCanonicalId.get(pid) || pid;
+
+      // Consolidar jugadores dentro de cada plantel manteniendo el ID único
+      (state.teams || []).forEach(t => {
+        const dedupTeamPlayers = [];
+        const byCanon = new Map();
+        (t.players || []).forEach(p => {
+          if (!p || !p.id) return;
+          const canonId = resolveId(p.id);
+          if (!byCanon.has(canonId)) {
+            const copy = { ...p, id: canonId };
+            byCanon.set(canonId, copy);
+            dedupTeamPlayers.push(copy);
+          } else {
+            const existing = byCanon.get(canonId);
+            existing.birthDate = existing.birthDate || p.birthDate || '';
+            if (typeof p.age === 'number' && typeof existing.age !== 'number') existing.age = p.age;
+          }
+        });
+        t.players = dedupTeamPlayers;
+        if (t.liberoId) t.liberoId = resolveId(t.liberoId);
+      });
+
+      // Consolidar estadísticas en partido en vivo
+      if (state.liveMatch && state.liveMatch.stats && typeof state.liveMatch.stats === 'object') {
+        const newLiveStats = {};
+        Object.entries(state.liveMatch.stats).forEach(([pid, st]) => {
+          const cid = resolveId(pid);
+          if (!newLiveStats[cid]) newLiveStats[cid] = emptyStats();
+          mergeStatsMaps(newLiveStats[cid], st);
+        });
+        state.liveMatch.stats = newLiveStats;
+      }
+
+      if (state.liveMatch && state.liveMatch.courtZones) {
+        Object.keys(state.liveMatch.courtZones).forEach(z => {
+          if (state.liveMatch.courtZones[z]) {
+            state.liveMatch.courtZones[z] = resolveId(state.liveMatch.courtZones[z]);
           }
         });
       }
-      (state.teams || []).forEach(t => {
-        (t.players || []).forEach(p => {
-          if (!p || !p.id) return;
-          if (!map.has(p.id)) {
-            map.set(p.id, {
-              ...p,
-              teams: [t.name]
+      if (state.liveMatch && state.liveMatch.liberoId) {
+        state.liveMatch.liberoId = resolveId(state.liveMatch.liberoId);
+      }
+      if (state.selectedPlayerId) {
+        state.selectedPlayerId = resolveId(state.selectedPlayerId);
+      }
+
+      // Consolidar estadísticas en partidos archivados
+      (state.savedMatches || []).forEach(m => {
+        if (Array.isArray(m.playersSnapshot)) {
+          const seenSnap = new Set();
+          m.playersSnapshot = m.playersSnapshot
+            .map(p => ({ ...p, id: resolveId(p.id) }))
+            .filter(p => {
+              if (seenSnap.has(p.id)) return false;
+              seenSnap.add(p.id);
+              return true;
             });
-          } else {
-            const existing = map.get(p.id);
-            existing.name = p.name || existing.name;
-            existing.number = p.number || existing.number;
-            existing.position = p.position || existing.position;
-            existing.birthDate = p.birthDate || existing.birthDate || '';
-            if (typeof p.age === 'number') existing.age = p.age;
-            if (!existing.teams.includes(t.name)) existing.teams.push(t.name);
-          }
-        });
+        }
+        if (m.stats && typeof m.stats === 'object') {
+          const newMatchStats = {};
+          Object.entries(m.stats).forEach(([pid, st]) => {
+            const cid = resolveId(pid);
+            if (!newMatchStats[cid]) newMatchStats[cid] = emptyStats();
+            mergeStatsMaps(newMatchStats[cid], st);
+          });
+          m.stats = newMatchStats;
+        }
       });
+
+      syncMasterPlayersFromTeams();
+
+      if (!silent) {
+        addAuditLog(`Unificó registros duplicados de jugadores (${mergedCount} duplicado(s) consolidado(s))`);
+        saveState();
+        renderAll();
+        showToast(
+          mergedCount > 0
+            ? `Se unificaron ${mergedCount} registro(s) duplicado(s) bajo su ID único`
+            : 'No había registros duplicados pendientes de unificar'
+        );
+      }
+    }
+
+    function getAllClubPlayers() {
+      const map = new Map();
+      const identityIndex = new Map();
+
+      const registerEntry = (rawPlayer, teamName) => {
+        if (!rawPlayer || !rawPlayer.id) return;
+        const idKey = normalizePlayerIdentityKey(rawPlayer);
+        const existingById = map.get(rawPlayer.id);
+        const existingByIdentity = idKey && !idKey.startsWith('__') ? identityIndex.get(idKey) : null;
+        const target = existingById || existingByIdentity;
+
+        if (!target) {
+          const entry = {
+            ...rawPlayer,
+            teams: teamName ? [teamName] : []
+          };
+          map.set(rawPlayer.id, entry);
+          if (idKey && !idKey.startsWith('__')) identityIndex.set(idKey, entry);
+        } else {
+          target.name = rawPlayer.name || target.name;
+          target.number = rawPlayer.number || target.number;
+          target.position = rawPlayer.position || target.position;
+          target.birthDate = target.birthDate || rawPlayer.birthDate || '';
+          if (typeof rawPlayer.age === 'number' && typeof target.age !== 'number') target.age = rawPlayer.age;
+          if (teamName && !target.teams.includes(teamName)) target.teams.push(teamName);
+          if (idKey && !idKey.startsWith('__') && !identityIndex.has(idKey)) identityIndex.set(idKey, target);
+        }
+      };
+
+      if (Array.isArray(state.masterPlayers)) {
+        state.masterPlayers.forEach(mp => registerEntry(mp, null));
+      }
+      (state.teams || []).forEach(t => {
+        (t.players || []).forEach(p => registerEntry(p, t.name));
+      });
+
       return Array.from(map.values()).map(item => ({
         ...item,
         teams: item.teams.length ? item.teams : ['Padrón General']
@@ -1464,12 +1788,36 @@
         showToast('No se pudieron reconocer jugadores en el texto ingresado.');
         return;
       }
+
+      // Reutilizar ID único si el jugador ya existe en el padrón del club
+      const existingByIdentity = new Map();
+      getAllClubPlayers().forEach(p => {
+        const k = normalizePlayerIdentityKey(p);
+        if (k && !k.startsWith('__')) existingByIdentity.set(k, p);
+      });
+
+      const resolvedParsed = parsed.map(item => {
+        const k = normalizePlayerIdentityKey(item);
+        const prev = k && !k.startsWith('__') ? existingByIdentity.get(k) : null;
+        if (prev) {
+          return {
+            ...item,
+            id: prev.id,
+            birthDate: item.birthDate || prev.birthDate || '',
+            age: typeof item.age === 'number' ? item.age : prev.age
+          };
+        }
+        return item;
+      });
+
       if (activeTeam) {
-        activeTeam.players = [...(activeTeam.players || []), ...parsed];
+        const currentIds = new Set((activeTeam.players || []).map(p => p.id));
+        const toAddToTeam = resolvedParsed.filter(p => !currentIds.has(p.id));
+        activeTeam.players = [...(activeTeam.players || []), ...toAddToTeam];
       }
       if (!Array.isArray(state.masterPlayers)) state.masterPlayers = [];
-      state.masterPlayers = [...state.masterPlayers, ...parsed];
-      syncMasterPlayersFromTeams();
+      state.masterPlayers = [...state.masterPlayers, ...resolvedParsed];
+      unifyDuplicateClubPlayers(true);
       if (bulkEl) bulkEl.value = '';
       renderBulkPastePreview('padron-bulk-input', 'padron-bulk-preview');
       ensureValidSelection();
@@ -1477,8 +1825,8 @@
       renderAll();
       showToast(
         activeTeam
-          ? `${parsed.length} jugadores impactados en la DB y en "${activeTeam.name}"`
-          : `${parsed.length} jugadores impactados en la DB de Jugadores`
+          ? `${resolvedParsed.length} jugador(es) procesados e integrados en la DB y en "${activeTeam.name}"`
+          : `${resolvedParsed.length} jugador(es) integrados en la DB de Jugadores`
       );
     }
 
@@ -2313,7 +2661,6 @@
                   <input type="checkbox" value="${p.id}" ${isChecked ? 'checked' : ''} onchange="togglePadronPlayerSelect('${p.id}', this.checked)" class="padron-row-chk w-4 h-4 accent-rose-500 rounded cursor-pointer" />
                   <span class="text-xs font-extrabold text-white truncate">#${p.number} • ${p.name}</span>
                 </label>
-                <span class="text-[10px] font-mono text-cyan-300 shrink-0">${p.id}</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-1 pl-6">${p.position} ${p.birthDate ? '• Nac: ' + p.birthDate : ''}</div>
               <div class="text-[10px] text-slate-500 mt-0.5 pl-6 truncate">Planteles: ${p.teams.join(', ')}</div>
