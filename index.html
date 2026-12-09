@@ -1,589 +1,358 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vóley Stats Live • v1.4.7</title>
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vóley Stats Live • v1.5.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background-color: #020617; color: #f8fafc; margin: 0; }
-    .tap-btn { transition: transform 0.08s ease, filter 0.15s ease; }
-    .tap-btn:active { transform: scale(0.97); }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .viewport-tablet-portrait {
-      max-width: 768px !important;
-      margin-left: auto;
-      margin-right: auto;
-      border-left: 2px solid rgba(56, 189, 248, 0.35);
-      border-right: 2px solid rgba(56, 189, 248, 0.35);
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72);
-    }
-    .viewport-tablet-landscape {
-      max-width: 1024px !important;
-      margin-left: auto;
-      margin-right: auto;
-      border-left: 2px solid rgba(16, 185, 129, 0.35);
-      border-right: 2px solid rgba(16, 185, 129, 0.35);
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72);
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #060b14;
+      color: #f8fafc;
+      margin: 0;
     }
     .viewport-mobile {
       max-width: 390px !important;
-      margin-left: auto;
-      margin-right: auto;
-      border-left: 2px solid rgba(251, 191, 36, 0.35);
-      border-right: 2px solid rgba(251, 191, 36, 0.35);
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72);
+      margin-left: auto !important;
+      margin-right: auto !important;
+      border-left: 1px solid rgba(148, 163, 184, 0.25);
+      border-right: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .viewport-tablet-v {
+      max-width: 768px !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      border-left: 1px solid rgba(148, 163, 184, 0.25);
+      border-right: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .viewport-tablet-h {
+      max-width: 1024px !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      border-left: 1px solid rgba(148, 163, 184, 0.25);
+      border-right: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .viewport-full {
+      max-width: 100% !important;
     }
   </style>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
-
-  <!-- Toast global -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
-
-  <!-- Contenedor principal -->
-  <div id="app-shell" class="min-h-screen flex flex-col transition-all duration-200">
-    <!-- Pantalla de Login -->
-    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-      <div class="w-full max-w-md bg-slate-900/95 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
-        <div class="flex flex-col items-center text-center mb-6">
-          <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-3xl mb-3 shadow-lg">
+<body class="min-h-screen bg-[#060b14] text-slate-100">
+  <div id="app-root" class="min-h-screen flex flex-col">
+    <!-- Barra superior de vista previa y versión -->
+    <header class="sticky top-0 z-30 bg-[#0a1220]/95 backdrop-blur border-b border-slate-800/80 px-3 py-2.5">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0">
             🏐
           </div>
-          <h1 class="text-2xl font-black tracking-tight text-white">Vóley Stats Live</h1>
-          <p class="text-xs text-slate-400 mt-1">Estadística Táctica, Gestión de Planteles y Rendimiento</p>
-          <div class="flex items-center justify-center gap-2 mt-3">
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              CANCHA & NUBE
-            </span>
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              v1.4.7
-            </span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                v1.5.7
+              </span>
+            </div>
+            <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
+              Sesión protegida • Acceso con usuario y contraseña
+            </p>
           </div>
         </div>
 
-        <form onsubmit="handleLogin(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
-            <input id="login-user" type="text" value="defeadmin" required autocomplete="username"
-              class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white font-semibold focus:outline-none focus:border-emerald-500"
-              placeholder="Ej: defeadmin" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Contraseña</label>
-            <input id="login-pass" type="password" value="defe2026" required autocomplete="current-password"
-              class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white font-semibold focus:outline-none focus:border-emerald-500"
-              placeholder="••••••••" />
-          </div>
-          <button type="submit"
-            class="tap-btn w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20">
-            Ingresar al Sistema →
+        <!-- Selector de vista previa: Celular / Tablet V / Tablet H / Full -->
+        <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
+          <button type="button" data-vp="mobile" onclick="setPreviewViewport('mobile')" class="vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
+            📱 Celular
           </button>
-        </form>
-
-        <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-          <span>Acceso rápido demo: <strong class="text-slate-200">defeadmin</strong></span>
-          <button type="button" onclick="quickDemoEnter()" class="text-emerald-400 hover:text-emerald-300 font-bold underline">
-            Entrar directo
+          <button type="button" data-vp="tablet-v" onclick="setPreviewViewport('tablet-v')" class="vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
+            📲 Tablet V
+          </button>
+          <button type="button" data-vp="tablet-h" onclick="setPreviewViewport('tablet-h')" class="vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
+            📟 Tablet H
+          </button>
+          <button type="button" data-vp="full" onclick="setPreviewViewport('full')" class="vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 transition">
+            💻 Full
           </button>
         </div>
       </div>
-    </div>
+    </header>
 
-    <!-- Aplicación Principal -->
-    <div id="main-app" class="hidden flex-1 flex flex-col">
-      <!-- Header Superior Responsivo -->
-      <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-5 py-3">
-        <div class="max-w-7xl mx-auto flex flex-col gap-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-xl shrink-0">
-                🏐
+    <!-- Contenedor adaptable de la aplicación -->
+    <main id="viewport-frame" class="viewport-full w-full flex-1 px-3 sm:px-5 py-4 transition-all duration-200">
+      <!-- Notificación -->
+      <div id="toast-box" class="hidden mb-3 px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs sm:text-sm font-medium"></div>
+
+      <!-- Pantalla de Login -->
+      <section id="login-view" class="max-w-md mx-auto my-6 bg-[#0d1626] border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl">
+            🔐
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold text-white">Ingreso al Sistema</h1>
+            <p class="text-xs text-slate-400">Ingresá con tu usuario asignado para operar</p>
+          </div>
+        </div>
+
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3.5">
+          <div>
+            <label for="login-user" class="block text-xs font-semibold text-slate-300 mb-1">Usuario</label>
+            <input id="login-user" type="text" autocomplete="username" placeholder="Ingresá tu usuario" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="login-pass" class="block text-xs font-semibold text-slate-300 mb-1">Contraseña</label>
+            <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <p id="login-error" class="hidden text-xs text-rose-400 font-medium bg-rose-950/50 border border-rose-500/30 rounded-xl px-3 py-2"></p>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+            Ingresar al Sistema →
+          </button>
+        </form>
+      </section>
+
+      <!-- Workspace principal (visible tras iniciar sesión) -->
+      <section id="app-workspace" class="hidden max-w-6xl mx-auto space-y-4">
+        <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs text-emerald-400 font-semibold" id="active-user-label">Usuario conectado</p>
+            <h2 class="text-base sm:text-lg font-extrabold text-white" id="active-team-title">Sin plantel seleccionado</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="switchTab('inicio')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-emerald-500 text-slate-950">1. Inicio</button>
+            <button type="button" onclick="switchTab('prepartido')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700">2. Prepartido</button>
+            <button type="button" onclick="switchTab('envivo')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700">3. En Vivo</button>
+            <button type="button" onclick="switchTab('biblioteca')" class="tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700">4. Biblioteca</button>
+            <button type="button" onclick="logoutUser()" class="px-3 py-2 rounded-2xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25">Salir</button>
+          </div>
+        </div>
+
+        <!-- Panel 1. Inicio (Incluye gestión Admin: ABM Usuarios, Asignación de Planteles a Profes y Reinicio DB) -->
+        <div id="tab-inicio" class="tab-panel space-y-4">
+          <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5">
+            <h3 class="text-sm font-extrabold text-white mb-3">Selección de Plantel</h3>
+            <div id="team-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Panel exclusivo Administrador -->
+          <div id="admin-panel" class="hidden bg-[#0d1626] border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-amber-300">⚙️ Administración del Club</h3>
+                <p class="text-xs text-slate-400">ABM de usuarios, asignación de planteles a profes y reinicio de base de datos</p>
               </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h1 class="text-base sm:text-lg font-black text-white truncate">Vóley Stats Live</h1>
-                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
-                    v1.4.7
-                  </span>
-                </div>
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
-                  <span>Usuario: <strong id="current-user-label" class="text-slate-200">defeadmin</strong></span>
-                  <span>•</span>
-                  <span id="cloud-status-badge" class="inline-flex items-center gap-1 text-emerald-400 font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Configurada
-                  </span>
-                </div>
+              <button type="button" onclick="toggleResetDbConfirm()" class="px-3 py-2 rounded-2xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40 hover:bg-rose-500/25">
+                🧨 Reiniciar Toda la DB
+              </button>
+            </div>
+
+            <!-- Confirmación de reinicio total de DB -->
+            <div id="reset-db-box" class="hidden bg-rose-950/50 border border-rose-500/40 rounded-2xl p-4 space-y-3">
+              <p class="text-xs sm:text-sm font-bold text-rose-200">
+                ¿Seguro que querés reiniciar toda la base de datos desde cero? Se borrarán planteles, jugadores, partidos guardados y el encuentro en vivo.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="confirmResetDatabase(false)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-500 text-white">
+                  Sí, vaciar todo desde cero
+                </button>
+                <button type="button" onclick="confirmResetDatabase(true)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950">
+                  Reiniciar y cargar base inicial
+                </button>
+                <button type="button" onclick="toggleResetDbConfirm()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">
+                  Cancelar
+                </button>
               </div>
             </div>
 
-            <!-- Controles de Dispositivo, Sync, Config y Salir -->
-            <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0">
-              <div class="inline-flex items-center rounded-xl bg-slate-950/90 p-0.5 border border-slate-800" title="Previsualizar tamaño de dispositivo">
-                <button type="button" onclick="setPreviewViewport('mobile')" data-vp="mobile"
-                  class="vp-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">📱</button>
-                <button type="button" onclick="setPreviewViewport('tablet-portrait')" data-vp="tablet-portrait"
-                  class="vp-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">📲 Tablet V</button>
-                <button type="button" onclick="setPreviewViewport('tablet-landscape')" data-vp="tablet-landscape"
-                  class="vp-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">📟 Tablet H</button>
-                <button type="button" onclick="setPreviewViewport('full')" data-vp="full"
-                  class="vp-btn px-2 py-1 rounded-lg text-[11px] font-black bg-emerald-500/20 text-emerald-300 transition">💻 Full</button>
+            <!-- Alta / Edición de Usuario -->
+            <form id="user-form" onsubmit="saveUserFromForm(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-900/60 p-3.5 rounded-2xl border border-slate-800">
+              <input id="edit-user-id" type="hidden" />
+              <input id="form-username" type="text" placeholder="Usuario (ej. profe_sub14)" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <input id="form-password" type="text" placeholder="Contraseña" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <select id="form-role" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+                <option value="coach">Cuerpo Técnico (Profe)</option>
+                <option value="admin">Administrador</option>
+              </select>
+              <div class="flex gap-2">
+                <button type="submit" class="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">
+                  Guardar Usuario
+                </button>
+                <button type="button" onclick="resetUserForm()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
+                  Limpiar
+                </button>
               </div>
-              <button type="button" onclick="syncCloudManual()" title="Sincronizar con la nube"
-                class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold transition whitespace-nowrap">
-                ☁️ <span class="hidden sm:inline">Sincronizar</span><span class="sm:hidden">Sync</span>
-              </button>
-              <button type="button" onclick="openCloudConfigModal()" title="Configuración Nube y Respaldo"
-                class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition whitespace-nowrap">
-                ⚙️ Config
-              </button>
-              <button type="button" onclick="handleLogout()"
-                class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold transition whitespace-nowrap">
-                Salir
+            </form>
+
+            <!-- Listado de Usuarios + Asignación de Planteles -->
+            <div id="users-list" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- Panel 2. Prepartido -->
+        <div id="tab-prepartido" class="tab-panel hidden bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Plantel y Convocatoria</h3>
+              <p class="text-xs text-slate-400">Agregá jugadores o importá desde el padrón del club conservando su ID histórico</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openPadronModal()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/25">
+                🧬 Importar del Padrón
               </button>
             </div>
           </div>
 
-          <!-- Navegación de Pestañas -->
-          <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            <button type="button" onclick="switchTab('inicio')" data-tab="inicio"
-              class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition bg-emerald-500 text-slate-950">
-              1. Inicio
+          <form onsubmit="addPlayerToActiveTeam(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 bg-slate-900/60 p-3.5 rounded-2xl border border-slate-800">
+            <input id="new-player-name" type="text" placeholder="Nombre y Apellido" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <input id="new-player-number" type="number" min="1" max="99" placeholder="#" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <select id="new-player-pos" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+              <option value="PUNTA">PUNTA</option>
+              <option value="CENTRAL">CENTRAL</option>
+              <option value="OPUESTO">OPUESTO</option>
+              <option value="ARMADOR">ARMADOR</option>
+              <option value="LÍBERO">LÍBERO</option>
+            </select>
+            <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">
+              + Agregar
             </button>
-            <button type="button" onclick="switchTab('prepartido')" data-tab="prepartido"
-              class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-              2. Prepartido
-            </button>
-            <button type="button" onclick="switchTab('envivo')" data-tab="envivo"
-              class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-              3. En Vivo
-            </button>
-            <button type="button" onclick="switchTab('rendimiento')" data-tab="rendimiento"
-              class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-              4. Rendimiento
-            </button>
-            <button type="button" onclick="switchTab('biblioteca')" data-tab="biblioteca"
-              class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-              5. Biblioteca
-            </button>
-          </nav>
+          </form>
+
+          <div id="roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
-      </header>
 
-      <!-- Contenido Principal de Vistas -->
-      <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-5">
-        <!-- VISTA 1: INICIO -->
-        <section id="view-inicio" class="space-y-6"></section>
+        <!-- Panel 3. En Vivo (Secuencia K1 + Líbero + Armador) -->
+        <div id="tab-envivo" class="tab-panel hidden space-y-4">
+          <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Partido en Vivo</span>
+                <h3 class="text-base font-extrabold text-white" id="live-match-header">Set 1 • Marcador</h3>
+              </div>
+              <div class="flex items-center gap-3 bg-slate-900/90 px-4 py-2 rounded-2xl border border-slate-800">
+                <div class="text-center">
+                  <div class="text-[10px] text-slate-400">PROPIO</div>
+                  <div id="score-own" class="text-2xl font-black text-emerald-400">0</div>
+                </div>
+                <span class="text-slate-600 font-bold">-</span>
+                <div class="text-center">
+                  <div class="text-[10px] text-slate-400">RIVAL</div>
+                  <div id="score-opp" class="text-2xl font-black text-rose-400">0</div>
+                </div>
+              </div>
+            </div>
 
-        <!-- VISTA 2: PREPARTIDO -->
-        <section id="view-prepartido" class="hidden space-y-6"></section>
+            <!-- Jugador seleccionado -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 p-3 rounded-2xl border border-slate-800">
+              <div id="selected-player-banner" class="text-xs sm:text-sm font-bold text-white">
+                Seleccioná un jugador del plantel
+              </div>
+              <div id="k1-badge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                ⚡ Secuencia K1 activa
+              </div>
+            </div>
 
-        <!-- VISTA 3: EN VIVO -->
-        <section id="view-envivo" class="hidden space-y-5"></section>
+            <!-- Botonera de fundamentos tácticos -->
+            <div id="actions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          </div>
+        </div>
 
-        <!-- VISTA 4: RENDIMIENTO -->
-        <section id="view-rendimiento" class="hidden space-y-6"></section>
+        <!-- Panel 4. Biblioteca -->
+        <div id="tab-biblioteca" class="tab-panel hidden bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-base font-extrabold text-white">Partidos Guardados</h3>
+          <div id="saved-matches-list" class="space-y-2.5 text-xs text-slate-300"></div>
+        </div>
+      </section>
 
-        <!-- VISTA 5: BIBLIOTECA -->
-        <section id="view-biblioteca" class="hidden space-y-6"></section>
-      </main>
-    </div>
+      <!-- Modal Padrón de Jugadores -->
+      <div id="padron-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#0d1626] border border-slate-700 rounded-3xl max-w-lg w-full p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="text-base font-extrabold text-white">🧬 Padrón del Club</h4>
+            <button type="button" onclick="closePadronModal()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
+          </div>
+          <div id="padron-list" class="max-h-72 overflow-y-auto space-y-2"></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closePadronModal()" class="px-4 py-2 rounded-2xl bg-slate-800 text-slate-200 text-xs font-bold">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
 
-  <!-- Contenedor Dinámico para Modales -->
-  <div id="modal-root"></div>
-
   <script>
-    const APP_VERSION = '1.4.7';
-    const MAX_COURT_PLAYERS = 8; // 6 titulares + hasta 2 líberos
-    const STORAGE_KEY = 'voley_stats_live_state_v14';
-    const SUPABASE_CFG_KEY = 'voley_stats_supabase_cfg_v14';
-    const DEFAULT_SUPABASE_URL = 'https://aevmoxgnptjreycgniks.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_4fNdq9CWVz6yfhLGC3ewZA_s9qxjNrS';
+    const STORAGE_KEY = 'voley_stats_live_v157_state';
+    const USERS_KEY = 'voley_stats_live_v157_users';
 
-    let previewViewportMode = 'full';
-    let currentTab = 'inicio';
-    let expandedTeamId = null;
-    let expandedTournamentId = null;
-    let selectedLivePlayerId = null;
-    let tacticalChainState = null; // { mode: 'K1_ATTACK', receptionQuality: 'REC_PERF' | 'REC_OK', receiverName: string }
-    // Filtros de Inicio
-    let teamSeasonFilter = 'ALL';
-    let teamGroupFilter = 'ALL'; // ALL | VERDE | BLANCA | MAYORES
-    let tournamentSeasonFilter = 'ALL';
-
-    // Filtros de Rendimiento y Biblioteca
-    let statsFilterTeamId = 'ALL';
-    let statsFilterTournamentId = 'ALL';
-    let libraryFilterTeamId = 'ALL';
-    let libraryFilterTournamentId = 'ALL';
-
-    // Estado del Pase de Temporada
-    let rolloverModalState = null;
-
-    // Categorías FMV oficiales ordenadas
-    const CATEGORIES = [
-      'Mini', 'Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-17', 'Sub-18', 'Sub-19', 'Sub-21',
-      'Primera', 'División de Honor', 'Maxi / Senior'
+    const DEFAULT_USERS = [
+      { id: 'u_admin', username: 'admin', password: '123', role: 'admin', assignedTeamIds: [] },
+      { id: 'u_profe1', username: 'profe', password: '123', role: 'coach', assignedTeamIds: ['t_sub14_b'] }
     ];
 
-    const CATEGORY_MAX_AGE = {
-      'Mini': 11,
-      'Sub-12': 12,
-      'Sub-13': 13,
-      'Sub-14': 14,
-      'Sub-15': 15,
-      'Sub-16': 16,
-      'Sub-17': 17,
-      'Sub-18': 18,
-      'Sub-19': 19,
-      'Sub-21': 21,
-      'Primera': 99,
-      'División de Honor': 99,
-      'Maxi / Senior': 99
-    };
-
-    const ROLES = ['Armador', 'Punta', 'Central', 'Opuesto', 'Líbero', 'Universal'];
-
-    const TACTICAL_GROUPS = [
-      {
-        title: 'Armado',
-        actions: [
-          { code: 'SET_AST', label: '🎯 Armado de Punto (Asistencia)', sub: 'Habilitación perfecta / Punto valorizado', type: 'setter_assist', tone: 'emerald' },
-          { code: 'SET_OK', label: '👌 Armado Positivo', sub: 'Deja atacante 1 vs 1', type: 'neutral', tone: 'sky' },
-          { code: 'SET_ERR', label: '⚠️ Error de Armado', sub: 'Mala entrega / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
-        ]
-      },
-      {
-        title: 'Ataque',
-        actions: [
-          { code: 'ATK_PT', label: '💥 Punto de Ataque', sub: '+1 Punto Propio (y suma al Armador)', type: 'point_us', tone: 'emerald' },
-          { code: 'ATK_DEF', label: '🛡️ Ataque Defendido', sub: 'Continúa rally', type: 'neutral', tone: 'sky' },
-          { code: 'ATK_ERR', label: '🚫 Error de Ataque', sub: 'Bloqueado / Fuera (+1 Rival)', type: 'point_them', tone: 'rose' },
-          { code: 'SET_ERR', label: '⚠️ Error de Armado', sub: 'Mala entrega / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
-        ]
-      },
-      {
-        title: 'Bloqueo',
-        actions: [
-          { code: 'BLK_PT', label: '🧱 Punto de Bloqueo', sub: '+1 Punto Propio', type: 'point_us', tone: 'emerald' },
-          { code: 'BLK_TCH', label: '✋ Toque / Amortigua', sub: 'Positivo en red', type: 'neutral', tone: 'sky' },
-          { code: 'BLK_ERR', label: '⚠️ Falta / Red Bloqueo', sub: '+1 Punto Rival', type: 'point_them', tone: 'rose' }
-        ]
-      },
-      {
-        title: 'Recepción y Defensa',
-        actions: [
-          { code: 'REC_PERF', label: '✨ Recepción Perfecta (++)', sub: 'Armado óptimo', type: 'neutral', tone: 'emerald' },
-          { code: 'REC_OK', label: '👍 Recepción Positiva (+)', sub: 'Pelota jugable', type: 'neutral', tone: 'sky' },
-          { code: 'REC_ERR', label: '💔 Error de Recepción', sub: '+1 Punto Rival', type: 'point_them', tone: 'rose' },
-          { code: 'DEF_OK', label: '🤸 Defensa / Salvada', sub: 'Levanta ataque rival', type: 'neutral', tone: 'amber' }
-        ]
-      }
-    ];
-
-    const ACTION_META = {};
-    TACTICAL_GROUPS.forEach(g => g.actions.forEach(a => { ACTION_META[a.code] = { ...a, group: g.title }; }));
-
-    let state = {
-      user: null,
-      teams: [],
-      tournaments: [],
-      activeTeamId: null,
-      activeTournamentId: null,
-      liveMatch: null,
-      archivedMatches: [],
-      cloudConfig: {
-        url: DEFAULT_SUPABASE_URL,
-        anonKey: DEFAULT_SUPABASE_ANON_KEY,
-        lastSync: null
-      }
-    };
-
-    // ==================== UTILIDADES BASE ====================
-    function uid(prefix = 'id') {
-      return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-    }
-
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function normalizeText(str) {
-      return String(str || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, ' ');
-    }
-
-    function toast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const colors = {
-        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
-        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
-        warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
-        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
-      };
-      const icons = { success: '✅', error: '⚠️', warning: '🟠', info: 'ℹ️' };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2.5 transition-all duration-200 ${colors[type] || colors.info}`;
-      el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${escapeHtml(msg)}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(6px)';
-        setTimeout(() => el.remove(), 220);
-      }, 3200);
-    }
-
-    function setPreviewViewport(mode) {
-      previewViewportMode = mode || 'full';
-      const shell = document.getElementById('app-shell');
-      if (shell) {
-        shell.classList.remove('viewport-mobile', 'viewport-tablet-portrait', 'viewport-tablet-landscape');
-        if (previewViewportMode === 'mobile') shell.classList.add('viewport-mobile');
-        else if (previewViewportMode === 'tablet-portrait') shell.classList.add('viewport-tablet-portrait');
-        else if (previewViewportMode === 'tablet-landscape') shell.classList.add('viewport-tablet-landscape');
-      }
-      document.querySelectorAll('.vp-btn').forEach(btn => {
-        const active = btn.getAttribute('data-vp') === previewViewportMode;
-        btn.className = active
-          ? 'vp-btn px-2 py-1 rounded-lg text-[11px] font-black bg-emerald-500/20 text-emerald-300 transition'
-          : 'vp-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
-      });
-      const labels = {
-        'mobile': 'Vista previa: Celular (390px)',
-        'tablet-portrait': 'Vista previa: Tablet Vertical (768px)',
-        'tablet-landscape': 'Vista previa: Tablet Horizontal (1024px)',
-        'full': 'Vista previa: Pantalla Completa'
-      };
-      toast(labels[previewViewportMode] || 'Vista ajustada', 'info');
-    }
-
-    // ==================== DETECCIÓN DE GRUPO / TIRA ====================
-    function getTeamSection(team) {
-      if (!team) return 'OTROS';
-      const nameNorm = normalizeText(team.name);
-      const catNorm = normalizeText(team.category);
-      if (
-        catNorm.includes('primera') ||
-        catNorm.includes('honor') ||
-        catNorm.includes('maxi') ||
-        catNorm.includes('senior') ||
-        nameNorm.includes('mayores') ||
-        nameNorm.includes('primera') ||
-        nameNorm.includes('honor') ||
-        nameNorm.includes('maxi')
-      ) {
-        return 'MAYORES';
-      }
-      if (nameNorm.includes('verde') || nameNorm.endsWith(' a') || nameNorm.includes('dbanf a')) {
-        return 'VERDE';
-      }
-      if (nameNorm.includes('blanca') || nameNorm.includes('blanco') || nameNorm.endsWith(' b') || nameNorm.includes('dbanf b')) {
-        return 'BLANCA';
-      }
-      return 'OTROS';
-    }
-
-    function getTeamSectionBadge(team) {
-      const sec = getTeamSection(team);
-      if (sec === 'VERDE') {
-        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🟢 DBANF Verde</span>';
-      }
-      if (sec === 'BLANCA') {
-        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/15 text-slate-200 border border-slate-400/30">⚪ DBANF Blanca</span>';
-      }
-      if (sec === 'MAYORES') {
-        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">🏆 DBANF Mayores</span>';
-      }
-      return '';
-    }
-
-    function getCategoryRank(category) {
-      const idx = CATEGORIES.findIndex(c => normalizeText(c) === normalizeText(category));
-      return idx === -1 ? 99 : idx;
-    }
-
-    function getAgeInSeason(birthDate, seasonYear) {
-      if (!birthDate) return null;
-      const parts = String(birthDate).split('-');
-      const birthYear = parseInt(parts[0], 10);
-      const yr = parseInt(seasonYear, 10) || new Date().getFullYear();
-      if (isNaN(birthYear) || birthYear < 1940 || birthYear > yr) return null;
-      return yr - birthYear;
-    }
-
-    function formatBirthDate(birthDate) {
-      if (!birthDate) return 'Sin fecha';
-      const parts = String(birthDate).split('-');
-      if (parts.length !== 3) return birthDate;
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-
-    function isPlayerEligibleForDestination(player, destTeam, targetYear) {
-      if (!destTeam) return { ok: true, reason: '' };
-      const age = getAgeInSeason(player.birthDate, targetYear);
-      if (age === null) return { ok: true, reason: 'Sin fecha cargada' };
-      const maxAge = CATEGORY_MAX_AGE[destTeam.category];
-      if (maxAge && maxAge < 90 && age > maxAge) {
-        return { ok: false, reason: `Excede edad (${age} años en ${targetYear} > máx ${maxAge})` };
-      }
-      return { ok: true, reason: `${age} años en ${targetYear}` };
-    }
-
-    // ==================== PERSISTENCIA Y DATOS INICIALES ====================
-    function seedDefaultData() {
-      const t1Id = 'tour_2026_c2';
-      const t2Id = 'tour_2026_a1';
-      const t3Id = 'tour_2026_may';
-
-      const p1 = 'ply_villar_ignacio';
-      const p2 = 'ply_heredia_luciano';
-      const p3 = 'ply_mate_lautaro';
-      const p4 = 'ply_garcia_gael';
-      const p5 = 'ply_falchetti_manuel';
-      const p6 = 'ply_curis_marcos';
-      const p7 = 'ply_alarcon_ciro';
-      const p8 = 'ply_rodriguez_tomas';
-
-      state.tournaments = [
-        { id: t1Id, name: 'Metro FMV C2', season: '2026', organizer: 'FMV', notes: 'Torneo Oficial Metropolitana' },
-        { id: t2Id, name: 'Metro FMV A1', season: '2026', organizer: 'FMV', notes: 'Tira A Metropolitana' },
-        { id: t3Id, name: 'Metro Superiores Primera', season: '2026', organizer: 'FMV', notes: 'Categoría Mayores' }
-      ];
-
-      state.teams = [
-        {
-          id: 'team_blanca_sub14_2026',
-          name: 'DBANF BLANCA',
-          gender: 'Masculino',
-          category: 'Sub-14',
-          season: '2026',
-          archived: false,
-          tournamentIds: [t1Id],
-          courtIds: [p2, p3, p4, p5, p6, p7, p1],
-          players: [
-            { id: p1, number: 5, name: 'Ignacio Villar Cozzo', role: 'Líbero', birthDate: '2012-04-15' },
-            { id: p2, number: 1, name: 'Luciano Heredia', role: 'Opuesto', birthDate: '2012-06-10' },
-            { id: p3, number: 3, name: 'Lautaro Mate', role: 'Líbero', birthDate: '2012-08-22' },
-            { id: p4, number: 8, name: 'Gael García', role: 'Punta', birthDate: '2012-02-11' },
-            { id: p5, number: 9, name: 'Manuel Falchetti', role: 'Central', birthDate: '2012-09-03' },
-            { id: p6, number: 10, name: 'Marcos Curis Ascona', role: 'Armador', birthDate: '2012-05-19' },
-            { id: p7, number: 12, name: 'Ciro Alarcón Andreozzi', role: 'Central', birthDate: '2012-11-28' },
-            { id: p8, number: 14, name: 'Tomás Rodríguez', role: 'Punta', birthDate: '2013-01-17' }
-          ]
-        },
-        {
-          id: 'team_blanca_sub15_2026',
-          name: 'DBANF BLANCA',
-          gender: 'Masculino',
-          category: 'Sub-15',
-          season: '2026',
-          archived: false,
-          tournamentIds: [t1Id],
-          courtIds: [p1, p2, p4, p5, p6, p7],
-          players: [
-            { id: p1, number: 8, name: 'Ignacio Villar Cozzo', role: 'Líbero', birthDate: '2012-04-15' },
-            { id: p2, number: 1, name: 'Luciano Heredia', role: 'Opuesto', birthDate: '2012-06-10' },
-            { id: p4, number: 11, name: 'Gael García', role: 'Punta', birthDate: '2012-02-11' },
-            { id: p5, number: 9, name: 'Manuel Falchetti', role: 'Central', birthDate: '2012-09-03' },
-            { id: p6, number: 10, name: 'Marcos Curis Ascona', role: 'Armador', birthDate: '2012-05-19' },
-            { id: p7, number: 12, name: 'Ciro Alarcón Andreozzi', role: 'Central', birthDate: '2012-11-28' }
-          ]
-        },
-        {
-          id: 'team_verde_sub16_2026',
-          name: 'DBANF VERDE',
-          gender: 'Masculino',
-          category: 'Sub-16',
-          season: '2026',
-          archived: false,
-          tournamentIds: [t2Id],
-          courtIds: [],
-          players: [
-            { id: 'ply_benitez_santi', number: 4, name: 'Santiago Benítez', role: 'Armador', birthDate: '2010-03-14' },
-            { id: 'ply_gomez_mateo', number: 7, name: 'Mateo Gómez', role: 'Punta', birthDate: '2010-07-09' },
-            { id: 'ply_sosa_valentin', number: 11, name: 'Valentín Sosa', role: 'Central', birthDate: '2010-10-21' },
-            { id: 'ply_diaz_franco', number: 15, name: 'Franco Díaz', role: 'Opuesto', birthDate: '2010-05-02' },
-            { id: 'ply_ruiz_joaquin', number: 2, name: 'Joaquín Ruiz', role: 'Líbero', birthDate: '2010-12-01' },
-            { id: 'ply_pereyra_lucas', number: 13, name: 'Lucas Pereyra', role: 'Punta', birthDate: '2010-08-18' }
-          ]
-        },
-        {
-          id: 'team_mayores_primera_2026',
-          name: 'DBANF PRIMERA',
-          gender: 'Masculino',
-          category: 'Primera',
-          season: '2026',
-          archived: false,
-          tournamentIds: [t3Id],
-          courtIds: [],
-          players: [
-            { id: 'ply_may_1', number: 3, name: 'Nicolás Fernández', role: 'Armador', birthDate: '1999-04-12' },
-            { id: 'ply_may_2', number: 6, name: 'Martín Álvarez', role: 'Punta', birthDate: '2001-09-25' },
-            { id: 'ply_may_3', number: 10, name: 'Federico Castro', role: 'Opuesto', birthDate: '1998-11-08' },
-            { id: 'ply_may_4', number: 14, name: 'Sebastián Romero', role: 'Central', birthDate: '2000-02-19' },
-            { id: 'ply_may_5', number: 1, name: 'Gonzalo Molina', role: 'Líbero', birthDate: '2002-06-30' },
-            { id: 'ply_may_6', number: 17, name: 'Agustín López', role: 'Punta', birthDate: '2001-01-14' }
-          ]
-        }
-      ];
-
-      state.activeTeamId = state.teams[0].id;
-      state.activeTournamentId = t1Id;
-      state.liveMatch = createEmptyLiveMatch(state.teams[0], t1Id, 'Club Atlético River Plate');
-      state.archivedMatches = [];
-    }
-
-    function createEmptyLiveMatch(team, tournamentId = '', rival = 'Rival') {
+    function createDefaultData() {
       return {
-        id: uid('match'),
-        date: new Date().toISOString().slice(0, 10),
-        teamId: team ? team.id : '',
-        teamName: team ? team.name : 'DBANF',
-        teamCategory: team ? team.category : '',
-        teamSeason: team ? team.season : String(new Date().getFullYear()),
-        tournamentId: tournamentId || '',
-        rival: rival || 'Rival',
-        currentSet: 1,
-        scoreUs: 0,
-        scoreThem: 0,
-        setsUs: 0,
-        setsThem: 0,
-        setsHistory: [],
-        events: []
+        sessionUserId: null,
+        activeTab: 'inicio',
+        activeTeamId: 't_sub14_b',
+        selectedPlayerId: 'p_1',
+        k1Mode: false,
+        previewViewport: 'full',
+        teams: [
+          {
+            id: 't_sub14_b',
+            name: 'DBANF BLANCA • Sub-14 (2026)',
+            year: 2026,
+            category: 'Sub-14',
+            line: 'BLANCA',
+            players: [
+              { id: 'p_1', name: 'Luciano Heredia', number: 1, position: 'OPUESTO', birthDate: '2012-04-12' },
+              { id: 'p_2', name: 'Lautaro Mate', number: 5, position: 'LÍBERO', birthDate: '2012-08-21' },
+              { id: 'p_3', name: 'Marcos Curis', number: 9, position: 'ARMADOR', birthDate: '2012-02-10' },
+              { id: 'p_4', name: 'Gael García', number: 8, position: 'PUNTA', birthDate: '2012-11-03' }
+            ]
+          },
+          {
+            id: 't_sub15_v',
+            name: 'DBANF VERDE • Sub-15 (2026)',
+            year: 2026,
+            category: 'Sub-15',
+            line: 'VERDE',
+            players: [
+              { id: 'p_5', name: 'Ciro Alarcón', number: 12, position: 'CENTRAL', birthDate: '2011-05-19' },
+              { id: 'p_6', name: 'Manuel Falchetti', number: 14, position: 'PUNTA', birthDate: '2011-09-07' }
+            ]
+          }
+        ],
+        liveMatch: {
+          setNumber: 1,
+          ownScore: 0,
+          oppScore: 0,
+          stats: {}
+        },
+        savedMatches: []
       };
     }
 
-    function saveState() {
+    let users = [];
+    let state = createDefaultData();
+
+    function loadUsers() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          teams: state.teams,
-          tournaments: state.tournaments,
-          activeTeamId: state.activeTeamId,
-          activeTournamentId: state.activeTournamentId,
-          liveMatch: state.liveMatch,
-          archivedMatches: state.archivedMatches
-        }));
+        const raw = localStorage.getItem(USERS_KEY);
+        users = raw ? JSON.parse(raw) : structuredClone(DEFAULT_USERS);
       } catch (e) {
-        console.error('Error guardando estado local:', e);
+        users = structuredClone(DEFAULT_USERS);
       }
+      if (!Array.isArray(users) || users.length === 0) {
+        users = structuredClone(DEFAULT_USERS);
+      }
+      users.forEach(u => {
+        if (!Array.isArray(u.assignedTeamIds)) u.assignedTeamIds = [];
+      });
+    }
+
+    function saveUsers() {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
     }
 
     function loadState() {
@@ -591,2354 +360,585 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          state.teams = Array.isArray(parsed.teams) ? parsed.teams : [];
-          state.tournaments = Array.isArray(parsed.tournaments) ? parsed.tournaments : [];
-          state.activeTeamId = parsed.activeTeamId || (state.teams[0]?.id || null);
-          state.activeTournamentId = parsed.activeTournamentId || (state.tournaments[0]?.id || null);
-          state.liveMatch = parsed.liveMatch || null;
-          state.archivedMatches = Array.isArray(parsed.archivedMatches) ? parsed.archivedMatches : [];
-        } else {
-          seedDefaultData();
-          saveState();
-        }
-        const cfgRaw = localStorage.getItem(SUPABASE_CFG_KEY);
-        if (cfgRaw) {
-          state.cloudConfig = { ...state.cloudConfig, ...JSON.parse(cfgRaw) };
+          state = { ...createDefaultData(), ...parsed };
         }
       } catch (e) {
-        console.error('Error cargando estado:', e);
-        seedDefaultData();
+        state = createDefaultData();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function setPreviewViewport(mode, silent = false) {
+      const valid = ['mobile', 'tablet-v', 'tablet-h', 'full'];
+      const target = valid.includes(mode) ? mode : 'full';
+      state.previewViewport = target;
+      saveState();
+
+      const frame = document.getElementById('viewport-frame');
+      if (frame) {
+        frame.classList.remove('viewport-mobile', 'viewport-tablet-v', 'viewport-tablet-h', 'viewport-full');
+        frame.classList.add('viewport-' + target);
+      }
+
+      document.querySelectorAll('.vp-btn').forEach(btn => {
+        const active = btn.dataset.vp === target;
+        btn.className = active
+          ? 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 transition cursor-pointer'
+          : 'vp-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer';
+      });
+
+      if (!silent) {
+        const labels = {
+          'mobile': '📱 Vista previa Celular (390px)',
+          'tablet-v': '📲 Vista previa Tablet Vertical (768px)',
+          'tablet-h': '📟 Vista previa Tablet Horizontal (1024px)',
+          'full': '💻 Vista previa Pantalla Completa'
+        };
+        showToast(labels[target]);
+      }
+    }
+
+    function getCurrentUser() {
+      return users.find(u => u.id === state.sessionUserId) || null;
+    }
+
+    function getVisibleTeams() {
+      const user = getCurrentUser();
+      if (!user) return [];
+      if (user.role === 'admin') return state.teams;
+      const allowed = new Set(user.assignedTeamIds || []);
+      return state.teams.filter(t => allowed.has(t.id));
+    }
+
+    function ensureValidSelection() {
+      const visible = getVisibleTeams();
+      if (!visible.some(t => t.id === state.activeTeamId)) {
+        state.activeTeamId = visible.length ? visible[0].id : null;
+      }
+      const team = getActiveTeam();
+      if (team && team.players.length) {
+        if (!team.players.some(p => p.id === state.selectedPlayerId)) {
+          state.selectedPlayerId = team.players[0].id;
+        }
+      } else {
+        state.selectedPlayerId = null;
       }
     }
 
     function getActiveTeam() {
-      return state.teams.find(t => t.id === state.activeTeamId) || state.teams[0] || null;
+      return state.teams.find(t => t.id === state.activeTeamId) || null;
     }
 
-    // ==================== LOGIN / SESIÓN ====================
-    function handleLogin(e) {
-      if (e) e.preventDefault();
-      const userVal = (document.getElementById('login-user')?.value || 'defeadmin').trim() || 'defeadmin';
-      state.user = userVal;
-      document.getElementById('current-user-label').textContent = userVal;
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('main-app').classList.remove('hidden');
-      renderCurrentTab();
-      toast(`Bienvenido, ${userVal}`, 'success');
+    function getSelectedPlayer() {
+      const team = getActiveTeam();
+      if (!team) return null;
+      return team.players.find(p => p.id === state.selectedPlayerId) || null;
     }
 
-    function quickDemoEnter() {
-      state.user = 'defeadmin';
-      document.getElementById('current-user-label').textContent = 'defeadmin';
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('main-app').classList.remove('hidden');
-      renderCurrentTab();
+    function handleLogin(ev) {
+      ev.preventDefault();
+      const uVal = (document.getElementById('login-user').value || '').trim();
+      const pVal = (document.getElementById('login-pass').value || '').trim();
+      const errEl = document.getElementById('login-error');
+
+      const found = users.find(u => u.username.toLowerCase() === uVal.toLowerCase() && u.password === pVal);
+      if (!found) {
+        errEl.textContent = 'Usuario o contraseña incorrectos.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      state.sessionUserId = found.id;
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast('Bienvenido, ' + found.username);
     }
 
-    function handleLogout() {
-      state.user = null;
-      document.getElementById('main-app').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
+    function logoutUser() {
+      state.sessionUserId = null;
+      state.k1Mode = false;
+      saveState();
+      renderAll();
     }
 
     function switchTab(tab) {
-      currentTab = tab;
-      document.querySelectorAll('.nav-tab').forEach(btn => {
-        const isCurrent = btn.getAttribute('data-tab') === tab;
-        btn.className = isCurrent
-          ? 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition bg-emerald-500 text-slate-950'
-          : 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-800/80 text-slate-300 hover:bg-slate-800';
-      });
-      ['inicio', 'prepartido', 'envivo', 'rendimiento', 'biblioteca'].forEach(v => {
-        const sec = document.getElementById('view-' + v);
-        if (sec) sec.classList.toggle('hidden', v !== tab);
-      });
-      renderCurrentTab();
-    }
-
-    function renderCurrentTab() {
-      if (currentTab === 'inicio') renderInicio();
-      else if (currentTab === 'prepartido') renderPrepartido();
-      else if (currentTab === 'envivo') renderEnVivo();
-      else if (currentTab === 'rendimiento') renderRendimiento();
-      else if (currentTab === 'biblioteca') renderBiblioteca();
-    }
-
-    // ==================== VISTA 1: INICIO ====================
-    function renderInicio() {
-      const container = document.getElementById('view-inicio');
-      if (!container) return;
-
-      const seasonsSet = new Set();
-      state.teams.forEach(t => { if (t.season) seasonsSet.add(String(t.season)); });
-      state.tournaments.forEach(tr => { if (tr.season) seasonsSet.add(String(tr.season)); });
-      const seasonsList = Array.from(seasonsSet).sort((a, b) => b.localeCompare(a));
-
-      // Filtrado de torneos por temporada
-      const filteredTournaments = state.tournaments.filter(tr => {
-        if (tournamentSeasonFilter === 'ALL') return true;
-        return String(tr.season || '') === String(tournamentSeasonFilter);
-      }).sort((a, b) => String(b.season || '').localeCompare(String(a.season || '')) || a.name.localeCompare(b.name));
-
-      // Filtrado de planteles por temporada/archivados + Verde/Blanca/Mayores
-      const archivedCount = state.teams.filter(t => t.archived).length;
-      const activeTeams = state.teams.filter(t => !t.archived);
-
-      const filteredTeams = state.teams.filter(t => {
-        if (teamSeasonFilter === 'ARCHIVED') {
-          if (!t.archived) return false;
-        } else {
-          if (t.archived) return false;
-          if (teamSeasonFilter !== 'ALL' && String(t.season || '') !== String(teamSeasonFilter)) return false;
-        }
-        if (teamGroupFilter !== 'ALL') {
-          if (getTeamSection(t) !== teamGroupFilter) return false;
-        }
-        return true;
-      }).sort((a, b) => getCategoryRank(a.category) - getCategoryRank(b.category) || a.name.localeCompare(b.name));
-
-      // Contar duplicados en padrón global
-      const globalPlayersMap = getGlobalPlayersRegistry();
-      const duplicateNamesCount = Object.values(globalPlayersMap).filter(g => g.uniqueIds.size > 1).length;
-
-      container.innerHTML = `
-        <!-- Banner Superior de Acciones Globales -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-lg sm:text-xl font-black text-white">Panel de Administración del Club</h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Gestioná torneos por temporada, planteles por tira y padrón único de jugadores.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openGlobalPlayersModal()"
-              class="tap-btn px-3.5 py-2.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/35 text-xs font-extrabold flex items-center gap-2">
-              <span>🧬 Padrón / Duplicados</span>
-              ${duplicateNamesCount > 0
-                ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px]">${duplicateNamesCount}</span>`
-                : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${Object.keys(globalPlayersMap).length}</span>`
-              }
-            </button>
-          </div>
-        </div>
-
-        <!-- BLOQUE 1: TORNEOS -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
-                <span>🏆 Torneos Cargados</span>
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">${filteredTournaments.length}</span>
-              </h3>
-              <p class="text-xs text-slate-400">Filtrados por temporada para evitar cruces entre años.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="setTournamentSeasonFilter('ALL')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${tournamentSeasonFilter === 'ALL' ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                Todas (${state.tournaments.length})
-              </button>
-              ${seasonsList.map(yr => {
-                const cnt = state.tournaments.filter(tr => String(tr.season) === String(yr)).length;
-                return `
-                  <button type="button" onclick="setTournamentSeasonFilter('${escapeHtml(yr)}')"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${String(tournamentSeasonFilter) === String(yr) ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                    Temp. ${escapeHtml(yr)} (${cnt})
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <!-- Formulario Nuevo Torneo -->
-          <form onsubmit="createTournament(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800/80">
-            <input id="new-tour-name" type="text" required placeholder="Nombre del torneo (ej: Metro FMV C2)"
-              class="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <input id="new-tour-season" type="text" value="2026" required placeholder="Año (ej: 2026)"
-              class="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <input id="new-tour-org" type="text" value="FMV" placeholder="Entidad / Federación"
-              class="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <button type="submit"
-              class="tap-btn sm:col-span-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm">
-              + Torneo
-            </button>
-          </form>
-
-          <!-- Lista de Torneos -->
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            ${filteredTournaments.length === 0 ? `
-              <div class="col-span-full text-center py-6 text-xs text-slate-400 bg-slate-950/40 rounded-2xl border border-dashed border-slate-800">
-                No hay torneos cargados para este filtro de temporada.
-              </div>
-            ` : filteredTournaments.map(tr => {
-              const linkedTeams = state.teams.filter(t => !t.archived && Array.isArray(t.tournamentIds) && t.tournamentIds.includes(tr.id));
-              return `
-                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                  <div>
-                    <div class="flex items-start justify-between gap-2">
-                      <h4 class="font-black text-white text-sm leading-snug">${escapeHtml(tr.name)}</h4>
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
-                        Temp. ${escapeHtml(tr.season || '2026')}
-                      </span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 mt-1">${escapeHtml(tr.organizer || 'FMV')} • ${linkedTeams.length} plantel(es) vinculado(s)</p>
-                  </div>
-                  <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
-                    <button type="button" onclick="openTournamentDetails('${tr.id}')"
-                      class="text-xs font-bold text-emerald-400 hover:text-emerald-300">
-                      Ver planteles →
-                    </button>
-                    <button type="button" onclick="deleteTournament('${tr.id}')"
-                      class="text-[11px] font-bold text-rose-400 hover:text-rose-300">
-                      Eliminar
-                    </button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
-        <!-- BLOQUE 2: PLANTELES CARGADOS -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div class="flex flex-col gap-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
-                  <span>🏐 Planteles Cargados</span>
-                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">${filteredTeams.length}</span>
-                </h3>
-                <p class="text-xs text-slate-400">Filtrá por temporada y por tira (Verde, Blanca o Mayores).</p>
-              </div>
-            </div>
-
-            <!-- Fila 1 de Filtros: Temporadas + Archivados -->
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Temporada:</span>
-              <button type="button" onclick="setTeamSeasonFilter('ALL')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamSeasonFilter === 'ALL' ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                Activos (${activeTeams.length})
-              </button>
-              ${seasonsList.map(yr => {
-                const cnt = activeTeams.filter(t => String(t.season) === String(yr)).length;
-                return `
-                  <button type="button" onclick="setTeamSeasonFilter('${escapeHtml(yr)}')"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${String(teamSeasonFilter) === String(yr) ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                    Temp. ${escapeHtml(yr)} (${cnt})
-                  </button>
-                `;
-              }).join('')}
-              <button type="button" onclick="setTeamSeasonFilter('ARCHIVED')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamSeasonFilter === 'ARCHIVED' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-amber-300 hover:bg-slate-700'}">
-                📦 Archivados (${archivedCount})
-              </button>
-            </div>
-
-            <!-- Fila 2 de Filtros (Solo en Planteles): Verde / Blanca / Mayores -->
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Tira / Rama:</span>
-              <button type="button" onclick="setTeamGroupFilter('ALL')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamGroupFilter === 'ALL' ? 'bg-sky-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                Todos
-              </button>
-              <button type="button" onclick="setTeamGroupFilter('VERDE')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamGroupFilter === 'VERDE' ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-emerald-300 hover:bg-slate-700'}">
-                🟢 DBANF Verde
-              </button>
-              <button type="button" onclick="setTeamGroupFilter('BLANCA')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamGroupFilter === 'BLANCA' ? 'bg-slate-100 text-slate-950 font-black' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
-                ⚪ DBANF Blanca
-              </button>
-              <button type="button" onclick="setTeamGroupFilter('MAYORES')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${teamGroupFilter === 'MAYORES' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-amber-300 hover:bg-slate-700'}">
-                🏆 DBANF Mayores
-              </button>
-            </div>
-          </div>
-
-          <!-- Formulario Crear Nuevo Plantel -->
-          <form onsubmit="createTeam(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800/80">
-            <input id="new-team-name" type="text" required placeholder="Nombre plantel (ej: DBANF BLANCA)"
-              class="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <select id="new-team-gender"
-              class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
-              <option value="Masculino">Masculino</option>
-              <option value="Femenino">Femenino</option>
-              <option value="Mixto">Mixto</option>
-            </select>
-            <select id="new-team-category"
-              class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
-              ${CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${c === 'Sub-14' ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-            </select>
-            <input id="new-team-season" type="text" value="2026" required placeholder="Año"
-              class="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <button type="submit"
-              class="tap-btn sm:col-span-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm">
-              + Plantel
-            </button>
-          </form>
-
-          <!-- Lista de Planteles -->
-          <div class="space-y-3">
-            ${filteredTeams.length === 0 ? `
-              <div class="text-center py-8 text-xs text-slate-400 bg-slate-950/40 rounded-2xl border border-dashed border-slate-800">
-                No hay planteles que coincidan con el filtro seleccionado.
-              </div>
-            ` : filteredTeams.map(team => {
-              const isExpanded = expandedTeamId === team.id;
-              const isSelected = state.activeTeamId === team.id;
-              const sortedTournaments = [...state.tournaments].sort((a, b) =>
-                String(b.season || '').localeCompare(String(a.season || '')) || a.name.localeCompare(b.name)
-              );
-
-              return `
-                <div class="bg-slate-950/90 border ${isSelected ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 transition">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <h4 class="font-black text-white text-base">${escapeHtml(team.name)}</h4>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          Temp. ${escapeHtml(team.season || '2026')}
-                        </span>
-                        ${getTeamSectionBadge(team)}
-                        ${team.archived
-                          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">📦 Archivado</span>'
-                          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">Activo</span>'
-                        }
-                      </div>
-                      <p class="text-xs text-slate-400">
-                        ${escapeHtml(team.gender)} • <strong class="text-slate-200">${escapeHtml(team.category)}</strong> • Temp. ${escapeHtml(team.season)} • ${(team.players || []).length} jugadores
-                      </p>
-                    </div>
-
-                    <div class="flex items-center gap-2 self-end sm:self-center">
-                      <button type="button" onclick="openTeamInPrepartido('${team.id}')"
-                        class="tap-btn px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
-                        Abrir Plantel →
-                      </button>
-                      <button type="button" onclick="toggleTeamExpand('${team.id}')"
-                        class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
-                        ${isExpanded ? '▲' : '▼'}
-                      </button>
-                    </div>
-                  </div>
-
-                  ${isExpanded ? `
-                    <div class="mt-4 pt-4 border-t border-slate-800 space-y-4">
-                      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <input id="edit-team-name-${team.id}" type="text" value="${escapeHtml(team.name)}"
-                          class="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white" />
-                        <select id="edit-team-gender-${team.id}"
-                          class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white">
-                          <option value="Masculino" ${team.gender === 'Masculino' ? 'selected' : ''}>Masculino</option>
-                          <option value="Femenino" ${team.gender === 'Femenino' ? 'selected' : ''}>Femenino</option>
-                          <option value="Mixto" ${team.gender === 'Mixto' ? 'selected' : ''}>Mixto</option>
-                        </select>
-                        <select id="edit-team-category-${team.id}"
-                          class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white">
-                          ${CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${team.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-                        </select>
-                        <input id="edit-team-season-${team.id}" type="text" value="${escapeHtml(team.season || '2026')}"
-                          class="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white" />
-                      </div>
-
-                      <!-- Torneos vinculados mostrando explícitamente el año -->
-                      <div>
-                        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
-                          Torneos vinculados a este plantel:
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                          ${sortedTournaments.length === 0 ? '<span class="text-xs text-slate-500">No hay torneos creados aún.</span>' : sortedTournaments.map(tr => {
-                            const linked = Array.isArray(team.tournamentIds) && team.tournamentIds.includes(tr.id);
-                            return `
-                              <button type="button" onclick="toggleTeamTournament('${team.id}', '${tr.id}')"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${linked
-                                  ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'}">
-                                ${linked ? '✓' : '+'} ${escapeHtml(tr.name)} (${escapeHtml(tr.season || '2026')})
-                              </button>
-                            `;
-                          }).join('')}
-                        </div>
-                      </div>
-
-                      <!-- Acciones del Plantel -->
-                      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <button type="button" onclick="openSeasonRolloverModal('${team.id}')"
-                            class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/35 text-xs font-extrabold">
-                            🎓 Pase de Temporada (${Number(team.season || 2026) + 1})
-                          </button>
-                          <button type="button" onclick="toggleArchiveTeam('${team.id}')"
-                            class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold">
-                            ${team.archived ? '♻️ Restaurar Plantel' : '📦 Archivar Temporada'}
-                          </button>
-                          <button type="button" onclick="deleteTeam('${team.id}')"
-                            class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">
-                            🗑️ Eliminar
-                          </button>
-                        </div>
-                        <button type="button" onclick="saveTeamEdits('${team.id}')"
-                          class="tap-btn px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
-                          Guardar Cambios
-                        </button>
-                      </div>
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function setTournamentSeasonFilter(val) {
-      tournamentSeasonFilter = val;
-      renderInicio();
-    }
-
-    function setTeamSeasonFilter(val) {
-      teamSeasonFilter = val;
-      renderInicio();
-    }
-
-    function setTeamGroupFilter(val) {
-      teamGroupFilter = val;
-      renderInicio();
-    }
-
-    function toggleTeamExpand(teamId) {
-      expandedTeamId = expandedTeamId === teamId ? null : teamId;
-      renderInicio();
-    }
-
-    function createTournament(e) {
-      e.preventDefault();
-      const name = document.getElementById('new-tour-name').value.trim();
-      const season = document.getElementById('new-tour-season').value.trim() || '2026';
-      const organizer = document.getElementById('new-tour-org').value.trim() || 'FMV';
-      if (!name) return;
-      state.tournaments.push({ id: uid('tour'), name, season, organizer });
+      state.activeTab = tab;
       saveState();
-      renderInicio();
-      toast(`Torneo "${name} (${season})" creado`, 'success');
+      renderAll();
     }
 
-    function deleteTournament(tourId) {
-      state.tournaments = state.tournaments.filter(t => t.id !== tourId);
-      state.teams.forEach(team => {
-        if (Array.isArray(team.tournamentIds)) {
-          team.tournamentIds = team.tournamentIds.filter(id => id !== tourId);
-        }
-      });
+    function selectTeam(teamId) {
+      state.activeTeamId = teamId;
+      state.k1Mode = false;
+      ensureValidSelection();
       saveState();
-      renderInicio();
-      toast('Torneo eliminado', 'info');
+      renderAll();
     }
 
-    function openTournamentDetails(tourId) {
-      const tr = state.tournaments.find(t => t.id === tourId);
-      if (!tr) return;
-      const linked = state.teams.filter(t => Array.isArray(t.tournamentIds) && t.tournamentIds.includes(tourId));
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <span class="text-[11px] font-black uppercase text-sky-400">Temporada ${escapeHtml(tr.season)}</span>
-                <h3 class="text-lg font-black text-white">${escapeHtml(tr.name)}</h3>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold">✕</button>
-            </div>
-            <div class="space-y-2 max-h-72 overflow-y-auto">
-              ${linked.length === 0 ? '<p class="text-xs text-slate-400">No hay planteles vinculados a este torneo todavía.</p>' : linked.map(tm => `
-                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                  <div>
-                    <div class="text-xs font-black text-white">${escapeHtml(tm.name)} • ${escapeHtml(tm.category)}</div>
-                    <div class="text-[11px] text-slate-400">Temp. ${escapeHtml(tm.season)} • ${(tm.players || []).length} jugadores</div>
-                  </div>
-                  <button type="button" onclick="closeModal(); openTeamInPrepartido('${tm.id}')" class="text-xs font-bold text-emerald-400">Abrir →</button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function createTeam(e) {
-      e.preventDefault();
-      const name = document.getElementById('new-team-name').value.trim().toUpperCase();
-      const gender = document.getElementById('new-team-gender').value;
-      const category = document.getElementById('new-team-category').value;
-      const season = document.getElementById('new-team-season').value.trim() || '2026';
-      if (!name) return;
-
-      const newTeam = {
-        id: uid('team'),
-        name,
-        gender,
-        category,
-        season,
-        archived: false,
-        tournamentIds: [],
-        courtIds: [],
-        players: []
-      };
-      state.teams.push(newTeam);
-      state.activeTeamId = newTeam.id;
+    function selectPlayer(playerId) {
+      state.selectedPlayerId = playerId;
+      const p = getSelectedPlayer();
+      if (p && p.position === 'LÍBERO') {
+        state.k1Mode = false;
+      }
       saveState();
-      renderInicio();
-      toast(`Plantel "${name} • ${category} (${season})" creado`, 'success');
+      renderLiveMatch();
     }
 
-    function saveTeamEdits(teamId) {
-      const team = state.teams.find(t => t.id === teamId);
-      if (!team) return;
-      team.name = (document.getElementById(`edit-team-name-${teamId}`)?.value || team.name).trim().toUpperCase();
-      team.gender = document.getElementById(`edit-team-gender-${teamId}`)?.value || team.gender;
-      team.category = document.getElementById(`edit-team-category-${teamId}`)?.value || team.category;
-      team.season = (document.getElementById(`edit-team-season-${teamId}`)?.value || team.season).trim();
-      saveState();
-      renderInicio();
-      toast('Cambios del plantel guardados', 'success');
+    function ensurePlayerStats(playerId) {
+      if (!state.liveMatch.stats[playerId]) {
+        state.liveMatch.stats[playerId] = {
+          pts: 0,
+          atkPt: 0,
+          atkErr: 0,
+          recPerf: 0,
+          recOk: 0,
+          recErr: 0,
+          setAssist: 0,
+          setErr: 0,
+          dig: 0
+        };
+      }
+      return state.liveMatch.stats[playerId];
     }
 
-    function toggleTeamTournament(teamId, tourId) {
-      const team = state.teams.find(t => t.id === teamId);
-      if (!team) return;
-      if (!Array.isArray(team.tournamentIds)) team.tournamentIds = [];
-      const idx = team.tournamentIds.indexOf(tourId);
-      if (idx === -1) team.tournamentIds.push(tourId);
-      else team.tournamentIds.splice(idx, 1);
-      saveState();
-      renderInicio();
-    }
-
-    function toggleArchiveTeam(teamId) {
-      const team = state.teams.find(t => t.id === teamId);
-      if (!team) return;
-      team.archived = !team.archived;
-      saveState();
-      renderInicio();
-      toast(team.archived ? 'Plantel archivado' : 'Plantel restaurado', 'info');
-    }
-
-    function deleteTeam(teamId) {
-      if (state.teams.length <= 1) {
-        toast('Debe quedar al menos un plantel cargado en el sistema', 'warning');
+    function registerAction(actionCode) {
+      const player = getSelectedPlayer();
+      if (!player) {
+        showToast('Seleccioná un jugador primero.');
         return;
       }
-      state.teams = state.teams.filter(t => t.id !== teamId);
-      if (state.activeTeamId === teamId) state.activeTeamId = state.teams[0].id;
-      saveState();
-      renderInicio();
-      toast('Plantel eliminado', 'info');
-    }
-
-    function openTeamInPrepartido(teamId) {
-      state.activeTeamId = teamId;
-      saveState();
-      switchTab('prepartido');
-    }
-
-    // ==================== PADRÓN GLOBAL Y DUPLICADOS ====================
-    function getGlobalPlayersRegistry() {
-      const registry = {};
-      state.teams.forEach(team => {
-        (team.players || []).forEach(p => {
-          const normName = normalizeText(p.name);
-          const key = `${normName}__${normalizeText(team.gender)}`;
-          if (!registry[key]) {
-            registry[key] = {
-              key,
-              displayName: p.name,
-              gender: team.gender,
-              birthDate: p.birthDate || '',
-              uniqueIds: new Set(),
-              appearances: []
-            };
-          }
-          registry[key].uniqueIds.add(p.id);
-          if (!registry[key].birthDate && p.birthDate) registry[key].birthDate = p.birthDate;
-          registry[key].appearances.push({
-            teamId: team.id,
-            teamName: team.name,
-            category: team.category,
-            season: team.season,
-            playerId: p.id,
-            number: p.number,
-            role: p.role
-          });
-        });
-      });
-      return registry;
-    }
-
-    function findExistingPlayerIdentity(name, gender) {
-      const normName = normalizeText(name);
-      const normGender = normalizeText(gender);
-      for (const team of state.teams) {
-        if (normGender && normalizeText(team.gender) !== normGender) continue;
-        for (const p of (team.players || [])) {
-          if (normalizeText(p.name) === normName) {
-            return { id: p.id, birthDate: p.birthDate || '', name: p.name, role: p.role };
-          }
-        }
-      }
-      return null;
-    }
-
-    function propagatePlayerIdentity(playerId, updates) {
-      let updatedCount = 0;
-      state.teams.forEach(team => {
-        (team.players || []).forEach(p => {
-          if (p.id === playerId) {
-            if (updates.birthDate !== undefined) p.birthDate = updates.birthDate;
-            if (updates.name !== undefined && updates.name.trim()) p.name = updates.name.trim();
-            updatedCount++;
-          }
-        });
-      });
-      return updatedCount;
-    }
-
-    function openGlobalPlayersModal(searchQuery = '', onlyDuplicates = false) {
-      const registry = getGlobalPlayersRegistry();
-      const entries = Object.values(registry)
-        .filter(item => {
-          if (onlyDuplicates && item.uniqueIds.size <= 1) return false;
-          if (!searchQuery) return true;
-          const q = normalizeText(searchQuery);
-          return normalizeText(item.displayName).includes(q) ||
-            item.appearances.some(a => normalizeText(a.teamName).includes(q) || normalizeText(a.category).includes(q));
-        })
-        .sort((a, b) => (b.uniqueIds.size - a.uniqueIds.size) || a.displayName.localeCompare(b.displayName));
-
-      const dupCount = Object.values(registry).filter(g => g.uniqueIds.size > 1).length;
-
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col max-h-[90vh]">
-            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-800">
-              <div>
-                <span class="text-[11px] font-black uppercase tracking-wider text-violet-400">Base de Datos Única del Club</span>
-                <h3 class="text-lg sm:text-xl font-black text-white">🧬 Padrón Global de Jugadores</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Unificá jugadores repetidos entre categorías para consolidar sus estadísticas y cumpleaños.</p>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold">✕</button>
-            </div>
-
-            <div class="py-3 flex flex-wrap items-center gap-2">
-              <input type="text" value="${escapeHtml(searchQuery)}" oninput="openGlobalPlayersModal(this.value, ${onlyDuplicates})"
-                placeholder="Buscar jugador, plantel o categoría..."
-                class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-violet-500" />
-              <button type="button" onclick="openGlobalPlayersModal('${escapeHtml(searchQuery)}', ${!onlyDuplicates})"
-                class="px-3 py-2 rounded-xl text-xs font-extrabold border ${onlyDuplicates ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">
-                ${onlyDuplicates ? '✓ Viendo solo duplicados' : `Filtrar duplicados (${dupCount})`}
-              </button>
-              ${dupCount > 0 ? `
-                <button type="button" onclick="unifyAllDuplicates()"
-                  class="px-3 py-2 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950">
-                  ⚡ Unificar Todos (${dupCount})
-                </button>
-              ` : ''}
-            </div>
-
-            <div class="flex-1 overflow-y-auto space-y-2.5 pr-1">
-              ${entries.length === 0 ? `
-                <div class="text-center py-8 text-xs text-slate-400">No se encontraron jugadores con ese criterio.</div>
-              ` : entries.map(item => {
-                const isDup = item.uniqueIds.size > 1;
-                return `
-                  <div class="p-3.5 rounded-2xl bg-slate-950 border ${isDup ? 'border-amber-500/50' : 'border-slate-800'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-black text-white text-sm">${escapeHtml(item.displayName)}</span>
-                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(item.gender)}</span>
-                        <span class="text-[10px] text-slate-400">Nac: ${formatBirthDate(item.birthDate)}</span>
-                        ${isDup ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">${item.uniqueIds.size} IDs distintos</span>` : ''}
-                      </div>
-                      <div class="flex flex-wrap gap-1.5">
-                        ${item.appearances.map(ap => `
-                          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
-                            ${escapeHtml(ap.teamName)} • <strong>${escapeHtml(ap.category)}</strong> (#${ap.number}) • ${escapeHtml(ap.season)}
-                          </span>
-                        `).join('')}
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      ${isDup ? `
-                        <button type="button" onclick="unifySinglePlayerKey('${escapeHtml(item.key)}')"
-                          class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs">
-                          Unificar ID
-                        </button>
-                      ` : `
-                        <button type="button" onclick="openPlayerProfile('${Array.from(item.uniqueIds)[0]}')"
-                          class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold text-xs">
-                          Ver Ficha
-                        </button>
-                      `}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function unifySinglePlayerKey(key) {
-      const registry = getGlobalPlayersRegistry();
-      const entry = registry[key];
-      if (!entry || entry.uniqueIds.size <= 1) return;
-      const ids = Array.from(entry.uniqueIds);
-      const primaryId = ids[0];
-      const oldIds = new Set(ids.slice(1));
-
-      state.teams.forEach(team => {
-        (team.players || []).forEach(p => {
-          if (oldIds.has(p.id)) {
-            p.id = primaryId;
-            if (!p.birthDate && entry.birthDate) p.birthDate = entry.birthDate;
-          }
-        });
-        if (Array.isArray(team.courtIds)) {
-          team.courtIds = Array.from(new Set(team.courtIds.map(cid => oldIds.has(cid) ? primaryId : cid)));
-        }
-      });
-
-      const migrateEvents = (events) => {
-        (events || []).forEach(ev => {
-          if (oldIds.has(ev.playerId)) ev.playerId = primaryId;
-        });
-      };
-      if (state.liveMatch) migrateEvents(state.liveMatch.events);
-      state.archivedMatches.forEach(m => migrateEvents(m.events));
-
-      saveState();
-      openGlobalPlayersModal();
-      toast(`ID unificado para ${entry.displayName}`, 'success');
-    }
-
-    function unifyAllDuplicates() {
-      const registry = getGlobalPlayersRegistry();
-      let count = 0;
-      Object.values(registry).forEach(entry => {
-        if (entry.uniqueIds.size > 1) {
-          unifySinglePlayerKey(entry.key);
-          count++;
-        }
-      });
-      if (count > 0) toast(`${count} jugador(es) unificados en el padrón`, 'success');
-    }
-
-    // ==================== PASE DE TEMPORADA (COPIA AL AÑO SIGUIENTE SIN BORRAR) ====================
-    function openSeasonRolloverModal(sourceTeamId) {
-      const sourceTeam = state.teams.find(t => t.id === sourceTeamId);
-      if (!sourceTeam) return;
-      const sourceYear = parseInt(sourceTeam.season, 10) || 2026;
-      const targetYear = String(sourceYear + 1);
-      const sourceRank = getCategoryRank(sourceTeam.category);
-      const sourceSection = getTeamSection(sourceTeam);
-
-      // Candidatos: estrictamente equipos del año siguiente (targetYear) y misma rama
-      const nextYearTeams = state.teams
-        .filter(t => !t.archived && String(t.season) === targetYear && normalizeText(t.gender) === normalizeText(sourceTeam.gender))
-        .sort((a, b) => {
-          const secA = getTeamSection(a);
-          const secB = getTeamSection(b);
-          const sameSecA = secA === sourceSection ? 0 : (secA === 'MAYORES' ? 1 : 2);
-          const sameSecB = secB === sourceSection ? 0 : (secB === 'MAYORES' ? 1 : 2);
-          if (sameSecA !== sameSecB) return sameSecA - sameSecB;
-
-          const rankA = getCategoryRank(a.category);
-          const rankB = getCategoryRank(b.category);
-          // Priorizar categoría inmediata superior (sourceRank + 1), luego misma categoría (sourceRank), luego otras superiores
-          const prioA = rankA === sourceRank + 1 ? 0 : (rankA === sourceRank ? 1 : (rankA > sourceRank ? 2 : 3));
-          const prioB = rankB === sourceRank + 1 ? 0 : (rankB === sourceRank ? 1 : (rankB > sourceRank ? 2 : 3));
-          return prioA - prioB || rankA - rankB;
-        });
-
-      const defaultDestId = nextYearTeams[0]?.id || 'LEAVE_CLUB';
-
-      rolloverModalState = {
-        sourceTeamId,
-        targetYear,
-        decisions: (sourceTeam.players || []).map(p => ({
-          playerId: p.id,
-          name: p.name,
-          number: p.number,
-          role: p.role,
-          birthDate: p.birthDate || '',
-          destTeamId: defaultDestId
-        }))
-      };
-
-      renderSeasonRolloverModal();
-    }
-
-    function createQuickNextYearTeam(sourceTeamId, targetYear, nextCategory) {
-      const src = state.teams.find(t => t.id === sourceTeamId);
-      if (!src) return;
-      const newTeam = {
-        id: uid('team'),
-        name: src.name,
-        gender: src.gender,
-        category: nextCategory || src.category,
-        season: String(targetYear),
-        archived: false,
-        tournamentIds: [],
-        courtIds: [],
-        players: []
-      };
-      state.teams.push(newTeam);
-      saveState();
-      openSeasonRolloverModal(sourceTeamId);
-      toast(`Plantel "${newTeam.name} • ${newTeam.category} (${targetYear})" creado`, 'success');
-    }
-
-    function renderSeasonRolloverModal() {
-      if (!rolloverModalState) return;
-      const src = state.teams.find(t => t.id === rolloverModalState.sourceTeamId);
-      if (!src) return;
-      const targetYear = rolloverModalState.targetYear;
-      const sourceRank = getCategoryRank(src.category);
-      const sourceSection = getTeamSection(src);
-      const suggestedNextCat = CATEGORIES[Math.min(sourceRank + 1, CATEGORIES.length - 1)] || src.category;
-
-      const nextYearTeams = state.teams
-        .filter(t => !t.archived && String(t.season) === targetYear && normalizeText(t.gender) === normalizeText(src.gender))
-        .sort((a, b) => {
-          const secA = getTeamSection(a);
-          const secB = getTeamSection(b);
-          const sameSecA = secA === sourceSection ? 0 : (secA === 'MAYORES' ? 1 : 2);
-          const sameSecB = secB === sourceSection ? 0 : (secB === 'MAYORES' ? 1 : 2);
-          if (sameSecA !== sameSecB) return sameSecA - sameSecB;
-
-          const rankA = getCategoryRank(a.category);
-          const rankB = getCategoryRank(b.category);
-          const prioA = rankA === sourceRank + 1 ? 0 : (rankA === sourceRank ? 1 : (rankA > sourceRank ? 2 : 3));
-          const prioB = rankB === sourceRank + 1 ? 0 : (rankB === sourceRank ? 1 : (rankB > sourceRank ? 2 : 3));
-          return prioA - prioB || rankA - rankB;
-        });
-
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col max-h-[92vh]">
-            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-800">
-              <div>
-                <span class="text-[11px] font-black uppercase tracking-wider text-indigo-400">
-                  Migración de ${escapeHtml(src.season)} → Temporada ${escapeHtml(targetYear)}
-                </span>
-                <h3 class="text-lg sm:text-xl font-black text-white">🎓 Pase de Temporada • ${escapeHtml(src.name)} (${escapeHtml(src.category)})</h3>
-                <p class="text-xs text-slate-400 mt-0.5">
-                  Los jugadores elegidos se <strong>copian</strong> a su equipo de <strong>${escapeHtml(targetYear)}</strong> sin borrar la nómina histórica de ${escapeHtml(src.season)}.
-                </p>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold">✕</button>
-            </div>
-
-            ${nextYearTeams.length === 0 ? `
-              <div class="my-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-2.5">
-                <p class="text-xs font-bold text-amber-200">
-                  ⚠️ Todavía no existen planteles creados para la temporada <strong>${escapeHtml(targetYear)}</strong> (${escapeHtml(src.gender)}).
-                </p>
-                <div class="flex flex-wrap gap-2">
-                  <button type="button" onclick="createQuickNextYearTeam('${src.id}', '${targetYear}', '${escapeHtml(suggestedNextCat)}')"
-                    class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
-                    + Crear ${escapeHtml(src.name)} • ${escapeHtml(suggestedNextCat)} (${escapeHtml(targetYear)})
-                  </button>
-                  <button type="button" onclick="createQuickNextYearTeam('${src.id}', '${targetYear}', '${escapeHtml(src.category)}')"
-                    class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
-                    + Crear ${escapeHtml(src.name)} • ${escapeHtml(src.category)} (${escapeHtml(targetYear)})
-                  </button>
-                </div>
-              </div>
-            ` : `
-              <div class="pt-3 flex flex-wrap items-center justify-between gap-2">
-                <span class="text-[11px] text-slate-400">Destinos disponibles en <strong>${escapeHtml(targetYear)}</strong> (priorizando tira ${escapeHtml(sourceSection)}):</span>
-                <button type="button" onclick="createQuickNextYearTeam('${src.id}', '${targetYear}', '${escapeHtml(suggestedNextCat)}')"
-                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[11px] font-bold">
-                  + Otro plantel ${escapeHtml(targetYear)}
-                </button>
-              </div>
-            `}
-
-            <div class="flex-1 overflow-y-auto space-y-2.5 my-3 pr-1">
-              ${rolloverModalState.decisions.map((dec, idx) => {
-                const destTeam = nextYearTeams.find(t => t.id === dec.destTeamId);
-                const elig = isPlayerEligibleForDestination(dec, destTeam, targetYear);
-                const ageNext = getAgeInSeason(dec.birthDate, targetYear);
-
-                return `
-                  <div class="p-3.5 rounded-2xl bg-slate-950 border ${!elig.ok ? 'border-rose-500/60' : 'border-slate-800'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-black text-white text-sm">#${dec.number} ${escapeHtml(dec.name)}</span>
-                        <span class="text-[11px] text-slate-400">${escapeHtml(dec.role)}</span>
-                        ${ageNext !== null
-                          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300">${ageNext} años en ${targetYear}</span>`
-                          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400">Sin nac.</span>`
-                        }
-                      </div>
-                      <div class="flex items-center gap-2 text-[11px] text-slate-400">
-                        <span>Nac.:</span>
-                        <input type="date" value="${escapeHtml(dec.birthDate)}" onchange="updateRolloverBirth(${idx}, this.value)"
-                          class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 text-[11px]" />
-                        ${!elig.ok ? `<span class="text-rose-400 font-bold">⚠️ ${escapeHtml(elig.reason)}</span>` : ''}
-                      </div>
-                    </div>
-
-                    <div class="w-full sm:w-72">
-                      <select onchange="updateRolloverDest(${idx}, this.value)"
-                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white">
-                        ${nextYearTeams.map(nt => `
-                          <option value="${nt.id}" ${dec.destTeamId === nt.id ? 'selected' : ''}>
-                            Pasa a → ${escapeHtml(nt.name)} • ${escapeHtml(nt.category)} (${escapeHtml(nt.season)})
-                          </option>
-                        `).join('')}
-                        <option value="LEAVE_CLUB" ${dec.destTeamId === 'LEAVE_CLUB' ? 'selected' : ''}>
-                          🚪 Deja el club / No continúa en ${escapeHtml(targetYear)}
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
-              <button type="button" onclick="applySeasonRollover()"
-                class="tap-btn px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
-                Confirmar Pases a ${escapeHtml(targetYear)}
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function updateRolloverBirth(idx, val) {
-      if (!rolloverModalState || !rolloverModalState.decisions[idx]) return;
-      const dec = rolloverModalState.decisions[idx];
-      dec.birthDate = val;
-      propagatePlayerIdentity(dec.playerId, { birthDate: val });
-      saveState();
-      renderSeasonRolloverModal();
-    }
-
-    function updateRolloverDest(idx, destId) {
-      if (!rolloverModalState || !rolloverModalState.decisions[idx]) return;
-      rolloverModalState.decisions[idx].destTeamId = destId;
-      renderSeasonRolloverModal();
-    }
-
-    function applySeasonRollover() {
-      if (!rolloverModalState) return;
-      let copiedCount = 0;
-
-      rolloverModalState.decisions.forEach(dec => {
-        if (!dec.destTeamId || dec.destTeamId === 'LEAVE_CLUB') return;
-        const destTeam = state.teams.find(t => t.id === dec.destTeamId);
-        if (!destTeam) return;
-        if (!Array.isArray(destTeam.players)) destTeam.players = [];
-
-        const alreadyInDest = destTeam.players.some(p => p.id === dec.playerId || normalizeText(p.name) === normalizeText(dec.name));
-        if (!alreadyInDest) {
-          destTeam.players.push({
-            id: dec.playerId,
-            number: dec.number,
-            name: dec.name,
-            role: dec.role,
-            birthDate: dec.birthDate || ''
-          });
-          copiedCount++;
-        }
-      });
-
-      saveState();
-      closeModal();
-      renderInicio();
-      toast(`Pase completado: ${copiedCount} jugador(es) copiado(s) a ${rolloverModalState.targetYear} manteniendo el plantel original`, 'success');
-    }
-
-    // ==================== VISTA 2: PREPARTIDO ====================
-    function renderPrepartido() {
-      const container = document.getElementById('view-prepartido');
-      if (!container) return;
+      const st = ensurePlayerStats(player.id);
       const team = getActiveTeam();
-      if (!team) {
-        container.innerHTML = `<div class="p-6 text-center text-slate-400">Creá un plantel en 1. Inicio primero.</div>`;
-        return;
+
+      if (actionCode === 'REC_PERF') {
+        st.recPerf += 1;
+        if (player.position !== 'LÍBERO') {
+          state.k1Mode = true;
+          const nextAttacker = team?.players.find(p => p.id !== player.id && p.position !== 'LÍBERO' && p.position !== 'ARMADOR');
+          if (nextAttacker) state.selectedPlayerId = nextAttacker.id;
+        }
+        showToast('Recepción perfecta (++) • Secuencia K1 lista');
+      } else if (actionCode === 'REC_OK') {
+        st.recOk += 1;
+        if (player.position !== 'LÍBERO') {
+          state.k1Mode = true;
+        }
+        showToast('Recepción positiva (+)');
+      } else if (actionCode === 'REC_ERR') {
+        st.recErr += 1;
+        state.liveMatch.oppScore += 1;
+        state.k1Mode = false;
+        showToast('Error de recepción (+1 Rival)');
+      } else if (actionCode === 'ATK_PT') {
+        st.atkPt += 1;
+        st.pts += 1;
+        state.liveMatch.ownScore += 1;
+        state.k1Mode = false;
+        const setter = team?.players.find(p => p.position === 'ARMADOR');
+        if (setter && setter.id !== player.id) {
+          ensurePlayerStats(setter.id).setAssist += 1;
+        }
+        showToast('¡Punto de ataque! (+1 Propio)');
+      } else if (actionCode === 'ATK_ERR') {
+        st.atkErr += 1;
+        state.liveMatch.oppScore += 1;
+        state.k1Mode = false;
+        showToast('Error de ataque (+1 Rival)');
+      } else if (actionCode === 'SET_ERR') {
+        st.setErr += 1;
+        state.liveMatch.oppScore += 1;
+        state.k1Mode = false;
+        showToast('Error de armado (+1 Rival)');
+      } else if (actionCode === 'SET_PT') {
+        st.setAssist += 1;
+        showToast('Armado de punto registrado');
+      } else if (actionCode === 'DIG') {
+        st.dig += 1;
+        showToast('Defensa / Salvada registrada');
       }
 
-      if (!Array.isArray(team.courtIds)) team.courtIds = [];
-      const sortedPlayers = [...(team.players || [])].sort((a, b) => Number(a.number) - Number(b.number));
-      const courtCount = team.courtIds.length;
-
-      container.innerHTML = `
-        <!-- Selector de Plantel y Torneo -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-5">
-              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Plantel Activo</label>
-              <select onchange="changeActiveTeamPrepartido(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-bold text-white">
-                ${state.teams.filter(t => !t.archived).map(t => `
-                  <option value="${t.id}" ${t.id === team.id ? 'selected' : ''}>
-                    ${escapeHtml(t.name)} • ${escapeHtml(t.category)} (${escapeHtml(t.season)})
-                  </option>
-                `).join('')}
-              </select>
-            </div>
-            <div class="md:col-span-4">
-              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Torneo del Encuentro</label>
-              <select onchange="changeActiveTournamentPrepartido(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-bold text-white">
-                <option value="">-- Sin torneo específico --</option>
-                ${state.tournaments.map(tr => `
-                  <option value="${tr.id}" ${state.activeTournamentId === tr.id ? 'selected' : ''}>
-                    ${escapeHtml(tr.name)} (${escapeHtml(tr.season)})
-                  </option>
-                `).join('')}
-              </select>
-            </div>
-            <div class="md:col-span-3 flex gap-2">
-              <button type="button" onclick="startMatchFromPrepartido()"
-                class="tap-btn w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/20">
-                🏐 Ir a Cancha (${courtCount}/${MAX_COURT_PLAYERS}) →
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Gestión de Jugadores del Plantel -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 class="text-base sm:text-lg font-black text-white">Nómina de ${escapeHtml(team.name)} • ${escapeHtml(team.category)}</h3>
-              <p class="text-xs text-slate-400">Tocá cada jugador para marcar si inicia en cancha (máx. 6 titulares + 2 líberos) o editar su ficha.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="openImportFromRegistryModal()"
-                class="tap-btn px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/35 text-xs font-extrabold">
-                🧬 Importar del Padrón
-              </button>
-              <button type="button" onclick="openBulkAddModal()"
-                class="tap-btn px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-extrabold">
-                📋 Carga Masiva
-              </button>
-            </div>
-          </div>
-
-          <!-- Alta Rápida Individual -->
-          <form onsubmit="addSinglePlayer(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800/80">
-            <input id="add-ply-num" type="number" min="1" max="99" required placeholder="N°"
-              class="col-span-1 sm:col-span-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white font-bold text-center" />
-            <input id="add-ply-name" type="text" required placeholder="Apellido y Nombre"
-              class="col-span-1 sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white" />
-            <select id="add-ply-role"
-              class="col-span-1 sm:col-span-3 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white">
-              ${ROLES.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
-            </select>
-            <input id="add-ply-birth" type="date"
-              class="col-span-1 sm:col-span-2 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200" />
-            <button type="submit"
-              class="tap-btn col-span-2 sm:col-span-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm">
-              + Agregar
-            </button>
-          </form>
-
-          <!-- Grilla de Jugadores -->
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            ${sortedPlayers.length === 0 ? `
-              <div class="col-span-full text-center py-8 text-xs text-slate-400 border border-dashed border-slate-800 rounded-2xl">
-                Este plantel aún no tiene jugadores. Agregalos arriba o usá "Importar del Padrón".
-              </div>
-            ` : sortedPlayers.map(p => {
-              const inCourt = team.courtIds.includes(p.id);
-              const age = getAgeInSeason(p.birthDate, team.season);
-              return `
-                <div class="p-3.5 rounded-2xl bg-slate-950 border ${inCourt ? 'border-emerald-500/70 bg-emerald-950/10' : 'border-slate-800'} flex flex-col justify-between gap-3">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-emerald-300 font-black text-xs">#${p.number}</span>
-                        <h4 class="font-black text-white text-sm truncate">${escapeHtml(p.name)}</h4>
-                      </div>
-                      <p class="text-[11px] text-slate-400 mt-1">
-                        ${escapeHtml(p.role)} • Nac: ${formatBirthDate(p.birthDate)} ${age !== null ? `(${age} años)` : ''}
-                      </p>
-                    </div>
-                    <button type="button" onclick="toggleCourtPlayer('${p.id}')"
-                      class="px-2.5 py-1 rounded-xl text-[11px] font-black transition shrink-0 ${inCourt
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
-                      ${inCourt ? '✓ En Cancha' : 'Banco'}
-                    </button>
-                  </div>
-
-                  <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
-                    <button type="button" onclick="openPlayerProfile('${p.id}')" class="font-bold text-sky-400 hover:text-sky-300">
-                      👤 Ficha y Dorsales
-                    </button>
-                    <div class="flex items-center gap-2.5">
-                      <button type="button" onclick="openEditPlayerModal('${p.id}')" class="font-bold text-slate-300 hover:text-white">
-                        ✏️ Editar
-                      </button>
-                      <button type="button" onclick="removePlayerFromTeam('${p.id}')" class="font-bold text-rose-400 hover:text-rose-300">
-                        Quitar
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function changeActiveTeamPrepartido(teamId) {
-      state.activeTeamId = teamId;
       saveState();
-      renderPrepartido();
+      renderLiveMatch();
     }
 
-    function changeActiveTournamentPrepartido(tourId) {
-      state.activeTournamentId = tourId;
-      if (state.liveMatch) state.liveMatch.tournamentId = tourId;
-      saveState();
-    }
-
-    function toggleCourtPlayer(playerId) {
+    function addPlayerToActiveTeam(ev) {
+      ev.preventDefault();
       const team = getActiveTeam();
       if (!team) return;
-      if (!Array.isArray(team.courtIds)) team.courtIds = [];
-      const idx = team.courtIds.indexOf(playerId);
-      if (idx !== -1) {
-        team.courtIds.splice(idx, 1);
-      } else {
-        if (team.courtIds.length >= MAX_COURT_PLAYERS) {
-          toast(`Máximo ${MAX_COURT_PLAYERS} jugadores activos en cancha (6 + líberos)`, 'warning');
-          return;
-        }
-        team.courtIds.push(playerId);
-      }
-      saveState();
-      renderPrepartido();
-    }
-
-    function addSinglePlayer(e) {
-      e.preventDefault();
-      const team = getActiveTeam();
-      if (!team) return;
-      const num = parseInt(document.getElementById('add-ply-num').value, 10);
-      const name = document.getElementById('add-ply-name').value.trim();
-      const role = document.getElementById('add-ply-role').value;
-      const birthDate = document.getElementById('add-ply-birth').value || '';
-      if (!name || isNaN(num)) return;
-
-      const existing = findExistingPlayerIdentity(name, team.gender);
-      const finalId = existing ? existing.id : uid('ply');
-      const finalBirth = birthDate || (existing ? existing.birthDate : '');
-
-      if (birthDate && existing) {
-        propagatePlayerIdentity(finalId, { birthDate });
-      }
+      const name = (document.getElementById('new-player-name').value || '').trim();
+      const number = parseInt(document.getElementById('new-player-number').value, 10) || (team.players.length + 1);
+      const position = document.getElementById('new-player-pos').value;
+      if (!name) return;
 
       team.players.push({
-        id: finalId,
-        number: num,
-        name: existing ? existing.name : name,
-        role,
-        birthDate: finalBirth
+        id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name,
+        number,
+        position,
+        birthDate: ''
       });
+      document.getElementById('new-player-name').value = '';
+      document.getElementById('new-player-number').value = '';
       saveState();
-      renderPrepartido();
-      toast(existing ? `${name} vinculado con su ID único existente` : `${name} agregado al plantel`, 'success');
+      renderAll();
+      showToast('Jugador agregado a ' + team.name);
     }
 
-    function removePlayerFromTeam(playerId) {
-      const team = getActiveTeam();
-      if (!team) return;
-      team.players = team.players.filter(p => p.id !== playerId);
-      team.courtIds = (team.courtIds || []).filter(id => id !== playerId);
-      saveState();
-      renderPrepartido();
-      toast('Jugador quitado de este plantel', 'info');
-    }
-
-    function openEditPlayerModal(playerId) {
-      const team = getActiveTeam();
-      if (!team) return;
-      const p = team.players.find(pl => pl.id === playerId);
-      if (!p) return;
-
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <form onsubmit="savePlayerEdit(event, '${p.id}')" class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-lg font-black text-white">✏️ Editar Jugador</h3>
-              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300">✕</button>
-            </div>
-            <div class="grid grid-cols-4 gap-2.5">
-              <div class="col-span-1">
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Dorsal</label>
-                <input id="edit-ply-num" type="number" min="1" max="99" value="${p.number}" required
-                  class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white font-bold text-center" />
-              </div>
-              <div class="col-span-3">
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Nombre Completo</label>
-                <input id="edit-ply-name" type="text" value="${escapeHtml(p.name)}" required
-                  class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Puesto</label>
-                <select id="edit-ply-role" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
-                  ${ROLES.map(r => `<option value="${escapeHtml(r)}" ${p.role === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Fecha Nacimiento</label>
-                <input id="edit-ply-birth" type="date" value="${escapeHtml(p.birthDate || '')}"
-                  class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-400">
-              ℹ️ La fecha de nacimiento y el nombre se sincronizan automáticamente en todas las categorías donde participe este jugador.
-            </p>
-            <div class="flex justify-end gap-2 pt-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black">Guardar</button>
-            </div>
-          </form>
-        </div>
-      `;
-    }
-
-    function savePlayerEdit(e, playerId) {
-      e.preventDefault();
-      const team = getActiveTeam();
-      if (!team) return;
-      const p = team.players.find(pl => pl.id === playerId);
-      if (!p) return;
-
-      const num = parseInt(document.getElementById('edit-ply-num').value, 10);
-      const name = document.getElementById('edit-ply-name').value.trim();
-      const role = document.getElementById('edit-ply-role').value;
-      const birthDate = document.getElementById('edit-ply-birth').value || '';
-
-      p.number = isNaN(num) ? p.number : num;
-      p.role = role;
-      const synced = propagatePlayerIdentity(playerId, { name, birthDate });
-
-      saveState();
-      closeModal();
-      renderPrepartido();
-      toast(synced > 1 ? `Jugador actualizado y sincronizado en ${synced} planteles` : 'Jugador actualizado', 'success');
-    }
-
-    // ==================== IMPORTAR DEL PADRÓN (SUBEQUIPOS A/B/C) ====================
-    let importRegistrySelection = {};
-
-    function openImportFromRegistryModal(searchText = '', filterTeamId = 'ALL') {
+    function openPadronModal() {
       const activeTeam = getActiveTeam();
       if (!activeTeam) return;
-
-      const alreadyIds = new Set((activeTeam.players || []).map(p => p.id));
-      const occupiedNumbers = new Set((activeTeam.players || []).map(p => Number(p.number)));
-
-      // Agrupar jugadores únicos de otros planteles de la misma rama
-      const candidatesMap = {};
+      const existingIds = new Set(activeTeam.players.map(p => p.id));
+      const pool = [];
       state.teams.forEach(t => {
         if (t.id === activeTeam.id) return;
-        if (normalizeText(t.gender) !== normalizeText(activeTeam.gender)) return;
-        if (filterTeamId !== 'ALL' && t.id !== filterTeamId) return;
-
-        (t.players || []).forEach(p => {
-          if (alreadyIds.has(p.id)) return;
-          if (!candidatesMap[p.id]) {
-            candidatesMap[p.id] = {
-              id: p.id,
-              name: p.name,
-              role: p.role,
-              birthDate: p.birthDate || '',
-              defaultNumber: p.number,
-              sources: []
-            };
-          }
-          candidatesMap[p.id].sources.push(`${t.name} • ${t.category} (#${p.number})`);
-        });
-      });
-
-      const candidates = Object.values(candidatesMap)
-        .filter(c => {
-          if (!searchText) return true;
-          const q = normalizeText(searchText);
-          return normalizeText(c.name).includes(q) || String(c.defaultNumber).includes(q);
-        })
-        .sort((a, b) => a.name.localeCompare(b.name));
-
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col max-h-[90vh]">
-            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-800">
-              <div>
-                <span class="text-[11px] font-black uppercase text-violet-400">Armado Rápido de Subequipos / Superfechas</span>
-                <h3 class="text-lg font-black text-white">🧬 Importar Jugadores del Padrón</h3>
-                <p class="text-xs text-slate-400">Destino: <strong>${escapeHtml(activeTeam.name)} • ${escapeHtml(activeTeam.category)}</strong> (conserva su ID histórico).</p>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300">✕</button>
-            </div>
-
-            <div class="py-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input type="text" value="${escapeHtml(searchText)}" oninput="openImportFromRegistryModal(this.value, '${escapeHtml(filterTeamId)}')"
-                placeholder="Buscar por nombre o dorsal..."
-                class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-              <select onchange="openImportFromRegistryModal('${escapeHtml(searchText)}', this.value)"
-                class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
-                <option value="ALL">Todos los planteles (${escapeHtml(activeTeam.gender)})</option>
-                ${state.teams.filter(t => t.id !== activeTeam.id && normalizeText(t.gender) === normalizeText(activeTeam.gender)).map(t => `
-                  <option value="${t.id}" ${filterTeamId === t.id ? 'selected' : ''}>${escapeHtml(t.name)} • ${escapeHtml(t.category)} (${escapeHtml(t.season)})</option>
-                `).join('')}
-              </select>
-            </div>
-
-            <div class="flex-1 overflow-y-auto space-y-2 pr-1">
-              ${candidates.length === 0 ? `
-                <div class="text-center py-8 text-xs text-slate-400">No hay jugadores disponibles para importar con este filtro.</div>
-              ` : candidates.map(c => {
-                const sel = importRegistrySelection[c.id];
-                const chosenNum = sel ? sel.number : c.defaultNumber;
-                const numConflict = occupiedNumbers.has(Number(chosenNum));
-                return `
-                  <div class="p-3 rounded-2xl bg-slate-950 border ${sel ? 'border-violet-500' : 'border-slate-800'} flex items-center justify-between gap-3">
-                    <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-                      <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleImportCandidate('${c.id}', ${Number(chosenNum)})"
-                        class="w-4 h-4 accent-violet-500 rounded" />
-                      <div class="min-w-0">
-                        <div class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(c.name)}</div>
-                        <div class="text-[11px] text-slate-400 truncate">${escapeHtml(c.sources.join(' | '))}</div>
-                      </div>
-                    </label>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <span class="text-[10px] text-slate-400">N°</span>
-                      <input type="number" min="1" max="99" value="${chosenNum}" onchange="updateImportCandidateNumber('${c.id}', this.value)"
-                        class="w-14 px-2 py-1 rounded-lg bg-slate-900 border ${numConflict ? 'border-amber-500 text-amber-300' : 'border-slate-700 text-white'} text-xs font-bold text-center" />
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 flex items-center justify-between">
-              <span class="text-xs text-slate-400">Seleccionados: <strong class="text-white">${Object.keys(importRegistrySelection).length}</strong></span>
-              <div class="flex gap-2">
-                <button type="button" onclick="importRegistrySelection={}; closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button>
-                <button type="button" onclick="confirmImportFromRegistry()"
-                  class="tap-btn px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-slate-950 text-xs font-black">
-                  Sumar al Plantel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function toggleImportCandidate(playerId, num) {
-      if (importRegistrySelection[playerId]) delete importRegistrySelection[playerId];
-      else importRegistrySelection[playerId] = { number: num };
-    }
-
-    function updateImportCandidateNumber(playerId, val) {
-      const n = parseInt(val, 10) || 1;
-      importRegistrySelection[playerId] = { number: n };
-    }
-
-    function confirmImportFromRegistry() {
-      const activeTeam = getActiveTeam();
-      if (!activeTeam) return;
-      const ids = Object.keys(importRegistrySelection);
-      if (ids.length === 0) {
-        toast('Seleccioná al menos un jugador', 'warning');
-        return;
-      }
-
-      let added = 0;
-      ids.forEach(pid => {
-        if (activeTeam.players.some(p => p.id === pid)) return;
-        let ref = null;
-        for (const t of state.teams) {
-          ref = (t.players || []).find(p => p.id === pid);
-          if (ref) break;
-        }
-        if (ref) {
-          activeTeam.players.push({
-            id: ref.id,
-            number: importRegistrySelection[pid].number || ref.number,
-            name: ref.name,
-            role: ref.role,
-            birthDate: ref.birthDate || ''
-          });
-          added++;
-        }
-      });
-
-      importRegistrySelection = {};
-      saveState();
-      closeModal();
-      renderPrepartido();
-      toast(`${added} jugador(es) importado(s) conservando su ID único`, 'success');
-    }
-
-    // ==================== CARGA MASIVA ====================
-    function openBulkAddModal() {
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-lg font-black text-white">📋 Carga Masiva de Jugadores</h3>
-              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300">✕</button>
-            </div>
-            <p class="text-xs text-slate-400">
-              Pegá una línea por jugador con formato: <code class="text-emerald-300">Dorsal, Nombre, Puesto, AAAA-MM-DD</code>
-            </p>
-            <textarea id="bulk-players-text" rows="7"
-              placeholder="4, Juan Pérez, Punta, 2012-05-14&#10;7, Lucas Gómez, Armador, 2012-08-20&#10;12, Mateo Díaz, Central"
-              class="w-full p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"></textarea>
-            <div class="flex justify-end gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button>
-              <button type="button" onclick="processBulkPlayers()" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black">Procesar Lista</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function processBulkPlayers() {
-      const team = getActiveTeam();
-      if (!team) return;
-      const raw = document.getElementById('bulk-players-text')?.value || '';
-      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-      let added = 0;
-
-      lines.forEach(line => {
-        const parts = line.split(/[,;\t]+/).map(s => s.trim());
-        if (parts.length < 2) return;
-        const num = parseInt(parts[0], 10);
-        const name = parts[1];
-        const role = ROLES.find(r => normalizeText(r) === normalizeText(parts[2])) || 'Punta';
-        const birthDate = (parts[3] && /^\d{4}-\d{2}-\d{2}$/.test(parts[3])) ? parts[3] : '';
-        if (isNaN(num) || !name) return;
-
-        const existing = findExistingPlayerIdentity(name, team.gender);
-        team.players.push({
-          id: existing ? existing.id : uid('ply'),
-          number: num,
-          name: existing ? existing.name : name,
-          role,
-          birthDate: birthDate || (existing ? existing.birthDate : '')
-        });
-        added++;
-      });
-
-      saveState();
-      closeModal();
-      renderPrepartido();
-      toast(`${added} jugador(es) cargado(s)`, 'success');
-    }
-
-    // ==================== FICHA PERSONAL DEL JUGADOR ====================
-    function openPlayerProfile(playerId) {
-      const appearances = [];
-      let baseName = 'Jugador';
-      let baseRole = '';
-      let baseBirth = '';
-
-      state.teams.forEach(t => {
-        const found = (t.players || []).find(p => p.id === playerId);
-        if (found) {
-          baseName = found.name;
-          baseRole = found.role;
-          if (found.birthDate) baseBirth = found.birthDate;
-          appearances.push({
-            teamId: t.id,
-            teamName: t.name,
-            category: t.category,
-            season: t.season,
-            number: found.number,
-            role: found.role
-          });
-        }
-      });
-
-      // Consolidar estadísticas históricas de este playerId
-      let totalPoints = 0;
-      let totalErrors = 0;
-      let totalActions = 0;
-      const matchSummaries = [];
-
-      const collectFromMatch = (m, isLive = false) => {
-        const evs = (m.events || []).filter(e => e.playerId === playerId);
-        if (evs.length === 0 && !isLive) return;
-        let pts = 0, errs = 0;
-        evs.forEach(e => {
-          totalActions++;
-          if (e.type === 'point_us') { pts++; totalPoints++; }
-          else if (e.type === 'point_them') { errs++; totalErrors++; }
-        });
-        matchSummaries.push({
-          label: isLive ? `En Vivo vs ${m.rival}` : `${m.date} • ${m.teamName} (${m.teamCategory}) vs ${m.rival}`,
-          pts,
-          errs,
-          total: evs.length
-        });
-      };
-
-      if (state.liveMatch) collectFromMatch(state.liveMatch, true);
-      state.archivedMatches.forEach(m => collectFromMatch(m, false));
-
-      const ageNow = getAgeInSeason(baseBirth, new Date().getFullYear());
-      const headerBadges = appearances.map(a => `${a.teamName} • ${a.category} (#${a.number})`).join(' • ');
-
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
-                  ${escapeHtml(headerBadges || 'Sin plantel')} • ${escapeHtml(baseRole)} • NAC. ${escapeHtml(formatBirthDate(baseBirth))} ${ageNow !== null ? `(${ageNow} AÑOS)` : ''}
-                </p>
-                <h3 class="text-xl sm:text-2xl font-black text-white mt-1">${escapeHtml(baseName)}</h3>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold">✕</button>
-            </div>
-
-            <!-- Categorías y Dorsales Independientes -->
-            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-              <h4 class="text-xs font-black uppercase tracking-wider text-slate-400">Categorías y Dorsales Asignados (independientes por plantel)</h4>
-              <div class="space-y-2">
-                ${appearances.map(ap => `
-                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <div class="text-xs">
-                      <strong class="text-white">${escapeHtml(ap.teamName)}</strong> •
-                      <span class="text-emerald-300 font-bold">${escapeHtml(ap.category)}</span>
-                      <span class="text-slate-400">(${escapeHtml(ap.season)})</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <span class="text-[11px] text-slate-400">Camiseta N°</span>
-                      <input type="number" min="1" max="99" value="${ap.number}"
-                        onchange="updatePlayerNumberInSpecificTeam('${playerId}', '${ap.teamId}', this.value)"
-                        class="w-14 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-black text-emerald-300 text-center" />
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <!-- KPIs Históricos -->
-            <div class="grid grid-cols-3 gap-3">
-              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 text-center">
-                <div class="text-xs text-slate-400 font-semibold">Puntos</div>
-                <div class="text-2xl font-black text-emerald-400 mt-1">${totalPoints}</div>
-              </div>
-              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 text-center">
-                <div class="text-xs text-slate-400 font-semibold">Errores</div>
-                <div class="text-2xl font-black text-rose-400 mt-1">${totalErrors}</div>
-              </div>
-              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 text-center">
-                <div class="text-xs text-slate-400 font-semibold">Acciones</div>
-                <div class="text-2xl font-black text-sky-400 mt-1">${totalActions}</div>
-              </div>
-            </div>
-
-            <!-- Desglose por Partido -->
-            <div class="space-y-2">
-              <h4 class="text-xs font-black uppercase tracking-wider text-slate-400">Historial por Encuentro</h4>
-              ${matchSummaries.length === 0 ? '<p class="text-xs text-slate-500">Sin acciones registradas todavía.</p>' : matchSummaries.map(ms => `
-                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
-                  <span class="font-bold text-slate-200">${escapeHtml(ms.label)}</span>
-                  <span class="font-black text-emerald-400">${ms.pts} Pts • <span class="text-rose-400">${ms.errs} Err</span></span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function updatePlayerNumberInSpecificTeam(playerId, teamId, newNumber) {
-      const team = state.teams.find(t => t.id === teamId);
-      if (!team) return;
-      const p = (team.players || []).find(pl => pl.id === playerId);
-      if (!p) return;
-      const parsed = parseInt(newNumber, 10);
-      if (isNaN(parsed) || parsed < 1 || parsed > 99) return;
-      p.number = parsed;
-      saveState();
-      if (currentTab === 'prepartido') renderPrepartido();
-      toast(`Dorsal actualizado a #${parsed} en ${team.name} (${team.category})`, 'success');
-    }
-
-    // ==================== VISTA 3: EN VIVO ====================
-    function startMatchFromPrepartido() {
-      const team = getActiveTeam();
-      if (!team) return;
-      if (!state.liveMatch || state.liveMatch.teamId !== team.id) {
-        state.liveMatch = createEmptyLiveMatch(team, state.activeTournamentId, 'Rival');
-      } else if (state.activeTournamentId) {
-        state.liveMatch.tournamentId = state.activeTournamentId;
-      }
-      tacticalChainState = null;
-      saveState();
-      switchTab('envivo');
-    }
-
-    function exitTacticalChain() {
-      tacticalChainState = null;
-      renderEnVivo();
-    }
-
-    function renderEnVivo() {
-      const container = document.getElementById('view-envivo');
-      if (!container) return;
-
-      const team = getActiveTeam();
-      if (!team) {
-        container.innerHTML = `<div class="p-6 text-center text-slate-400">Seleccioná un plantel en Prepartido.</div>`;
-        return;
-      }
-
-      if (!state.liveMatch) {
-        state.liveMatch = createEmptyLiveMatch(team, state.activeTournamentId, 'Rival');
-      }
-      const m = state.liveMatch;
-      const activePlayers = (team.players || [])
-        .filter(p => (team.courtIds || []).includes(p.id))
-        .sort((a, b) => Number(a.number) - Number(b.number));
-
-      const rosterToUse = activePlayers.length > 0 ? activePlayers : [...(team.players || [])].sort((a, b) => Number(a.number) - Number(b.number));
-      if (!selectedLivePlayerId || !rosterToUse.some(p => p.id === selectedLivePlayerId)) {
-        selectedLivePlayerId = rosterToUse[0]?.id || null;
-      }
-
-      const toneClasses = {
-        emerald: 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200',
-        sky: 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/40 text-sky-200',
-        rose: 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-200',
-        amber: 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-200'
-      };
-
-      const isK1Mode = tacticalChainState && tacticalChainState.mode === 'K1_ATTACK';
-      const attackGroup = TACTICAL_GROUPS.find(g => g.title === 'Ataque');
-      const selectedPlayerObj = rosterToUse.find(p => p.id === selectedLivePlayerId) || null;
-      const isLiberoSelected = selectedPlayerObj && normalizeText(selectedPlayerObj.role) === 'libero';
-      const isSetterSelected = selectedPlayerObj && normalizeText(selectedPlayerObj.role) === 'armador';
-
-      // Filtrar grupos según puesto: el Líbero solo ve acciones reglamentarias (Recepción, Defensa y pase de armado sin saque/ataque/bloqueo)
-      const visibleGroups = isLiberoSelected
-        ? [
-            TACTICAL_GROUPS.find(g => g.title === 'Recepción y Defensa'),
-            {
-              title: 'Armado / Pase de Líbero (sin salto en zona)',
-              actions: [
-                { code: 'SET_OK', label: '👌 Pase / Armado de Líbero', sub: 'Habilitación desde defensa', type: 'neutral', tone: 'sky' },
-                { code: 'SET_ERR', label: '⚠️ Error de Pase / Armado', sub: 'Invasión / Doble (+1 Rival)', type: 'point_them', tone: 'amber' }
-              ]
-            }
-          ].filter(Boolean)
-        : TACTICAL_GROUPS;
-
-      container.innerHTML = `
-        <!-- Marcador Superior -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-xs font-black">
-                SET ${m.currentSet}
-              </span>
-              <span class="text-xs font-extrabold text-slate-300">Sets: ${m.setsUs} - ${m.setsThem}</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="undoLastLiveEvent()"
-                class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold">
-                ↩ Deshacer
-              </button>
-              <button type="button" onclick="closeCurrentSet()"
-                class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold">
-                Cerrar Set
-              </button>
-              <button type="button" onclick="openSaveMatchPrompt()"
-                class="tap-btn px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
-                Guardar Partido
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-11 items-center gap-2 bg-slate-950 p-3 sm:p-4 rounded-2xl border border-slate-800">
-            <div class="col-span-5 flex flex-col items-center gap-1.5">
-              <span class="text-xs font-black text-emerald-400 truncate max-w-full">${escapeHtml(team.name)} (${escapeHtml(team.category)})</span>
-              <div class="flex items-center gap-2 sm:gap-3">
-                <button type="button" onclick="adjustScore('us', -1)" class="w-9 h-9 rounded-xl bg-slate-800 text-white font-black">-</button>
-                <span class="text-3xl sm:text-4xl font-black text-white tabular-nums">${m.scoreUs}</span>
-                <button type="button" onclick="adjustScore('us', 1)" class="w-9 h-9 rounded-xl bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-black">+</button>
-              </div>
-            </div>
-            <div class="col-span-1 text-center text-xs font-black text-slate-500">VS</div>
-            <div class="col-span-5 flex flex-col items-center gap-1.5">
-              <input type="text" value="${escapeHtml(m.rival)}" onchange="updateLiveRival(this.value)"
-                class="w-full text-center bg-transparent border-b border-slate-800 focus:border-rose-400 text-xs font-black text-rose-400 focus:outline-none" />
-              <div class="flex items-center gap-2 sm:gap-3">
-                <button type="button" onclick="adjustScore('them', -1)" class="w-9 h-9 rounded-xl bg-slate-800 text-white font-black">-</button>
-                <span class="text-3xl sm:text-4xl font-black text-white tabular-nums">${m.scoreThem}</span>
-                <button type="button" onclick="adjustScore('them', 1)" class="w-9 h-9 rounded-xl bg-rose-500/25 text-rose-300 border border-rose-500/40 font-black">+</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Panel Táctico: Jugadores en Cancha + Acciones -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <!-- Paso 1: Jugador Activo -->
-          <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <span class="text-[10px] font-black uppercase tracking-wider ${isK1Mode ? 'text-amber-400' : 'text-sky-400'}">
-                  ${isK1Mode ? 'K1 • Seleccioná Atacante (o Armador)' : 'Paso 1 • Jugador Activo'}
-                </span>
-                <h3 class="text-sm sm:text-base font-black text-white">
-                  ${isK1Mode ? '¿Quién define la jugada?' : 'Seleccioná quién ejecuta'}
-                </h3>
-              </div>
-              <button type="button" onclick="switchTab('prepartido')"
-                class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
-                🔄 Cambio / Banco
-              </button>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              ${rosterToUse.map(p => {
-                const isSel = p.id === selectedLivePlayerId;
-                return `
-                  <button type="button" onclick="selectLivePlayer('${p.id}')"
-                    class="tap-btn p-3 rounded-2xl border text-left transition ${isSel
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/20'
-                      : 'bg-slate-950 text-white border-slate-800 hover:border-slate-700'}">
-                    <div class="flex items-center justify-between text-xs font-black">
-                      <span>#${p.number}</span>
-                      <span class="text-[10px] uppercase opacity-80">${escapeHtml(p.role)}</span>
-                    </div>
-                    <div class="text-xs sm:text-sm font-extrabold truncate mt-1">${escapeHtml(p.name)}</div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <!-- Paso 2: Fundamentos Tácticos (o Secuencia K1 encadenada) -->
-          <div class="lg:col-span-7 bg-slate-900 border ${isK1Mode ? 'border-emerald-500/60 shadow-lg shadow-emerald-500/10' : 'border-slate-800'} rounded-3xl p-4 sm:p-5 space-y-4">
-            ${isK1Mode && !isLiberoSelected ? `
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-                <div>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
-                    ⚡ Secuencia K1 Activa • ${tacticalChainState.receptionQuality === 'REC_PERF' ? 'Recepción ++ → Armado Perfecto' : 'Recepción + → Construcción'}
-                  </span>
-                  <h3 class="text-sm sm:text-base font-black text-white mt-1.5">
-                    Elegí el atacante a la izquierda y tocá el desenlace:
-                  </h3>
-                </div>
-                <button type="button" onclick="exitTacticalChain()"
-                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">
-                  ✕ Ver todos los fundamentos
-                </button>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                ${(attackGroup?.actions || []).map(act => `
-                  <button type="button" onclick="recordTacticalAction('${act.code}')"
-                    class="tap-btn p-4 rounded-2xl border text-left transition min-h-[72px] flex flex-col justify-center ${toneClasses[act.tone] || toneClasses.sky}">
-                    <div class="text-sm sm:text-base font-black leading-tight">${escapeHtml(act.label)}</div>
-                    <div class="text-xs opacity-85 mt-1">${escapeHtml(act.sub)}</div>
-                  </button>
-                `).join('')}
-              </div>
-            ` : `
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span class="text-[10px] font-black uppercase tracking-wider ${isLiberoSelected ? 'text-amber-400' : (isSetterSelected ? 'text-sky-400' : 'text-emerald-400')}">
-                    ${isLiberoSelected
-                      ? '🛡️ Modo Líbero Activo • Solo acciones reglamentarias (sin saque/ataque/bloqueo)'
-                      : (isSetterSelected
-                        ? '🎯 Armador Seleccionado • Sus armados y puntos de ataque suman valorización'
-                        : 'Paso 2 • Fundamento Táctico')}
-                  </span>
-                  <h3 class="text-sm sm:text-base font-black text-white">
-                    ${selectedPlayerObj ? `#${selectedPlayerObj.number} ${escapeHtml(selectedPlayerObj.name)} (${escapeHtml(selectedPlayerObj.role)})` : 'Registrá la acción del jugador seleccionado'}
-                  </h3>
-                </div>
-                ${isK1Mode ? `
-                  <button type="button" onclick="exitTacticalChain()"
-                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">
-                    ✕ Salir K1
-                  </button>
-                ` : ''}
-              </div>
-
-              ${visibleGroups.map(grp => `
-                <div class="space-y-2">
-                  <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">${escapeHtml(grp.title)}</h4>
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    ${grp.actions.map(act => `
-                      <button type="button" onclick="recordTacticalAction('${act.code}')"
-                        class="tap-btn p-3 sm:p-3.5 rounded-xl border text-left transition min-h-[54px] flex flex-col justify-center ${toneClasses[act.tone] || toneClasses.sky}">
-                        <div class="text-xs sm:text-sm font-black leading-tight">${escapeHtml(act.label)}</div>
-                        <div class="text-[10px] sm:text-[11px] opacity-80 mt-0.5">${escapeHtml(act.sub)}</div>
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-              `).join('')}
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    function selectLivePlayer(playerId) {
-      selectedLivePlayerId = playerId;
-      renderEnVivo();
-    }
-
-    function updateLiveRival(val) {
-      if (!state.liveMatch) return;
-      state.liveMatch.rival = val.trim() || 'Rival';
-      saveState();
-    }
-
-    function adjustScore(side, delta) {
-      if (!state.liveMatch) return;
-      if (side === 'us') state.liveMatch.scoreUs = Math.max(0, state.liveMatch.scoreUs + delta);
-      else state.liveMatch.scoreThem = Math.max(0, state.liveMatch.scoreThem + delta);
-      saveState();
-      renderEnVivo();
-    }
-
-    function recordTacticalAction(code) {
-      if (!state.liveMatch) return;
-      const meta = ACTION_META[code];
-      if (!meta) return;
-      const team = getActiveTeam();
-      const player = (team?.players || []).find(p => p.id === selectedLivePlayerId);
-
-      // Si el jugador seleccionado es Líbero, bloquear reglamentariamente acciones de Saque, Ataque o Bloqueo
-      if (player && normalizeText(player.role) === 'libero' && ['ACE', 'SRV_OK', 'SRV_ERR', 'ATK_PT', 'ATK_DEF', 'ATK_ERR', 'BLK_PT', 'BLK_TCH', 'BLK_ERR'].includes(code)) {
-        toast('El Líbero no realiza saque, ataque ni bloqueo reglamentariamente', 'warning');
-        return;
-      }
-
-      // Detectar armador activo en cancha para valorizar su armado cuando se concreta un punto de ataque o asistencia
-      const courtPlayers = (team?.players || []).filter(p => (team.courtIds || []).includes(p.id));
-      const activeSetter = (player && normalizeText(player.role) === 'armador')
-        ? player
-        : courtPlayers.find(p => normalizeText(p.role) === 'armador');
-
-      state.liveMatch.events.push({
-        id: uid('ev'),
-        set: state.liveMatch.currentSet,
-        playerId: player ? player.id : '',
-        playerName: player ? player.name : 'Equipo',
-        playerNumber: player ? player.number : 0,
-        setterId: (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) ? activeSetter.id : (code === 'SET_AST' && player ? player.id : ''),
-        setterName: (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) ? activeSetter.name : (code === 'SET_AST' && player ? player.name : ''),
-        code: meta.code,
-        label: meta.label,
-        group: meta.group,
-        type: meta.type,
-        scoreUsAfter: state.liveMatch.scoreUs + (meta.type === 'point_us' ? 1 : 0),
-        scoreThemAfter: state.liveMatch.scoreThem + (meta.type === 'point_them' ? 1 : 0),
-        ts: new Date().toISOString()
-      });
-
-      if (meta.type === 'point_us') state.liveMatch.scoreUs++;
-      else if (meta.type === 'point_them') state.liveMatch.scoreThem++;
-
-      // Encadenamiento táctico K1: tras Recepción ++ o +, pasa automáticamente a Ataque + Error de Armado
-      if (code === 'REC_PERF' || code === 'REC_OK') {
-        tacticalChainState = {
-          mode: 'K1_ATTACK',
-          receptionQuality: code,
-          receiverName: player ? player.name : 'Receptor'
-        };
-        const firstAttacker = (team?.players || []).find(p =>
-          (team.courtIds || []).includes(p.id) && p.id !== selectedLivePlayerId && normalizeText(p.role) !== 'libero' && normalizeText(p.role) !== 'armador'
-        );
-        if (firstAttacker) selectedLivePlayerId = firstAttacker.id;
-      } else {
-        tacticalChainState = null;
-      }
-
-      saveState();
-      renderEnVivo();
-      if (code === 'REC_PERF' || code === 'REC_OK') {
-        toast(`${meta.label} → Armado listo: seleccioná atacante y definición`, 'info');
-      } else if (code === 'ATK_PT' && activeSetter && activeSetter.id !== player?.id) {
-        toast(`#${player?.number} Punto de Ataque (+1 Armado valorizado a #${activeSetter.number} ${activeSetter.name})`, 'success');
-      } else {
-        toast(`${player ? '#' + player.number + ' ' : ''}${meta.label}`, meta.type === 'point_them' ? 'warning' : 'success');
-      }
-    }
-
-    function undoLastLiveEvent() {
-      if (!state.liveMatch || state.liveMatch.events.length === 0) {
-        toast('No hay acciones para deshacer', 'info');
-        return;
-      }
-      const last = state.liveMatch.events.pop();
-      if (last.type === 'point_us') state.liveMatch.scoreUs = Math.max(0, state.liveMatch.scoreUs - 1);
-      else if (last.type === 'point_them') state.liveMatch.scoreThem = Math.max(0, state.liveMatch.scoreThem - 1);
-      tacticalChainState = null;
-      saveState();
-      renderEnVivo();
-      toast('Última acción deshecha', 'info');
-    }
-
-    function closeCurrentSet() {
-      const m = state.liveMatch;
-      if (!m) return;
-      if (m.scoreUs === 0 && m.scoreThem === 0) {
-        toast('El set actual está 0 - 0', 'warning');
-        return;
-      }
-      m.setsHistory.push({ set: m.currentSet, us: m.scoreUs, them: m.scoreThem });
-      if (m.scoreUs > m.scoreThem) m.setsUs++;
-      else if (m.scoreThem > m.scoreUs) m.setsThem++;
-
-      m.currentSet++;
-      m.scoreUs = 0;
-      m.scoreThem = 0;
-      saveState();
-      renderEnVivo();
-      toast(`Set cerrado. Comienza Set ${m.currentSet}`, 'success');
-    }
-
-    // ==================== GUARDAR PARTIDO (PREGUNTA DE FINALIZACIÓN) ====================
-    function openSaveMatchPrompt() {
-      const m = state.liveMatch;
-      if (!m) return;
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
-            <h3 class="text-lg font-black text-white">🏁 ¿Finalizó el encuentro?</h3>
-            <p class="text-xs text-slate-400 leading-relaxed">
-              Elegí cómo querés guardar <strong>${escapeHtml(m.teamName)} vs ${escapeHtml(m.rival)}</strong> para mantener todo el encuentro como un único registro en Biblioteca:
-            </p>
-            <div class="space-y-2.5">
-              <button type="button" onclick="commitSaveLiveMatch(false)"
-                class="w-full p-3.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-left">
-                <div class="text-xs font-black text-sky-300">💾 Guardar parcial y seguir jugando</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">Actualiza este mismo registro en Biblioteca sin reiniciar el marcador.</div>
-              </button>
-              <button type="button" onclick="commitSaveLiveMatch(true)"
-                class="w-full p-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-left">
-                <div class="text-xs font-black">🏁 Sí, finalizó el encuentro</div>
-                <div class="text-[11px] font-semibold opacity-85 mt-0.5">Consolida todos los sets en un registro único y limpia el tablero.</div>
-              </button>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function commitSaveLiveMatch(isFinished) {
-      const m = state.liveMatch;
-      if (!m) return;
-      const team = getActiveTeam();
-
-      const snapshot = JSON.parse(JSON.stringify(m));
-      if (isFinished && (snapshot.scoreUs > 0 || snapshot.scoreThem > 0)) {
-        snapshot.setsHistory.push({ set: snapshot.currentSet, us: snapshot.scoreUs, them: snapshot.scoreThem });
-        if (snapshot.scoreUs > snapshot.scoreThem) snapshot.setsUs++;
-        else if (snapshot.scoreThem > snapshot.scoreUs) snapshot.setsThem++;
-        snapshot.scoreUs = 0;
-        snapshot.scoreThem = 0;
-      }
-      snapshot.finished = isFinished;
-      snapshot.savedAt = new Date().toISOString();
-
-      const existingIdx = state.archivedMatches.findIndex(item => item.id === snapshot.id);
-      if (existingIdx !== -1) state.archivedMatches[existingIdx] = snapshot;
-      else state.archivedMatches.unshift(snapshot);
-
-      if (isFinished) {
-        state.liveMatch = createEmptyLiveMatch(team, state.activeTournamentId, 'Rival');
-      }
-
-      saveState();
-      closeModal();
-      renderEnVivo();
-      toast(isFinished ? 'Encuentro finalizado y guardado en Biblioteca' : 'Progreso del partido guardado en Biblioteca', 'success');
-    }
-
-    // ==================== VISTA 4: RENDIMIENTO ====================
-    function renderRendimiento() {
-      const container = document.getElementById('view-rendimiento');
-      if (!container) return;
-
-      const allMatches = [...state.archivedMatches];
-      if (state.liveMatch && state.liveMatch.events && state.liveMatch.events.length > 0) {
-        allMatches.unshift({ ...state.liveMatch, isLive: true });
-      }
-
-      const filteredMatches = allMatches.filter(m => {
-        if (statsFilterTeamId !== 'ALL' && m.teamId !== statsFilterTeamId) return false;
-        if (statsFilterTournamentId !== 'ALL' && m.tournamentId !== statsFilterTournamentId) return false;
-        return true;
-      });
-
-      const playerStats = {};
-      const ensurePlayerRow = (id, name, number) => {
-        const key = id || name;
-        if (!playerStats[key]) {
-          playerStats[key] = {
-            playerId: id,
-            name: name || 'Jugador',
-            number: number || 0,
-            points: 0,
-            errors: 0,
-            actions: 0,
-            aces: 0,
-            attacks: 0,
-            blocks: 0,
-            setterAssists: 0
-          };
-        }
-        return playerStats[key];
-      };
-
-      filteredMatches.forEach(m => {
-        (m.events || []).forEach(ev => {
-          const st = ensurePlayerRow(ev.playerId, ev.playerName, ev.playerNumber);
-          st.actions++;
-          if (ev.type === 'point_us') st.points++;
-          if (ev.type === 'point_them') st.errors++;
-          if (ev.code === 'ACE') st.aces++;
-          if (ev.code === 'ATK_PT') st.attacks++;
-          if (ev.code === 'BLK_PT') st.blocks++;
-          if (ev.code === 'SET_AST') st.setterAssists++;
-
-          // Valorizar punto de armado al armador involucrado en la jugada
-          if (ev.setterId && ev.code !== 'SET_AST') {
-            const setterRow = ensurePlayerRow(ev.setterId, ev.setterName, 0);
-            setterRow.setterAssists++;
+        t.players.forEach(p => {
+          if (!existingIds.has(p.id) && !pool.some(item => item.player.id === p.id)) {
+            pool.push({ player: p, fromTeam: t.name });
           }
         });
       });
 
-      const rows = Object.values(playerStats).sort((a, b) =>
-        ((b.points + b.setterAssists) - b.errors) - ((a.points + a.setterAssists) - a.errors)
-      );
-
-      container.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 class="text-lg sm:text-xl font-black text-white">📊 Rendimiento Individual y Colectivo</h2>
-              <p class="text-xs text-slate-400">Consolidado de ${filteredMatches.length} partido(s).</p>
+      const listEl = document.getElementById('padron-list');
+      if (!pool.length) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400">No hay jugadores adicionales en otros planteles para importar.</p>';
+      } else {
+        listEl.innerHTML = pool.map(({ player, fromTeam }) => `
+          <div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white truncate">#${player.number} • ${player.name}</div>
+              <div class="text-[11px] text-slate-400 truncate">${player.position} • Desde ${fromTeam}</div>
             </div>
-            <button type="button" onclick="exportStatsCSV()"
-              class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-extrabold">
-              ⬇️ Exportar CSV
+            <button type="button" onclick="importFromPadron('${player.id}')" class="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-xs shrink-0">
+              + Sumar
             </button>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <select onchange="statsFilterTeamId=this.value; renderRendimiento()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
-              <option value="ALL">Todos los planteles</option>
-              ${state.teams.map(t => `<option value="${t.id}" ${statsFilterTeamId === t.id ? 'selected' : ''}>${escapeHtml(t.name)} • ${escapeHtml(t.category)} (${escapeHtml(t.season)})</option>`).join('')}
-            </select>
-            <select onchange="statsFilterTournamentId=this.value; renderRendimiento()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
-              <option value="ALL">Todos los torneos</option>
-              ${state.tournaments.map(tr => `<option value="${tr.id}" ${statsFilterTournamentId === tr.id ? 'selected' : ''}>${escapeHtml(tr.name)} (${escapeHtml(tr.season)})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                  <th class="py-2.5 px-2">Jugador</th>
-                  <th class="py-2.5 px-2 text-center">Pts</th>
-                  <th class="py-2.5 px-2 text-center" title="Puntos de armado / asistencias valorizadas">Arm. Pts</th>
-                  <th class="py-2.5 px-2 text-center">Err</th>
-                  <th class="py-2.5 px-2 text-center">Balance</th>
-                  <th class="py-2.5 px-2 text-center">Aces</th>
-                  <th class="py-2.5 px-2 text-center">Ataques</th>
-                  <th class="py-2.5 px-2 text-center">Bloqueos</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800/60">
-                ${rows.length === 0 ? `
-                  <tr><td colspan="8" class="py-8 text-center text-slate-500">No hay acciones registradas para este filtro.</td></tr>
-                ` : rows.map(r => {
-                  const totalBalance = (r.points + r.setterAssists) - r.errors;
-                  return `
-                  <tr class="hover:bg-slate-950/60">
-                    <td class="py-2.5 px-2 font-bold text-white">${r.number ? `#${r.number} ` : ''}${escapeHtml(r.name)}</td>
-                    <td class="py-2.5 px-2 text-center font-black text-emerald-400">${r.points}</td>
-                    <td class="py-2.5 px-2 text-center font-black text-amber-300">${r.setterAssists}</td>
-                    <td class="py-2.5 px-2 text-center font-black text-rose-400">${r.errors}</td>
-                    <td class="py-2.5 px-2 text-center font-black text-sky-300">${totalBalance > 0 ? '+' : ''}${totalBalance}</td>
-                    <td class="py-2.5 px-2 text-center text-slate-300">${r.aces}</td>
-                    <td class="py-2.5 px-2 text-center text-slate-300">${r.attacks}</td>
-                    <td class="py-2.5 px-2 text-center text-slate-300">${r.blocks}</td>
-                  </tr>
-                `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
+        `).join('');
+      }
+      document.getElementById('padron-modal').classList.remove('hidden');
     }
 
-    function exportStatsCSV() {
-      toast('CSV generado', 'success');
+    function closePadronModal() {
+      document.getElementById('padron-modal').classList.add('hidden');
     }
 
-    // ==================== VISTA 5: BIBLIOTECA Y PLANILLAS ====================
-    function renderBiblioteca() {
-      const container = document.getElementById('view-biblioteca');
-      if (!container) return;
+    function importFromPadron(playerId) {
+      const activeTeam = getActiveTeam();
+      if (!activeTeam) return;
+      let found = null;
+      for (const t of state.teams) {
+        const p = t.players.find(pl => pl.id === playerId);
+        if (p) {
+          found = p;
+          break;
+        }
+      }
+      if (!found) return;
+      if (activeTeam.players.some(pl => pl.id === found.id)) return;
 
-      const filtered = state.archivedMatches.filter(m => {
-        if (libraryFilterTeamId !== 'ALL' && m.teamId !== libraryFilterTeamId) return false;
-        if (libraryFilterTournamentId !== 'ALL' && m.tournamentId !== libraryFilterTournamentId) return false;
-        return true;
+      activeTeam.players.push({ ...found });
+      saveState();
+      renderAll();
+      openPadronModal();
+      showToast(`${found.name} sumado conservando su ID histórico`);
+    }
+
+    function saveUserFromForm(ev) {
+      ev.preventDefault();
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') return;
+
+      const editId = document.getElementById('edit-user-id').value;
+      const username = (document.getElementById('form-username').value || '').trim();
+      const password = (document.getElementById('form-password').value || '').trim();
+      const role = document.getElementById('form-role').value;
+
+      if (!username || !password) {
+        showToast('Completá usuario y contraseña.');
+        return;
+      }
+
+      if (editId) {
+        const target = users.find(u => u.id === editId);
+        if (target) {
+          target.username = username;
+          target.password = password;
+          target.role = role;
+          if (!Array.isArray(target.assignedTeamIds)) target.assignedTeamIds = [];
+        }
+      } else {
+        users.push({
+          id: 'u_' + Date.now(),
+          username,
+          password,
+          role,
+          assignedTeamIds: []
+        });
+      }
+
+      saveUsers();
+      resetUserForm();
+      renderAll();
+      showToast('Usuario guardado');
+    }
+
+    function editUser(userId) {
+      const u = users.find(item => item.id === userId);
+      if (!u) return;
+      document.getElementById('edit-user-id').value = u.id;
+      document.getElementById('form-username').value = u.username;
+      document.getElementById('form-password').value = u.password;
+      document.getElementById('form-role').value = u.role;
+    }
+
+    function resetUserForm() {
+      document.getElementById('edit-user-id').value = '';
+      document.getElementById('form-username').value = '';
+      document.getElementById('form-password').value = '';
+      document.getElementById('form-role').value = 'coach';
+    }
+
+    function toggleUserTeamAssignment(userId, teamId) {
+      const u = users.find(item => item.id === userId);
+      if (!u) return;
+      if (!Array.isArray(u.assignedTeamIds)) u.assignedTeamIds = [];
+      if (u.assignedTeamIds.includes(teamId)) {
+        u.assignedTeamIds = u.assignedTeamIds.filter(id => id !== teamId);
+      } else {
+        u.assignedTeamIds.push(teamId);
+      }
+      saveUsers();
+      ensureValidSelection();
+      saveState();
+      renderAll();
+    }
+
+    function toggleResetDbConfirm() {
+      document.getElementById('reset-db-box').classList.toggle('hidden');
+    }
+
+    function confirmResetDatabase(withInitialData) {
+      const currentSessionId = state.sessionUserId;
+      state = withInitialData ? createDefaultData() : {
+        sessionUserId: currentSessionId,
+        activeTab: 'inicio',
+        activeTeamId: null,
+        selectedPlayerId: null,
+        k1Mode: false,
+        previewViewport: state.previewViewport || 'full',
+        teams: [],
+        liveMatch: { setNumber: 1, ownScore: 0, oppScore: 0, stats: {} },
+        savedMatches: []
+      };
+      state.sessionUserId = currentSessionId;
+      saveState();
+      renderAll();
+      showToast(withInitialData ? 'Base reiniciada con datos iniciales' : 'Base de datos vaciada desde cero');
+    }
+
+    function renderAll() {
+      const user = getCurrentUser();
+      const loginView = document.getElementById('login-view');
+      const workspace = document.getElementById('app-workspace');
+      const statusBar = document.getElementById('session-status-bar');
+
+      setPreviewViewport(state.previewViewport || 'full', true);
+
+      if (!user) {
+        loginView.classList.remove('hidden');
+        workspace.classList.add('hidden');
+        if (statusBar) statusBar.textContent = 'Sesión cerrada • Ingresá con tu usuario y contraseña';
+        return;
+      }
+
+      loginView.classList.add('hidden');
+      workspace.classList.remove('hidden');
+      ensureValidSelection();
+
+      const team = getActiveTeam();
+      if (statusBar) statusBar.textContent = `Usuario: ${user.username} (${user.role === 'admin' ? 'Admin' : 'Cuerpo Técnico'})`;
+      document.getElementById('active-user-label').textContent = `Conectado como ${user.username} • ${user.role === 'admin' ? 'Administrador' : 'Cuerpo Técnico'}`;
+      document.getElementById('active-team-title').textContent = team ? team.name : 'Sin plantel asignado o seleccionado';
+
+      // Pestañas
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isCurrent = btn.textContent.toLowerCase().includes(state.activeTab);
+        btn.className = isCurrent
+          ? 'tab-btn px-3 py-2 rounded-2xl text-xs font-extrabold bg-emerald-500 text-slate-950 cursor-pointer'
+          : 'tab-btn px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer';
       });
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+      const activePanel = document.getElementById('tab-' + state.activeTab);
+      if (activePanel) activePanel.classList.remove('hidden');
 
-      container.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
-          <div>
-            <h2 class="text-lg sm:text-xl font-black text-white">📚 Biblioteca de Partidos Archivados</h2>
-            <p class="text-xs text-slate-400">Abrí cualquier encuentro para revisar parciales por set, MVP y planilla individual.</p>
-          </div>
+      // Planteles visibles
+      const visibleTeams = getVisibleTeams();
+      const teamsGrid = document.getElementById('team-cards-grid');
+      if (!visibleTeams.length) {
+        teamsGrid.innerHTML = '<p class="text-xs text-slate-400">No hay planteles disponibles para tu usuario todavía.</p>';
+      } else {
+        teamsGrid.innerHTML = visibleTeams.map(t => {
+          const selected = t.id === state.activeTeamId;
+          return `
+            <button type="button" onclick="selectTeam('${t.id}')" class="text-left p-3.5 rounded-2xl border transition cursor-pointer ${
+              selected ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+            }">
+              <div class="text-xs font-extrabold text-white">${t.name}</div>
+              <div class="text-[11px] text-slate-400 mt-1">${t.players.length} jugadores • Año ${t.year}</div>
+            </button>
+          `;
+        }).join('');
+      }
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <select onchange="libraryFilterTeamId=this.value; renderBiblioteca()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
-              <option value="ALL">Todos los planteles</option>
-              ${state.teams.map(t => `<option value="${t.id}" ${libraryFilterTeamId === t.id ? 'selected' : ''}>${escapeHtml(t.name)} • ${escapeHtml(t.category)} (${escapeHtml(t.season)})</option>`).join('')}
-            </select>
-            <select onchange="libraryFilterTournamentId=this.value; renderBiblioteca()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
-              <option value="ALL">Todos los torneos</option>
-              ${state.tournaments.map(tr => `<option value="${tr.id}" ${libraryFilterTournamentId === tr.id ? 'selected' : ''}>${escapeHtml(tr.name)} (${escapeHtml(tr.season)})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="space-y-3">
-            ${filtered.length === 0 ? `
-              <div class="text-center py-8 text-xs text-slate-400 border border-dashed border-slate-800 rounded-2xl">
-                No hay partidos guardados en la Biblioteca todavía.
+      // Panel Admin
+      const adminPanel = document.getElementById('admin-panel');
+      if (user.role === 'admin') {
+        adminPanel.classList.remove('hidden');
+        const usersList = document.getElementById('users-list');
+        usersList.innerHTML = users.map(u => {
+          const assignedSet = new Set(u.assignedTeamIds || []);
+          return `
+            <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-extrabold text-white">${u.username}</span>
+                  <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    u.role === 'admin' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300'
+                  }">${u.role === 'admin' ? 'ADMIN' : 'CUERPO TÉCNICO'}</span>
+                </div>
+                <button type="button" onclick="editUser('${u.id}')" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+                  Editar
+                </button>
               </div>
-            ` : filtered.map(m => {
-              const tour = state.tournaments.find(t => t.id === m.tournamentId);
-              const setsStr = (m.setsHistory || []).map(s => `${s.us}-${s.them}`).join(' | ');
-              return `
-                <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-xs font-black text-emerald-400">${escapeHtml(m.date)}</span>
-                      <span class="text-xs font-black text-white">${escapeHtml(m.teamName)} (${escapeHtml(m.teamCategory)}) vs ${escapeHtml(m.rival)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-800 text-slate-200">Sets: ${m.setsUs} - ${m.setsThem}</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400">
-                      ${tour ? `🏆 ${escapeHtml(tour.name)} (${escapeHtml(tour.season)}) • ` : ''}
-                      Parciales: ${setsStr || 'En curso'} • ${(m.events || []).length} jugadas
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-2 self-end sm:self-center">
-                    <button type="button" onclick="openMatchDetailModal('${m.id}')"
-                      class="tap-btn px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-extrabold">
-                      📊 Ver Planilla / Detalle
-                    </button>
-                    <button type="button" onclick="deleteArchivedMatch('${m.id}')"
-                      class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold">
-                      🗑️
-                    </button>
+              ${u.role === 'coach' ? `
+                <div>
+                  <div class="text-[11px] text-slate-400 mb-1.5">Planteles asignados al profe:</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${state.teams.map(t => {
+                      const checked = assignedSet.has(t.id);
+                      return `
+                        <button type="button" onclick="toggleUserTeamAssignment('${u.id}', '${t.id}')" class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                          checked ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-400'
+                        }">
+                          ${checked ? '✓ ' : '+ '}${t.name}
+                        </button>
+                      `;
+                    }).join('')}
                   </div>
                 </div>
-              `;
-            }).join('')}
+              ` : '<div class="text-[11px] text-slate-500">Acceso completo a todos los planteles del club.</div>'}
+            </div>
+          `;
+        }).join('');
+      } else {
+        adminPanel.classList.add('hidden');
+      }
+
+      // Prepartido roster
+      const rosterEl = document.getElementById('roster-list');
+      if (!team || !team.players.length) {
+        rosterEl.innerHTML = '<p class="text-xs text-slate-400">Sin jugadores en este plantel.</p>';
+      } else {
+        rosterEl.innerHTML = team.players.map(p => `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold text-white">#${p.number} • ${p.name}</div>
+              <div class="text-[11px] text-slate-400">${p.position}</div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-500">${p.id}</span>
           </div>
-        </div>
-      `;
+        `).join('');
+      }
+
+      renderLiveMatch();
     }
 
-    function openMatchDetailModal(matchId, selectedSet = 'ALL') {
-      const m = state.archivedMatches.find(item => item.id === matchId);
-      if (!m) return;
+    function renderLiveMatch() {
+      document.getElementById('score-own').textContent = state.liveMatch.ownScore;
+      document.getElementById('score-opp').textContent = state.liveMatch.oppScore;
+      document.getElementById('live-match-header').textContent = `Set ${state.liveMatch.setNumber} • Marcador en Vivo`;
 
-      const events = (m.events || []).filter(e => selectedSet === 'ALL' || String(e.set) === String(selectedSet));
-      const byPlayer = {};
-      events.forEach(ev => {
-        const k = ev.playerId || ev.playerName;
-        if (!byPlayer[k]) byPlayer[k] = { name: ev.playerName, number: ev.playerNumber, pts: 0, errs: 0, total: 0 };
-        byPlayer[k].total++;
-        if (ev.type === 'point_us') byPlayer[k].pts++;
-        if (ev.type === 'point_them') byPlayer[k].errs++;
-      });
-      const rows = Object.values(byPlayer).sort((a, b) => (b.pts - b.errs) - (a.pts - a.errs));
-      const setsAvailable = Array.from(new Set((m.events || []).map(e => e.set))).sort((a, b) => a - b);
+      const player = getSelectedPlayer();
+      const banner = document.getElementById('selected-player-banner');
+      const k1Badge = document.getElementById('k1-badge');
+      const actionsGrid = document.getElementById('actions-grid');
 
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-800">
-              <div>
-                <span class="text-[11px] font-black uppercase text-emerald-400">${escapeHtml(m.date)} • Sets ${m.setsUs} - ${m.setsThem}</span>
-                <h3 class="text-lg sm:text-xl font-black text-white">${escapeHtml(m.teamName)} (${escapeHtml(m.teamCategory)}) vs ${escapeHtml(m.rival)}</h3>
-              </div>
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
-            </div>
+      if (!player) {
+        banner.textContent = 'Seleccioná un jugador en Prepartido o Inicio';
+        k1Badge.classList.add('hidden');
+        actionsGrid.innerHTML = '';
+        return;
+      }
 
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="openMatchDetailModal('${m.id}', 'ALL')"
-                class="px-3 py-1 rounded-xl text-xs font-bold ${selectedSet === 'ALL' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
-                Todos los sets
-              </button>
-              ${setsAvailable.map(s => `
-                <button type="button" onclick="openMatchDetailModal('${m.id}', '${s}')"
-                  class="px-3 py-1 rounded-xl text-xs font-bold ${String(selectedSet) === String(s) ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
-                  Set ${s}
-                </button>
-              `).join('')}
-            </div>
+      const st = ensurePlayerStats(player.id);
+      banner.textContent = `#${player.number} ${player.name} (${player.position}) — Pts: ${st.pts} | Asist. Armado: ${st.setAssist}`;
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase">
-                    <th class="py-2 px-2">Jugador</th>
-                    <th class="py-2 px-2 text-center">Puntos</th>
-                    <th class="py-2 px-2 text-center">Errores</th>
-                    <th class="py-2 px-2 text-center">Balance</th>
-                    <th class="py-2 px-2 text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60">
-                  ${rows.length === 0 ? '<tr><td colspan="5" class="py-6 text-center text-slate-500">Sin acciones en este filtro.</td></tr>' : rows.map(r => `
-                    <tr>
-                      <td class="py-2 px-2 font-bold text-white">#${r.number} ${escapeHtml(r.name)}</td>
-                      <td class="py-2 px-2 text-center font-black text-emerald-400">${r.pts}</td>
-                      <td class="py-2 px-2 text-center font-black text-rose-400">${r.errs}</td>
-                      <td class="py-2 px-2 text-center font-black text-sky-300">${r.pts - r.errs}</td>
-                      <td class="py-2 px-2 text-center text-slate-300">${r.total}</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
+      const isLibero = player.position === 'LÍBERO';
+      const showK1 = !isLibero && state.k1Mode;
+      k1Badge.classList.toggle('hidden', !showK1);
+
+      let buttons = [];
+      if (isLibero) {
+        buttons = [
+          { code: 'REC_PERF', label: '✨ Recepción Perfecta (++)', cls: 'bg-emerald-500/20 border-emerald-400 text-emerald-200' },
+          { code: 'REC_OK', label: '👍 Recepción Positiva (+)', cls: 'bg-sky-500/15 border-sky-400/50 text-sky-200' },
+          { code: 'DIG', label: '🤸 Defensa / Salvada', cls: 'bg-indigo-500/15 border-indigo-400/50 text-indigo-200' },
+          { code: 'SET_PT', label: '🎯 Pase / Armado Líbero', cls: 'bg-amber-500/15 border-amber-400/50 text-amber-200' },
+          { code: 'REC_ERR', label: '💔 Error Recepción (+1 Rival)', cls: 'bg-rose-500/15 border-rose-400/50 text-rose-200' },
+          { code: 'SET_ERR', label: '⚠️ Error Toque/Armado (+1 Rival)', cls: 'bg-rose-950/60 border-rose-500/50 text-rose-300' }
+        ];
+      } else if (showK1) {
+        buttons = [
+          { code: 'ATK_PT', label: '💥 Punto de Ataque (+1)', cls: 'bg-emerald-500 text-slate-950 font-extrabold' },
+          { code: 'DIG', label: '🛡️ Ataque Defendido', cls: 'bg-slate-800 border-slate-600 text-slate-100' },
+          { code: 'ATK_ERR', label: '🚫 Error de Ataque (+1 Rival)', cls: 'bg-rose-500/20 border-rose-400 text-rose-200' },
+          { code: 'SET_ERR', label: '⚠️ Error de Armado (+1 Rival)', cls: 'bg-amber-500/20 border-amber-400 text-amber-200' }
+        ];
+      } else {
+        buttons = [
+          { code: 'REC_PERF', label: '✨ Recepción Perfecta (++) → K1', cls: 'bg-emerald-500/20 border-emerald-400 text-emerald-200' },
+          { code: 'REC_OK', label: '👍 Recepción Positiva (+)', cls: 'bg-sky-500/15 border-sky-400/50 text-sky-200' },
+          { code: 'ATK_PT', label: '💥 Punto de Ataque (+1)', cls: 'bg-emerald-500 text-slate-950 font-extrabold' },
+          { code: 'SET_PT', label: '🎯 Armado de Punto (Asistencia)', cls: 'bg-amber-500/15 border-amber-400/50 text-amber-200' },
+          { code: 'DIG', label: '🤸 Defensa / Salvada', cls: 'bg-indigo-500/15 border-indigo-400/50 text-indigo-200' },
+          { code: 'ATK_ERR', label: '🚫 Error de Ataque (+1 Rival)', cls: 'bg-rose-500/15 border-rose-400/50 text-rose-200' },
+          { code: 'SET_ERR', label: '⚠️ Error de Armado (+1 Rival)', cls: 'bg-rose-950/60 border-rose-500/50 text-rose-300' },
+          { code: 'REC_ERR', label: '💔 Error Recepción (+1 Rival)', cls: 'bg-rose-950/60 border-rose-500/50 text-rose-300' }
+        ];
+      }
+
+      actionsGrid.innerHTML = buttons.map(b => `
+        <button type="button" onclick="registerAction('${b.code}')" class="min-h-[52px] px-3.5 py-3 rounded-2xl border text-left text-xs sm:text-sm font-bold transition cursor-pointer ${b.cls}">
+          ${b.label}
+        </button>
+      `).join('');
     }
 
-    function deleteArchivedMatch(matchId) {
-      state.archivedMatches = state.archivedMatches.filter(m => m.id !== matchId);
-      saveState();
-      renderBiblioteca();
-      toast('Partido eliminado de la Biblioteca', 'info');
-    }
-
-    // ==================== CONFIGURACIÓN NUBE Y RESPALDO ====================
-    function openCloudConfigModal() {
-      const root = document.getElementById('modal-root');
-      root.innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-lg font-black text-white">⚙️ Configuración Nube y Respaldo JSON</h3>
-              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300">✕</button>
-            </div>
-            <div class="space-y-3 text-xs">
-              <div>
-                <label class="block font-bold text-slate-400 mb-1">Supabase URL</label>
-                <input id="cfg-supa-url" type="text" value="${escapeHtml(state.cloudConfig.url || '')}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-400 mb-1">Supabase Anon Key</label>
-                <input id="cfg-supa-key" type="text" value="${escapeHtml(state.cloudConfig.anonKey || '')}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
-              <button type="button" onclick="downloadBackupJSON()"
-                class="px-3.5 py-2 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/35 text-xs font-bold">
-                ⬇️ Descargar Respaldo JSON
-              </button>
-              <button type="button" onclick="saveCloudConfig()"
-                class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black">
-                Guardar Configuración
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function saveCloudConfig() {
-      state.cloudConfig.url = document.getElementById('cfg-supa-url')?.value.trim() || '';
-      state.cloudConfig.anonKey = document.getElementById('cfg-supa-key')?.value.trim() || '';
-      localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(state.cloudConfig));
-      closeModal();
-      toast('Configuración guardada', 'success');
-    }
-
-    function syncCloudManual() {
-      saveState();
-      toast('Datos sincronizados localmente y listos para nube', 'success');
-    }
-
-    function downloadBackupJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `voley_stats_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function closeModal() {
-      const root = document.getElementById('modal-root');
-      if (root) root.innerHTML = '';
-    }
-
-    // ==================== INICIALIZACIÓN ====================
-    window.addEventListener('DOMContentLoaded', () => {
+    function initApp() {
+      loadUsers();
       loadState();
-    });
+      renderAll();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp, { once: true });
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>
