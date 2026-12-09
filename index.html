@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vóley Stats Live • v1.5.7</title>
+  <title>Vóley Stats Live • v1.6.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -52,7 +52,7 @@
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.5.7
+                v1.6.0
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -186,6 +186,43 @@
 
             <!-- Listado de Usuarios + Asignación de Planteles -->
             <div id="users-list" class="space-y-3"></div>
+
+            <!-- Configuración Supabase DB (Solo Administrador) -->
+            <div class="bg-slate-900/70 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-extrabold text-cyan-300">🗄️ Conexión Supabase DB (Solo Admin)</h4>
+                  <p class="text-[11px] text-slate-400">Cargá la Project URL y la Anon / API Key para sincronizar la base en la nube</p>
+                </div>
+                <span id="supa-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                  No configurada
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="supa-url-input" class="block text-[11px] font-semibold text-slate-300 mb-1">Supabase Project URL</label>
+                  <input id="supa-url-input" type="text" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label for="supa-key-input" class="block text-[11px] font-semibold text-slate-300 mb-1">Supabase API Key (anon / public)</label>
+                  <input id="supa-key-input" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveSupabaseConfig()" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                  💾 Guardar API Key y URL
+                </button>
+                <button type="button" onclick="testSupabaseConnection()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 font-bold text-xs cursor-pointer">
+                  🔌 Probar Conexión
+                </button>
+                <button type="button" onclick="clearSupabaseConfig()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs cursor-pointer">
+                  🗑️ Borrar Credenciales
+                </button>
+              </div>
+              <p id="supa-feedback" class="text-[11px] text-slate-400"></p>
+            </div>
           </div>
         </div>
 
@@ -283,6 +320,7 @@
   <script>
     const STORAGE_KEY = 'voley_stats_live_v157_state';
     const USERS_KEY = 'voley_stats_live_v157_users';
+    const SUPA_KEY = 'voley_stats_live_v158_supabase';
 
     const DEFAULT_USERS = [
       { id: 'u_admin', username: 'admin', password: '123', role: 'admin', assignedTeamIds: [] },
@@ -335,6 +373,119 @@
 
     let users = [];
     let state = createDefaultData();
+    let supabaseConfig = { url: '', apiKey: '' };
+
+    function loadSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SUPA_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          supabaseConfig = {
+            url: (parsed.url || '').trim(),
+            apiKey: (parsed.apiKey || '').trim()
+          };
+        }
+      } catch (e) {
+        supabaseConfig = { url: '', apiKey: '' };
+      }
+    }
+
+    function saveSupabaseConfig() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('Solo el perfil Administrador puede configurar Supabase.');
+        return;
+      }
+      const urlInput = (document.getElementById('supa-url-input')?.value || '').trim().replace(/\/+$/, '');
+      const keyInput = (document.getElementById('supa-key-input')?.value || '').trim();
+
+      if (!urlInput || !keyInput) {
+        showToast('Completá la URL del proyecto y la API Key de Supabase.');
+        return;
+      }
+
+      supabaseConfig = { url: urlInput, apiKey: keyInput };
+      localStorage.setItem(SUPA_KEY, JSON.stringify(supabaseConfig));
+      renderSupabasePanel();
+      showToast('Credenciales de Supabase guardadas para el Admin');
+    }
+
+    function clearSupabaseConfig() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('Solo el perfil Administrador puede borrar credenciales de Supabase.');
+        return;
+      }
+      supabaseConfig = { url: '', apiKey: '' };
+      localStorage.removeItem(SUPA_KEY);
+      const urlEl = document.getElementById('supa-url-input');
+      const keyEl = document.getElementById('supa-key-input');
+      if (urlEl) urlEl.value = '';
+      if (keyEl) keyEl.value = '';
+      renderSupabasePanel();
+      showToast('Credenciales de Supabase eliminadas');
+    }
+
+    async function testSupabaseConnection() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('Solo el perfil Administrador puede probar la conexión.');
+        return;
+      }
+      const url = (document.getElementById('supa-url-input')?.value || supabaseConfig.url || '').trim().replace(/\/+$/, '');
+      const apiKey = (document.getElementById('supa-key-input')?.value || supabaseConfig.apiKey || '').trim();
+      const fb = document.getElementById('supa-feedback');
+
+      if (!url || !apiKey) {
+        if (fb) fb.textContent = 'Ingresá primero la URL y la API Key de Supabase.';
+        return;
+      }
+
+      if (fb) fb.textContent = 'Verificando endpoint REST de Supabase...';
+      try {
+        const res = await fetch(`${url}/rest/v1/`, {
+          method: 'GET',
+          headers: {
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`
+          }
+        });
+        if (res.ok || res.status === 404) {
+          if (fb) fb.textContent = `Conexión alcanzada con Supabase (${url}) • HTTP ${res.status}.`;
+          showToast('Conexión con Supabase verificada');
+        } else {
+          if (fb) fb.textContent = `Respuesta de Supabase: HTTP ${res.status}. Revisá la API Key.`;
+          showToast('Revisá la API Key de Supabase');
+        }
+      } catch (err) {
+        if (fb) fb.textContent = `No se pudo conectar a ${url}. Verificá la URL o red.`;
+        showToast('Error al conectar con Supabase');
+      }
+    }
+
+    function renderSupabasePanel() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') return;
+
+      const urlEl = document.getElementById('supa-url-input');
+      const keyEl = document.getElementById('supa-key-input');
+      const badge = document.getElementById('supa-status-badge');
+
+      if (urlEl && document.activeElement !== urlEl) {
+        urlEl.value = supabaseConfig.url || '';
+      }
+      if (keyEl && document.activeElement !== keyEl) {
+        keyEl.value = supabaseConfig.apiKey || '';
+      }
+
+      const configured = Boolean(supabaseConfig.url && supabaseConfig.apiKey);
+      if (badge) {
+        badge.textContent = configured ? 'API Key Cargada' : 'No configurada';
+        badge.className = configured
+          ? 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
+    }
 
     function loadUsers() {
       try {
@@ -808,6 +959,7 @@
       const adminPanel = document.getElementById('admin-panel');
       if (user.role === 'admin') {
         adminPanel.classList.remove('hidden');
+        renderSupabasePanel();
         const usersList = document.getElementById('users-list');
         usersList.innerHTML = users.map(u => {
           const assignedSet = new Set(u.assignedTeamIds || []);
@@ -931,6 +1083,7 @@
     function initApp() {
       loadUsers();
       loadState();
+      loadSupabaseConfig();
       renderAll();
     }
 
