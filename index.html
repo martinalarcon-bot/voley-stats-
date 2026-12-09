@@ -1103,79 +1103,169 @@
       const rawText = String(textarea?.value ?? '').trim();
       const teamSelect = document.getElementById('db-player-team');
       const targetTeamId = teamSelect?.value || appState.activeTeamId || '';
-      const targetTeam = getTeamById(targetTeamId);
+      let targetTeam = getTeamById(targetTeamId);
 
       if (!rawText) {
         setBanner('Pegá al menos una línea para la carga masiva.', 'warning');
         return;
       }
 
-      const lines = rawText
+      const rawLines = rawText
         .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0 && !/^#{1,3}\s/.test(l));
+        .map((l) => l.replace(/^\s*[-•*]\s*/, '').trim())
+        .filter((l) => !/^#{1,3}\s/.test(l));
+
+      // Si el primer ítem no es un número ni parece edad/puesto, se toma como nombre de equipo
+      let startIdx = 0;
+      const firstToken = rawLines[0] || '';
+      const isAgeToken = (tok) => /^\d{1,2}\s*años?$/i.test(String(tok || '').trim());
+      const isPosToken = (tok) => {
+        const u = String(tok || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return ['C', 'CEN', 'CENTRAL', 'LIB', 'LIBERO', 'ARM', 'ARMADOR', 'OP', 'OPUESTO', 'PUN', 'PUNTA'].includes(u);
+      };
+
+      if (firstToken && !/^\d+$/.test(firstToken) && !isAgeToken(firstToken) && !isPosToken(firstToken)) {
+        const teamNameCandidate = firstToken;
+        if (!targetTeam) {
+          targetTeam = (appState.teams || []).find(
+            (t) => String(t.name || '').trim().toLowerCase() === teamNameCandidate.toLowerCase()
+          ) || null;
+        }
+        startIdx = 1;
+      }
+
+      const deriveBirthDateFromAge = (ageStr) => {
+        const m = String(ageStr || '').trim().match(/^(\d{1,2})\s*años?$/i);
+        if (!m) return '';
+        const age = Number(m[1]);
+        if (!age || age < 5 || age > 90) return '';
+        const refYear = Number(targetTeam?.season) || new Date().getFullYear();
+        const birthYear = refYear - age;
+        return `${birthYear}-01-01`;
+      };
 
       let importedCount = 0;
+      let i = startIdx;
 
-      lines.forEach((lineStr) => {
-        // Soporta separadores ; | tabulador o coma (cuando no es formato YYYY-MM-DD)
-        const parts = lineStr.split(/[;|\t]|,(?=\s*(?:[^0-9]|$))/g).map((s) => s.trim());
-        const nonEmpty = parts.filter((s) => s !== '');
-        if (!nonEmpty.length) return;
+      while (i < rawLines.length) {
+        const current = rawLines[i];
 
-        let number = '';
-        let name = '';
-        let position = 'PUNTA';
-        let birthDate = '';
-
-        if (/^\d+$/.test(parts[0] || '')) {
-          number = parts[0];
-          name = (parts[1] || '').trim();
-          position = normalizePositionInput(parts[2] || 'PUNTA');
-          birthDate = normalizeBirthDateInput(parts[3] || '');
-        } else {
-          name = (parts[0] || '').trim();
-          if (/^\d+$/.test(parts[1] || '')) {
-            number = parts[1];
-            position = normalizePositionInput(parts[2] || 'PUNTA');
-            birthDate = normalizeBirthDateInput(parts[3] || '');
-          } else {
-            position = normalizePositionInput(parts[1] || 'PUNTA');
-            birthDate = normalizeBirthDateInput(parts[2] || '');
-            number = (parts[3] || '').trim();
-          }
+        // Línea vacía: avanzar
+        if (!current) {
+          i++;
+          continue;
         }
 
-        if (!name && !number) return;
-        if (!name) name = `Jugador #${number}`;
+        // Formato por bloques (ej: "1", "", "Benicio Rodriguez Sambran", "14 años")
+        if (/^\d+$/.test(current)) {
+          const number = current;
+          i++;
+          while (i < rawLines.length && !rawLines[i]) i++;
+          const name = (rawLines[i] || '').trim();
+          i++;
 
-        const existing = appState.playersDb.find(
-          (p) => String(p.name || '').trim().toLowerCase() === name.toLowerCase()
-        );
+          let position = 'PUNTA';
+          let birthDate = '';
 
-        if (existing) {
-          if (number) existing.number = number;
-          existing.position = normalizePositionInput(position || existing.position || 'PUNTA');
-          if (birthDate) existing.birthDate = birthDate;
-          if (targetTeam) {
-            existing.teamIds = Array.from(new Set([...(existing.teamIds || []), targetTeam.id]));
-            if (!existing.line || existing.line === 'ÚNICA') {
-              existing.line = targetTeam.line || 'ÚNICA';
+          // Consumir líneas siguientes del bloque hasta encontrar otra vacía o un nuevo dorsal numérico
+          while (i < rawLines.length && rawLines[i] && !/^\d+$/.test(rawLines[i])) {
+            const extra = rawLines[i].trim();
+            if (isAgeToken(extra)) {
+              birthDate = deriveBirthDateFromAge(extra);
+            } else if (isPosToken(extra)) {
+              position = normalizePositionInput(extra);
+            } else if (!name) {
+              // no-op
+            }
+            i++;
+          }
+
+          if (name) {
+            const existing = appState.playersDb.find(
+              (p) => String(p.name || '').trim().toLowerCase() === name.toLowerCase()
+            );
+            if (existing) {
+              if (number) existing.number = number;
+              if (position && position !== 'PUNTA') existing.position = position;
+              if (birthDate) existing.birthDate = birthDate;
+              if (targetTeam) {
+                existing.teamIds = Array.from(new Set([...(existing.teamIds || []), targetTeam.id]));
+                if (!existing.line || existing.line === 'ÚNICA') existing.line = targetTeam.line || 'ÚNICA';
+              }
+            } else {
+              appState.playersDb.push({
+                id: uid('ply'),
+                number,
+                name,
+                position,
+                birthDate,
+                line: targetTeam?.line || 'ÚNICA',
+                teamIds: targetTeam ? [targetTeam.id] : []
+              });
+            }
+            importedCount++;
+          }
+          continue;
+        }
+
+        // Formato de una sola línea separada por ; | tab o coma
+        const parts = current.split(/[;|\t]|,(?=\s*(?:[^0-9]|$))/g).map((s) => s.trim());
+        const nonEmpty = parts.filter((s) => s !== '');
+        if (nonEmpty.length) {
+          let number = '';
+          let name = '';
+          let position = 'PUNTA';
+          let birthDate = '';
+
+          if (/^\d+$/.test(parts[0] || '')) {
+            number = parts[0];
+            name = (parts[1] || '').trim();
+            position = isAgeToken(parts[2]) ? 'PUNTA' : normalizePositionInput(parts[2] || 'PUNTA');
+            birthDate = isAgeToken(parts[2])
+              ? deriveBirthDateFromAge(parts[2])
+              : normalizeBirthDateInput(parts[3] || '');
+          } else {
+            name = (parts[0] || '').trim();
+            if (/^\d+$/.test(parts[1] || '')) {
+              number = parts[1];
+              position = isAgeToken(parts[2]) ? 'PUNTA' : normalizePositionInput(parts[2] || 'PUNTA');
+              birthDate = isAgeToken(parts[2])
+                ? deriveBirthDateFromAge(parts[2])
+                : normalizeBirthDateInput(parts[3] || '');
+            } else {
+              position = normalizePositionInput(parts[1] || 'PUNTA');
+              birthDate = normalizeBirthDateInput(parts[2] || '');
+              number = (parts[3] || '').trim();
             }
           }
-        } else {
-          appState.playersDb.push({
-            id: uid('ply'),
-            number,
-            name,
-            position: normalizePositionInput(position),
-            birthDate,
-            line: targetTeam?.line || 'ÚNICA',
-            teamIds: targetTeam ? [targetTeam.id] : []
-          });
+
+          if (name) {
+            const existing = appState.playersDb.find(
+              (p) => String(p.name || '').trim().toLowerCase() === name.toLowerCase()
+            );
+            if (existing) {
+              if (number) existing.number = number;
+              if (position) existing.position = position;
+              if (birthDate) existing.birthDate = birthDate;
+              if (targetTeam) {
+                existing.teamIds = Array.from(new Set([...(existing.teamIds || []), targetTeam.id]));
+              }
+            } else {
+              appState.playersDb.push({
+                id: uid('ply'),
+                number,
+                name,
+                position,
+                birthDate,
+                line: targetTeam?.line || 'ÚNICA',
+                teamIds: targetTeam ? [targetTeam.id] : []
+              });
+            }
+            importedCount++;
+          }
         }
-        importedCount++;
-      });
+        i++;
+      }
 
       if (importedCount === 0) {
         setBanner('No se detectaron filas válidas para importar.', 'warning');
@@ -1185,7 +1275,7 @@
       logAudit('BULK_IMPORT_PLAYERS', `Importó ${importedCount} jugadores`);
       persistAll();
       setBanner(
-        `Se importaron ${importedCount} jugador${importedCount === 1 ? '' : 'es'} a la DB general${targetTeam ? ` y se asignaron a ${formatTeamLabel(targetTeam)}` : ''}.`,
+        `Se importaron ${importedCount} jugador${importedCount === 1 ? '' : 'es'} a la DB general${targetTeam ? ` (${formatTeamLabel(targetTeam)})` : ''}.`,
         'success'
       );
       renderApp();
