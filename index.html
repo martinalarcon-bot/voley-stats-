@@ -345,6 +345,22 @@
                 <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
               </div>
             </form>
+
+            <!-- Grilla de Planteles Creados (Temporada, Torneos y Jugadores asignados) -->
+            <div id="team-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             3. DB DE JUGADORES (PADRÓN GENERAL DEL CLUB)
+             ========================================================= -->
+        <div id="tab-padron" class="tab-panel hidden space-y-4">
+          <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-cyan-300">🧬 DB de Jugadores (Padrón del Club)</h3>
+                <p class="text-xs text-slate-400">Base centralizada de jugadores con ID histórico único</p>
+              </div>
               <div class="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto">
                 <select id="padron-sort-select" onchange="renderPadronTab()" class="px-3 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-cyan-200">
                   <option value="alpha">Orden: Alfabético (A–Z)</option>
@@ -1136,14 +1152,20 @@
     }
 
     function parseBulkPlayersText(rawText, startingNumber) {
-      const lines = String(rawText || '')
+      const cleanedLines = String(rawText || '')
         .split(/\r?\n/)
-        .map(l => l.replace(/\u00a0/g, ' ').trim())
+        .map(l => {
+          let s = l.replace(/\u00a0/g, ' ').trim();
+          // Quitar viñetas tipo "- " o "* " al inicio de la línea
+          s = s.replace(/^[-*•]+\s*/, '').trim();
+          return s;
+        })
         .filter(Boolean);
 
       const parsed = [];
       let nextNum = Number(startingNumber) || 1;
       const usedNumbers = new Set();
+      const refYear = parseInt(document.getElementById('team-year-input')?.value, 10) || new Date().getFullYear();
 
       const allocNumber = (preferred) => {
         if (preferred && Number.isInteger(preferred) && preferred >= 1 && preferred <= 99 && !usedNumbers.has(preferred)) {
@@ -1157,67 +1179,139 @@
         return chosen;
       };
 
-      lines.forEach((line, idx) => {
-        let work = line.trim();
-        let number = null;
-        let position = null;
-        let birthDate = '';
+      const ageToApproxBirthDate = (ageNum) => {
+        if (!ageNum || ageNum < 5 || ageNum > 80) return '';
+        const birthYear = refYear - ageNum;
+        return `${birthYear}-06-15`;
+      };
 
-        // Extraer fecha si aparece en cualquier parte (DD/MM/AAAA o AAAA-MM-DD)
-        const dateMatch = work.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2})\b/);
-        if (dateMatch) {
-          const normDate = normalizeDateString(dateMatch[1]);
-          if (normDate) {
-            birthDate = normDate;
-            work = work.replace(dateMatch[0], ' ').trim();
-          }
+      // Agrupar bloques donde cada nuevo dorsal (1..99) inicia un jugador,
+      // pero también soportar 1 jugador por línea si no hay dorsales separados.
+      const blocks = [];
+      let currentBlock = null;
+
+      const isStandaloneNumber = (token) => {
+        const m = token.match(/^#?(\d{1,2})[.)]?$/);
+        if (!m) return null;
+        const n = parseInt(m[1], 10);
+        return (n >= 1 && n <= 99) ? n : null;
+      };
+
+      const isAgeToken = (token) => {
+        const m = token.match(/^(\d{1,2})\s*(?:años?|a\.?)$/i);
+        if (!m) return null;
+        const a = parseInt(m[1], 10);
+        return (a >= 5 && a <= 80) ? a : null;
+      };
+
+      const hasExplicitAgeInBlock = (blk) => {
+        if (!blk) return false;
+        return blk.tokens.some(t => isAgeToken(t) !== null);
+      };
+
+      cleanedLines.forEach((line) => {
+        // Ignorar encabezado de club suelto tipo "DBANF"
+        if (/^(DBANF|CLUB|PLANTEL|LISTA)$/i.test(line) && !currentBlock) {
+          return;
         }
 
-        // Separar por delimitadores explícitos (tab, |, ;, guiones rodeados de espacios)
-        const hasExplicitSep = /\t|\s*\|\s*|\s*;\s*|\s+[-–—]\s+/.test(work);
-        let tokens = hasExplicitSep
-          ? work.split(/\t|\s*\|\s*|\s*;\s*|\s+[-–—]\s+/).map(s => s.trim()).filter(Boolean)
-          : work.split(/\s+/).map(s => s.trim()).filter(Boolean);
+        const soloNum = isStandaloneNumber(line);
+        const soloAge = isAgeToken(line);
+        const soloPos = normalizePositionToken(line);
 
-        // Detectar dorsal al inicio (ej. "#9", "9.", "9)", "09")
-        if (tokens.length > 1) {
-          const firstClean = tokens[0].replace(/^#/, '').replace(/[.)]+$/, '');
-          if (/^\d{1,2}$/.test(firstClean)) {
-            number = parseInt(firstClean, 10);
-            tokens.shift();
-          }
-        } else if (tokens.length === 1) {
-          const soloNum = tokens[0].match(/^#?(\d{1,2})[.)]?$/);
-          if (soloNum) {
-            number = parseInt(soloNum[1], 10);
-            tokens = [];
-          }
-        }
-
-        // Detectar puesto en los tokens restantes (preferentemente de derecha a izquierda)
-        const remaining = [];
-        for (let i = tokens.length - 1; i >= 0; i--) {
-          const candidatePos = normalizePositionToken(tokens[i].replace(/[\(\)\[\]]/g, ''));
-          if (!position && candidatePos) {
-            position = candidatePos;
+        // Si aparece un número suelto (1..99) que NO es edad y el bloque actual ya tiene nombre/edad (o está vacío),
+        // iniciamos un nuevo registro de jugador.
+        if (soloNum !== null && soloAge === null) {
+          if (currentBlock && (currentBlock.name || hasExplicitAgeInBlock(currentBlock))) {
+            blocks.push(currentBlock);
+            currentBlock = { number: soloNum, tokens: [], name: '' };
+          } else if (!currentBlock) {
+            currentBlock = { number: soloNum, tokens: [], name: '' };
           } else {
-            remaining.unshift(tokens[i]);
+            currentBlock.number = soloNum;
+          }
+          return;
+        }
+
+        if (!currentBlock) {
+          currentBlock = { number: null, tokens: [], name: '' };
+        }
+
+        if (soloAge !== null) {
+          currentBlock.age = soloAge;
+          currentBlock.tokens.push(line);
+          return;
+        }
+
+        if (soloPos !== null) {
+          currentBlock.position = soloPos;
+          return;
+        }
+
+        // Si la línea trae múltiples datos juntos (ej: "1 Benicio Rodriguez Sambran 14 años")
+        let work = line;
+        const inlineAge = work.match(/\b(\d{1,2})\s*(?:años?|a\.)\b/i);
+        if (inlineAge) {
+          const aVal = parseInt(inlineAge[1], 10);
+          if (aVal >= 5 && aVal <= 80) {
+            currentBlock.age = aVal;
+            work = work.replace(inlineAge[0], ' ').trim();
           }
         }
 
-        let name = remaining.join(' ').replace(/^[,:\-–—]+|[,:\-–—]+$/g, '').trim();
-        if (!name && number) {
-          name = `Jugador #${number}`;
+        const inlineDate = work.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2})\b/);
+        if (inlineDate) {
+          const normD = normalizeDateString(inlineDate[1]);
+          if (normD) {
+            currentBlock.birthDate = normD;
+            work = work.replace(inlineDate[0], ' ').trim();
+          }
         }
-        if (!name) return;
 
-        const finalNumber = allocNumber(number);
+        const parts = work.split(/\t|\s*\|\s*|\s*;\s*|\s+/).map(s => s.trim()).filter(Boolean);
+        if (parts.length > 1 && currentBlock.number === null) {
+          const firstN = isStandaloneNumber(parts[0]);
+          if (firstN !== null) {
+            currentBlock.number = firstN;
+            parts.shift();
+          }
+        }
+
+        const filteredNameParts = [];
+        parts.forEach(pt => {
+          const pPos = normalizePositionToken(pt.replace(/[\(\)\[\]]/g, ''));
+          if (pPos && !currentBlock.position) {
+            currentBlock.position = pPos;
+          } else {
+            filteredNameParts.push(pt);
+          }
+        });
+
+        const chunkName = filteredNameParts.join(' ').trim();
+        if (chunkName) {
+          currentBlock.name = currentBlock.name ? `${currentBlock.name} ${chunkName}`.trim() : chunkName;
+          currentBlock.tokens.push(chunkName);
+        }
+      });
+
+      if (currentBlock && (currentBlock.name || currentBlock.number !== null || currentBlock.age)) {
+        blocks.push(currentBlock);
+      }
+
+      blocks.forEach((blk, idx) => {
+        const finalName = (blk.name || '').trim() || `Jugador #${blk.number || (idx + 1)}`;
+        const finalNumber = allocNumber(blk.number);
+        const finalAge = blk.age || null;
+        const finalBirth = blk.birthDate || (finalAge ? ageToApproxBirthDate(finalAge) : '');
+        const finalPos = blk.position || 'PUNTA';
+
         parsed.push({
           id: 'p_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 10000),
-          name,
+          name: finalName,
           number: finalNumber,
-          position: position || 'PUNTA',
-          birthDate
+          position: finalPos,
+          age: finalAge,
+          birthDate: finalBirth
         });
       });
 
@@ -1240,12 +1334,12 @@
         prev.innerHTML = '<div class="text-amber-300">No se detectaron líneas válidas todavía.</div>';
         return;
       }
-      const sample = items.slice(0, 6).map(it =>
-        `<span class="inline-block px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 mr-1 mb-1">#${it.number} <strong>${it.name}</strong> (${it.position}${it.birthDate ? ' • ' + it.birthDate : ''})</span>`
+      const sample = items.slice(0, 8).map(it =>
+        `<span class="inline-block px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 mr-1 mb-1">#${it.number} <strong>${it.name}</strong> (${it.position}${it.age ? ' • ' + it.age + ' años' : ''}${it.birthDate ? ' • Nac. aprox: ' + it.birthDate : ''})</span>`
       ).join('');
       prev.innerHTML = `
         <div class="font-extrabold">✓ Detectados ${items.length} jugador(es) listos para cargar:</div>
-        <div class="flex flex-wrap">${sample}${items.length > 6 ? `<span class="text-slate-400 text-[10px] self-center">+${items.length - 6} más</span>` : ''}</div>
+        <div class="flex flex-wrap">${sample}${items.length > 8 ? `<span class="text-slate-400 text-[10px] self-center">+${items.length - 8} más</span>` : ''}</div>
       `;
     }
 
