@@ -4,7 +4,7 @@
   <!-- Metadatos esenciales para vista responsiva y codificación UTF-8 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.4)</title>
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.5)</title>
   <!-- Tailwind CSS vía CDN para diseño moderno y adaptable -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -71,10 +71,11 @@
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
-    const STORAGE_KEY = 'voley_stats_live_v1_8_4_state';
-    const USERS_KEY = 'voley_stats_live_v1_8_4_users';
-    const SESSION_KEY = 'voley_stats_live_v1_8_4_session';
-    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_4_supabase';
+    const STORAGE_KEY = 'voley_stats_live_v1_8_5_state';
+    const USERS_KEY = 'voley_stats_live_v1_8_5_users';
+    const SESSION_KEY = 'voley_stats_live_v1_8_5_session';
+    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_5_supabase';
+    const APP_VERSION = 'v1.8.5';
 
     const CATEGORIES = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera'];
     const POSITIONS = ['ARMADOR', 'OPUESTO', 'PUNTA', 'CENTRAL', 'LÍBERO'];
@@ -1804,6 +1805,68 @@
     }
 
     /**
+     * Inicia el partido en vivo a partir de la formación inicial (Z1-Z6)
+     * y el formato Bo3/Bo5 configurados en Prepartido.
+     */
+    function startLiveMatchFromPrepartido() {
+      const team = getActiveTeam();
+      if (!team) {
+        showToast('Primero seleccioná un plantel.', 'amber');
+        return;
+      }
+
+      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
+      const lu = team.lineup || {};
+      const bestOf = resolveBestOf(team, tor, lu.bestOf || appState.liveMatch?.bestOf || 3);
+
+      const court = {
+        z4: lu.z4 || '',
+        z3: lu.z3 || '',
+        z2: lu.z2 || '',
+        z5: lu.z5 || '',
+        z6: lu.z6 || '',
+        z1: lu.z1 || '',
+      };
+
+      const filledCount = Object.values(court).filter(Boolean).length;
+      if (filledCount < 6) {
+        showToast(`Asignaste ${filledCount}/6 posiciones en cancha (podés completarlas o continuar).`, 'amber');
+      }
+
+      const prevOpponent = appState.liveMatch?.opponent || '';
+      const prevDate = appState.liveMatch?.date || new Date().toISOString().slice(0, 10);
+
+      appState.liveMatch = {
+        ...buildDefaultSeed().state.liveMatch,
+        active: true,
+        opponent: prevOpponent,
+        date: prevDate,
+        bestOf,
+        currentSet: 1,
+        setsWonUs: 0,
+        setsWonOpp: 0,
+        scoreUs: 0,
+        scoreOpp: 0,
+        setsHistory: [],
+        servingTeam: 'us',
+        lastPointWinner: 'us',
+        consecutiveServes: 0,
+        serverPlayerId: court.z1 || '',
+        selectedCourtZone: 'z1',
+        doubleChangeAppliedThisSet: false,
+        court,
+        activeLiberoRole: lu.activeLiberoRole || 'rec',
+        playerStats: {},
+        undoStack: [],
+      };
+
+      appState.activeTab = 'vivo';
+      persistAll();
+      showToast('Partido en vivo iniciado con tu formación Z1–Z6.', 'emerald');
+      renderApp();
+    }
+
+    /**
      * Renderiza la pestaña 3. Prepartido: convocatoria entera sin scroll interno,
      * botón "💾 Guardar cambios", formación inicial (Z1–Z6), Doble Cambio y formato Bo3 / Bo5.
      */
@@ -1858,20 +1921,8 @@
               </div>
 
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
-                  Formato de Sets ${isFmv ? '(Regla Automática FMV)' : '(Definir para este torneo)'}
-                </label>
-                ${
-                  isFmv
-                    ? `<div class="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-xs font-extrabold text-amber-200">
-                        Al mejor de ${effectiveBestOf} sets (${esc(team.category)} FMV)
-                      </div>`
-                    : `<select onchange="team.lineup = team.lineup || {}; team.lineup.bestOf = Number(this.value); appState.liveMatch.bestOf = Number(this.value); persistAll(); renderApp();"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-bold text-white">
-                        <option value="3" ${effectiveBestOf === 3 ? 'selected' : ''}>Al mejor de 3 sets (Bo3)</option>
-                        <option value="5" ${effectiveBestOf === 5 ? 'selected' : ''}>Al mejor de 5 sets (Bo5)</option>
-                      </select>`
-                }
+                <h1 class="text-xl font-extrabold tracking-tight text-white">Voley Stats Live</h1>
+                <p class="text-xs text-slate-400">Planilla táctica y estadística en vivo • ${esc(APP_VERSION)}</p>
               </div>
             </div>
           </div>
