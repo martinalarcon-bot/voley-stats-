@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.8.9-publicable" />
-  <meta name="app-version" content="v1.9.7" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.7)</title>
+  <meta name="app-version" content="v1.9.9" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.9)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.9.7';
+    const APP_VERSION = 'v1.9.9';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -73,6 +73,8 @@
     let activeEquiposSubmenu = null; // null | 'club' | 'planteles' | 'pase'
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
+    let selectedLivePlayerId = null;
+    let viewportPreviewMode = 'desktop'; // 'desktop' | 'tablet' | 'mobile'
 
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -751,6 +753,48 @@
       appState.activeTab = 'inicio';
       activeEquiposSubmenu = null;
       renderApp();
+    }
+
+    function setViewportPreviewMode(mode) {
+      if (['desktop', 'tablet', 'mobile'].includes(mode)) {
+        viewportPreviewMode = mode;
+        renderApp();
+      }
+    }
+
+    function renderViewportSwitcherHtml() {
+      const modes = [
+        { id: 'mobile', label: '📱 Celular', hint: '390px' },
+        { id: 'tablet', label: '📲 Tablet', hint: '768px' },
+        { id: 'desktop', label: '💻 Notebook', hint: '100%' }
+      ];
+      return `
+        <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-black uppercase tracking-wider text-sky-300">📐 Vista Responsiva (Simulador de Pantalla)</div>
+              <div class="text-xs text-slate-400">Alterná entre Celular, Tablet y Notebook para revisar la adaptación de la interfaz.</div>
+            </div>
+            <div class="inline-flex flex-wrap gap-1.5">
+              ${modes
+                .map((m) => {
+                  const active = viewportPreviewMode === m.id;
+                  return `
+                    <button type="button" onclick="setViewportPreviewMode('${m.id}')"
+                      class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
+                        active
+                          ? 'bg-sky-500 text-slate-950 border-sky-400 shadow'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                      }">
+                      ${m.label} <span class="opacity-75 text-[10px]">(${m.hint})</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     // ==================== TU CLUB (ABM TIRAS Y TORNEOS) ====================
@@ -1476,22 +1520,22 @@
         text: `Inicio de partido contra ${opponentName} (${bestOf === 3 ? 'Al mejor de 3' : 'Al mejor de 5'}). Centrales iniciales en Z3 y Z6.`
       }];
 
-      // Antes del primer saque, el líbero ingresa por el central que está en Z3
+      // Antes del primer saque, el líbero ingresa por el central que está en posición 6 (Z6)
       const initialLiberoId = recLiberoId || defLiberoId || null;
       const initialLibero = getPlayerById(initialLiberoId);
-      const z3Player = getPlayerById(newLive.court.Z3);
-      if (initialLibero && z3Player && isCentralPlayer(z3Player) && initialLibero.id !== z3Player.id) {
-        newLive.court.Z3 = initialLibero.id;
+      const z6Player = getPlayerById(newLive.court.Z6);
+      if (initialLibero && z6Player && isCentralPlayer(z6Player) && initialLibero.id !== z6Player.id) {
+        newLive.court.Z6 = initialLibero.id;
         newLive.activeLiberoId = initialLibero.id;
-        newLive.replacedByLiberoId = z3Player.id;
+        newLive.replacedByLiberoId = z6Player.id;
         newLive.benchIds = newLive.benchIds.filter((id) => id !== initialLibero.id);
-        if (!newLive.benchIds.includes(z3Player.id)) {
-          newLive.benchIds.push(z3Player.id);
+        if (!newLive.benchIds.includes(z6Player.id)) {
+          newLive.benchIds.push(z6Player.id);
         }
         newLive.plays.unshift({
           id: uid('play'),
           setNumber: 1,
-          text: `Antes del primer saque: líbero #${initialLibero.number} ${initialLibero.name} ingresa en Z3 por central #${z3Player.number} ${z3Player.name}.`
+          text: `Antes del primer saque: líbero #${initialLibero.number} ${initialLibero.name} ingresa en Z6 por central #${z6Player.number} ${z6Player.name}.`
         });
       }
 
@@ -1555,29 +1599,41 @@
     }
 
     /**
-     * Aplica la regla: el líbero ingresa por el central que deja de sacar (al rotar desde Z1 -> Z6)
+     * Aplica la regla: el líbero entra por el central ubicado en posición 6 (Z6)
      * y sale cuando ese central vuelve a Z1 para sacar. También saca del frente si un líbero rota a Z4.
      */
-    function applyLiberoOnRotation(lm, outgoingFromZ1Id, incomingToZ1Id) {
+    function applyLiberoOnRotation(lm, _outgoingFromZ1Id, incomingToZ1Id) {
       const preferredLiberoId = lm.recLiberoId || lm.defLiberoId || null;
       const preferredLibero = getPlayerById(preferredLiberoId);
 
-      // Si quien deja Z1 (deja de sacar) es un central y tenemos líbero asignado
-      const outgoingPlayer = getPlayerById(outgoingFromZ1Id);
-      if (outgoingPlayer && isCentralPlayer(outgoingPlayer) && preferredLibero && !isLiberoPlayer(outgoingPlayer)) {
-        const newZ6Id = lm.court.Z6;
-        if (newZ6Id === outgoingPlayer.id && preferredLibero.id !== outgoingPlayer.id) {
-          lm.court.Z6 = preferredLibero.id;
-          lm.activeLiberoId = preferredLibero.id;
-          lm.replacedByLiberoId = outgoingPlayer.id;
-          if (!lm.benchIds.includes(outgoingPlayer.id)) lm.benchIds.push(outgoingPlayer.id);
-          lm.benchIds = lm.benchIds.filter((id) => id !== preferredLibero.id);
-          lm.plays.unshift({
-            id: uid('play'),
-            setNumber: lm.currentSet || 1,
-            text: `Líbero #${preferredLibero.number} ${preferredLibero.name} ingresa en Z6 por central #${outgoingPlayer.number} ${outgoingPlayer.name} que dejó el saque.`
-          });
+      // Si el jugador que queda en posición 6 (Z6) es un central y tenemos líbero asignado
+      const z6Player = getPlayerById(lm.court.Z6);
+      if (z6Player && isCentralPlayer(z6Player) && !isLiberoPlayer(z6Player) && preferredLibero && preferredLibero.id !== z6Player.id) {
+        // Si ya había un líbero activo por otro jugador, primero lo devolvemos
+        if (lm.activeLiberoId && lm.replacedByLiberoId && lm.replacedByLiberoId !== z6Player.id) {
+          const prevLib = getPlayerById(lm.activeLiberoId);
+          const prevReplaced = getPlayerById(lm.replacedByLiberoId);
+          if (prevLib && prevReplaced) {
+            for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+              if (lm.court[z] === prevLib.id) {
+                lm.court[z] = prevReplaced.id;
+              }
+            }
+            lm.benchIds = lm.benchIds.filter((id) => id !== prevReplaced.id);
+            if (!lm.benchIds.includes(prevLib.id)) lm.benchIds.push(prevLib.id);
+          }
         }
+
+        lm.court.Z6 = preferredLibero.id;
+        lm.activeLiberoId = preferredLibero.id;
+        lm.replacedByLiberoId = z6Player.id;
+        if (!lm.benchIds.includes(z6Player.id)) lm.benchIds.push(z6Player.id);
+        lm.benchIds = lm.benchIds.filter((id) => id !== preferredLibero.id);
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Líbero #${preferredLibero.number} ${preferredLibero.name} ingresa en Z6 por central #${z6Player.number} ${z6Player.name}.`
+        });
       }
 
       // Si el jugador que entra a Z1 para sacar es quien había sido reemplazado por el líbero, reingresa el central
@@ -2378,6 +2434,7 @@
         submenuBody = `
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-6">
             ${subHeader('1 • Tu Club')}
+            ${renderViewportSwitcherHtml()}
 
             <!-- ABM de Tiras -->
             <div class="space-y-3">
@@ -2991,6 +3048,11 @@
       const roster = getMatchRoster(lm);
       const courtIds = new Set(Object.values(lm.court || {}).filter(Boolean));
       const onCourtPlayers = roster.filter((p) => courtIds.has(p.id));
+      const availablePlayers = onCourtPlayers.length ? onCourtPlayers : roster;
+      if (!selectedLivePlayerId || !availablePlayers.some((p) => p.id === selectedLivePlayerId)) {
+        selectedLivePlayerId = getPlayerById(lm.court?.Z1)?.id || availablePlayers[0]?.id || null;
+      }
+      const activePlayer = getPlayerById(selectedLivePlayerId) || availablePlayers[0] || null;
       const liberos = roster.filter((p) => isLiberoPlayer(p));
 
       const zoneBox = (zKey, zLabel) => {
@@ -3108,7 +3170,7 @@
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-black uppercase tracking-wider text-white">Cancha en Rotación (Z1–Z6)</h3>
-              <span class="text-[11px] text-slate-400">El líbero entra por el central que deja de sacar; rotación automática tras punto rival</span>
+              <span class="text-[11px] text-slate-400">El líbero entra por el central en posición 6; rotación automática tras punto rival</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               ${zoneBox('Z4', 'Z4')}
@@ -3125,9 +3187,11 @@
             lm.receptionFlow?.active
               ? (() => {
                   const courtIdsArr = Object.values(lm.court || {}).filter(Boolean);
-                  const possibleAttackers = roster.filter(
-                    (p) => courtIdsArr.includes(p.id) && !isLiberoPlayer(p)
-                  );
+                  const attackingPlayers = roster.filter((p) => {
+                    if (!courtIdsArr.includes(p.id) || isLiberoPlayer(p)) return false;
+                    const pos = String(p.position || '').toUpperCase();
+                    return pos.includes('PUN') || pos.includes('OP') || pos.includes('CEN') || pos.includes('ARM') || !pos;
+                  });
                   const setter = getPlayerById(lm.receptionFlow.setterId) || findActiveSetterInCourt(lm);
                   return `
                     <div class="rounded-2xl bg-emerald-950/40 border border-emerald-400/50 p-4 space-y-3">
@@ -3137,7 +3201,7 @@
                             ⚡ Recepción PP → Armado Asumido: PERFECTO
                           </div>
                           <div class="text-xs text-slate-300">
-                            Armador asignado: <strong class="text-white">${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Sin armador detectado'}</strong>. Seleccioná atacante y opción de ataque, o marcá Error de Armado.
+                            Armador asignado: <strong class="text-white">${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Sin armador detectado'}</strong>. Solo atacantes habilitados: elegí atacante y opción de ataque, o marcá Error de Armado.
                           </div>
                         </div>
                         <button type="button" onclick="resolvePerfectSetAttack('${setter?.id || ''}', 'SET_ERROR');"
@@ -3147,31 +3211,35 @@
                       </div>
 
                       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        ${possibleAttackers
-                          .map(
-                            (atk) => `
-                            <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
-                              <div class="text-xs font-extrabold text-white">
-                                #${esc(atk.number)} ${esc(atk.name)} <span class="text-slate-400 font-semibold">(${esc(atk.position)})</span>
-                              </div>
-                              <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'KILL');"
-                                  class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
-                                  Punto / Bola mata
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'CONTINUE');"
-                                  class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
-                                  Defensa rival / Sigue
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'ERROR');"
-                                  class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                                  Error ataque
-                                </button>
-                              </div>
-                            </div>
-                          `
-                          )
-                          .join('')}
+                        ${
+                          attackingPlayers.length
+                            ? attackingPlayers
+                                .map(
+                                  (atk) => `
+                                  <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+                                    <div class="text-xs font-extrabold text-white">
+                                      #${esc(atk.number)} ${esc(atk.name)} <span class="text-slate-400 font-semibold">(${esc(atk.position)})</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1.5">
+                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'KILL');"
+                                        class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
+                                        Punto / Bola mata
+                                      </button>
+                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'CONTINUE');"
+                                        class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
+                                        Defensa rival / Sigue
+                                      </button>
+                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'ERROR');"
+                                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                        Error ataque
+                                      </button>
+                                    </div>
+                                  </div>
+                                `
+                                )
+                                .join('')
+                            : `<div class="text-xs text-slate-400 col-span-full">No hay jugadores atacantes disponibles en cancha.</div>`
+                        }
                       </div>
                     </div>
                   `;
@@ -3179,63 +3247,83 @@
               : ''
           }
 
-          <!-- Registro Rápido de Fundamentos por Jugador -->
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
-            <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones por Jugador</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${(onCourtPlayers.length ? onCourtPlayers : roster)
-                .map(
-                  (p) => `
-                  <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-extrabold text-white">#${esc(p.number)} ${esc(p.name)}</span>
-                      <span class="text-[11px] text-slate-400">${esc(p.position)}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button type="button" onclick="recordServeAction('${esc(p.id)}', 'ACE')"
-                        class="rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold px-2 py-1 text-[11px]">
-                        Ace
-                      </button>
-                      <button type="button" onclick="recordServeAction('${esc(p.id)}', 'POS')"
-                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2 py-1 text-[11px]">
-                        Saque +
-                      </button>
-                      <button type="button" onclick="recordServeAction('${esc(p.id)}', 'ERR')"
-                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-2 py-1 text-[11px]">
-                        Err. Saque
-                      </button>
+          <!-- Registro de Fundamentos Solo para el Jugador Seleccionado -->
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones del Jugador Seleccionado</h3>
+              <span class="text-[11px] text-slate-400">Seleccioná un jugador para ver sus opciones</span>
+            </div>
 
-                      <button type="button" onclick="recordReceptionAction('${esc(p.id)}', 'PP')"
-                        class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-2 py-1 text-[11px]">
-                        Rec PP
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(p.id)}', 'P+')"
-                        class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2 py-1 text-[11px]">
-                        Rec P+
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(p.id)}', 'P-')"
-                        class="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold px-2 py-1 text-[11px]">
-                        Rec P-
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(p.id)}', 'ERR')"
-                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-2 py-1 text-[11px]">
-                        Err. Rec
-                      </button>
-
-                      <button type="button" onclick="recordBlockAction('${esc(p.id)}', 'POINT')"
-                        class="rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200 font-bold px-2 py-1 text-[11px]">
-                        Bloqueo Pt
-                      </button>
-                      <button type="button" onclick="recordBlockAction('${esc(p.id)}', 'TOUCH')"
-                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2 py-1 text-[11px]">
-                        Toque Blq
-                      </button>
-                    </div>
-                  </div>
-                `
-                )
+            <div class="flex flex-wrap gap-2">
+              ${availablePlayers
+                .map((p) => {
+                  const isSel = activePlayer?.id === p.id;
+                  return `
+                    <button type="button" onclick="selectedLivePlayerId='${esc(p.id)}'; renderApp();"
+                      class="rounded-xl px-3 py-2 text-xs font-extrabold border transition ${
+                        isSel
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
+                          : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }">
+                      #${esc(p.number || '-')} ${esc(p.name)} <span class="opacity-75 text-[10px]">(${esc(p.position)})</span>
+                    </button>
+                  `;
+                })
                 .join('')}
             </div>
+
+            ${
+              activePlayer
+                ? `
+                <div class="rounded-2xl bg-slate-950/95 border border-emerald-500/30 p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-black text-white">#${esc(activePlayer.number || '-')} ${esc(activePlayer.name)}</span>
+                    <span class="text-xs font-bold text-emerald-300">${esc(activePlayer.position)}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
+                      class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
+                      Ace
+                    </button>
+                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
+                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
+                      Saque +
+                    </button>
+                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
+                      class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                      Err. Saque
+                    </button>
+
+                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
+                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
+                      Rec PP (Armado Perfecto)
+                    </button>
+                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
+                      class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                      Rec P+
+                    </button>
+                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
+                      class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold px-3 py-1.5 text-xs">
+                      Rec P-
+                    </button>
+                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
+                      class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                      Err. Rec
+                    </button>
+
+                    <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
+                      class="rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200 font-bold px-3 py-1.5 text-xs">
+                      Bloqueo Pt
+                    </button>
+                    <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
+                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-3 py-1.5 text-xs">
+                      Toque Blq
+                    </button>
+                  </div>
+                </div>
+              `
+                : `<div class="text-xs text-slate-400">No hay jugadores disponibles para seleccionar.</div>`
+            }
           </div>
 
           <!-- Historial de Jugadas -->
@@ -3523,6 +3611,8 @@
             </button>
           </div>
 
+          ${renderViewportSwitcherHtml()}
+
           <!-- Solicitudes de reseteo de contraseña -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-3">
             <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">🔔 Solicitudes de Reseteo de Contraseña (${pendingRequests.length})</h3>
@@ -3700,10 +3790,19 @@
           break;
       }
 
+      const frameClass =
+        viewportPreviewMode === 'mobile'
+          ? 'max-w-[390px] mx-auto border-x border-slate-800/90 shadow-2xl'
+          : viewportPreviewMode === 'tablet'
+          ? 'max-w-[768px] mx-auto border-x border-slate-800/80 shadow-xl'
+          : 'w-full';
+
       root.innerHTML = `
-        ${renderTopBar()}
-        <div id="status-banner">${renderBannerHtml()}</div>
-        <main class="flex-1">${bodyHtml}</main>
+        <div class="min-h-screen flex flex-col transition-all duration-200 ${frameClass}">
+          ${renderTopBar()}
+          <div id="status-banner">${renderBannerHtml()}</div>
+          <main class="flex-1">${bodyHtml}</main>
+        </div>
       `;
     }
 
