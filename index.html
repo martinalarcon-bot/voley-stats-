@@ -49,7 +49,7 @@
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.4
+                v1.7.5
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -330,13 +330,14 @@
               <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <label for="team-bulk-players-input" class="text-[11px] font-extrabold text-cyan-300">
-                    ⚡ Carga Masiva de Jugadores (opcional — 1 jugador por línea)
+                    ⚡ Carga Masiva de Jugadores (pegá tu lista aquí — 1 jugador por línea)
                   </label>
                   <span class="text-[10px] text-slate-400 font-mono">
-                    Formato: Dorsal - Nombre y Apellido - Puesto - AAAA-MM-DD (ej. 9 - Mateo López - ARMADOR - 2012-03-15)
+                    Acepta: Nombre | #Dorsal Nombre | Dorsal - Nombre - Puesto - Fecha (DD/MM/AAAA o AAAA-MM-DD)
                   </span>
                 </div>
-                <textarea id="team-bulk-players-input" rows="4" placeholder="1 - Luciano Heredia - OPUESTO - 2012-04-12&#10;5 - Lautaro Mate - LÍBERO - 2012-08-21&#10;9 - Marcos Curis - ARMADOR - 2012-02-10&#10;8 - Gael García - PUNTA - 2012-11-03" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
+                <textarea id="team-bulk-players-input" rows="5" onpaste="handleBulkPastePreview('team-bulk-players-input', 'team-bulk-preview')" oninput="renderBulkPastePreview('team-bulk-players-input', 'team-bulk-preview')" placeholder="Pegá aquí tu lista copiada...&#10;Ej:&#10;1 Luciano Heredia OPUESTO 12/04/2012&#10;5 Lautaro Mate LÍBERO 21/08/2012&#10;9 Marcos Curis ARMADOR&#10;Gael García" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
+                <div id="team-bulk-preview" class="hidden text-[11px] bg-slate-900/90 border border-cyan-500/30 rounded-xl p-2.5 text-cyan-200 space-y-1"></div>
               </div>
 
               <div class="flex justify-end gap-2">
@@ -344,29 +345,29 @@
                 <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
               </div>
             </form>
-
-            <!-- Grilla de Planteles -->
-            <div id="team-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-          </div>
-        </div>
-
-        <!-- =========================================================
-             3. DB DE JUGADORES (PADRÓN CENTRALIZADO DEL CLUB)
-             ========================================================= -->
-        <div id="tab-padron" class="tab-panel hidden space-y-4">
-          <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-base font-extrabold text-cyan-300">🧬 DB de Jugadores (Padrón Único del Club)</h3>
-                <p class="text-xs text-slate-400">Cada jugador conserva un ID único en toda su carrera deportiva entre categorías y temporadas</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div class="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto">
                 <select id="padron-sort-select" onchange="renderPadronTab()" class="px-3 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-cyan-200">
                   <option value="alpha">Orden: Alfabético (A–Z)</option>
                   <option value="birth_year">Orden: Año de Nacimiento</option>
                 </select>
                 <input id="padron-search-input" type="text" oninput="renderPadronTab()" placeholder="🔍 Buscar jugador por nombre o ID..." class="px-3.5 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs text-white flex-1 sm:w-64" />
               </div>
+            </div>
+
+            <!-- Barra de selección múltiple y borrado en DB de Jugadores -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span id="padron-selected-count" class="font-extrabold text-cyan-300">0 seleccionados</span>
+                <button type="button" onclick="toggleSelectAllPadron(true)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer">
+                  Seleccionar visibles
+                </button>
+                <button type="button" onclick="toggleSelectAllPadron(false)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-400 cursor-pointer">
+                  Deseleccionar
+                </button>
+              </div>
+              <button type="button" onclick="deleteSelectedPadronPlayers()" class="px-3.5 py-1.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-200 font-extrabold text-xs cursor-pointer transition">
+                🗑️ Borrar Seleccionados
+              </button>
             </div>
 
             <!-- Alta o edición en DB global de jugadores -->
@@ -395,10 +396,11 @@
             <!-- Carga Masiva Directa en DB de Jugadores -->
             <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-cyan-300">⚡ Carga Masiva al Padrón y Plantel Activo</span>
-                <span class="text-[10px] text-slate-400 font-mono">Dorsal - Nombre - Puesto - AAAA-MM-DD (o solo Nombre por línea)</span>
+                <span class="text-xs font-extrabold text-cyan-300">⚡ Carga Masiva por Copy/Paste al Padrón y Plantel Activo</span>
+                <span class="text-[10px] text-slate-400 font-mono">Pegá texto libre o columnas (Nombre, Dorsal, Puesto, Fecha)</span>
               </div>
-              <textarea id="padron-bulk-input" rows="3" placeholder="10 - Sofía Benítez - CENTRAL - 2012-07-04&#10;12 - Valentino Ruiz - PUNTA - 2012-01-19" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
+              <textarea id="padron-bulk-input" rows="4" onpaste="handleBulkPastePreview('padron-bulk-input', 'padron-bulk-preview')" oninput="renderBulkPastePreview('padron-bulk-input', 'padron-bulk-preview')" placeholder="Pegá aquí tu lista copiada...&#10;10 Sofía Benítez CENTRAL 04/07/2012&#10;12 Valentino Ruiz PUNTA 19/01/2012" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
+              <div id="padron-bulk-preview" class="hidden text-[11px] bg-slate-950/90 border border-cyan-500/30 rounded-xl p-2.5 text-cyan-200 space-y-1"></div>
               <div class="flex justify-end">
                 <button type="button" onclick="importBulkToPadronAndActiveTeam()" class="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer">
                   ⚡ Procesar Carga Masiva
@@ -1103,152 +1105,152 @@
       }
     }
 
-    function syncCustomLineInput(selectId, customInputId) {
-      const sel = document.getElementById(selectId);
-      const customEl = document.getElementById(customInputId);
-      if (!sel || !customEl) return;
-      if (sel.value === '__CUSTOM__') {
-        customEl.classList.remove('hidden');
-        customEl.focus();
-      } else {
-        customEl.classList.add('hidden');
+    function normalizeDateString(rawDate) {
+      const s = String(rawDate || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const mSlash = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (mSlash) {
+        const dd = mSlash[1].padStart(2, '0');
+        const mm = mSlash[2].padStart(2, '0');
+        const yyyy = mSlash[3];
+        return `${yyyy}-${mm}-${dd}`;
       }
+      if (/^\d{4}$/.test(s)) return `${s}-01-01`;
+      return '';
     }
 
-    function resolveLineValue(selectId, customInputId) {
-      const sel = document.getElementById(selectId);
-      const customEl = document.getElementById(customInputId);
-      if (sel && sel.value === '__CUSTOM__') {
-        const customVal = (customEl?.value || '').trim().toUpperCase();
-        if (customVal && !getClubLines().map(l => l.toUpperCase()).includes(customVal)) {
-          state.clubLines.push(customVal);
-        }
-        return customVal || getClubLines()[0] || 'VERDE';
-      }
-      return (sel?.value || getClubLines()[0] || 'VERDE').toUpperCase();
-    }
-
-    function addCustomClubLine(ev) {
-      ev.preventDefault();
-      const input = document.getElementById('new-club-line-input');
-      const val = (input?.value || '').trim().toUpperCase();
-      if (!val) return;
-      const lines = getClubLines();
-      if (!lines.map(l => l.toUpperCase()).includes(val)) {
-        lines.push(val);
-      }
-      if (input) input.value = '';
-      populateLineSelect('team-line-input', val, 'team-line-custom');
-      saveState();
-      renderAll();
-      showToast(`Tira ${val} agregada al club`);
-    }
-
-    function selectTournament(torId) {
-      state.activeTournamentId = torId;
-      saveState();
-      renderAll();
-    }
-
-    function addTournament(ev) {
-      ev.preventDefault();
-      const input = document.getElementById('new-tournament-input');
-      const name = (input?.value || '').trim();
-      if (!name) return;
-      const newTor = { id: 'tor_' + Date.now(), name };
-      if (!Array.isArray(state.tournaments)) state.tournaments = [];
-      state.tournaments.push(newTor);
-      state.activeTournamentId = newTor.id;
-      if (input) input.value = '';
-      saveState();
-      renderAll();
-      showToast(`Torneo "${name}" agregado`);
-    }
-
-    function selectTeam(teamId) {
-      if (!teamId) return;
-      state.activeTeamId = teamId;
-      ensureValidSelection();
-      saveState();
-      renderAll();
-    }
-
-    function toggleNewTeamBox(forceShow) {
-      const box = document.getElementById('team-form-box');
-      if (!box) return;
-      const shouldShow = typeof forceShow === 'boolean' ? forceShow : box.classList.contains('hidden');
-      box.classList.toggle('hidden', !shouldShow);
-      if (shouldShow && !document.getElementById('edit-team-id').value) {
-        document.getElementById('team-form-title').textContent = 'Crear Nuevo Plantel';
-        document.getElementById('team-club-input').value = 'DBANF';
-        populateLineSelect('team-line-input', getClubLines()[0] || 'VERDE', 'team-line-custom');
-        document.getElementById('team-cat-input').value = 'Sub-14';
-        document.getElementById('team-year-input').value = '2026';
-        const bulkEl = document.getElementById('team-bulk-players-input');
-        if (bulkEl) bulkEl.value = '';
-      }
+    function normalizePositionToken(token) {
+      const t = String(token || '')
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!t) return null;
+      if (t === 'PUNTA' || t === 'P' || t === 'RECEPTOR' || t === 'RECEPTORA' || t === 'OH') return 'PUNTA';
+      if (t === 'CENTRAL' || t === 'C' || t === 'MB') return 'CENTRAL';
+      if (t === 'OPUESTO' || t === 'OPUESTA' || t === 'O' || t === 'OPP') return 'OPUESTO';
+      if (t === 'ARMADOR' || t === 'ARMADORA' || t === 'A' || t === 'LEVANTADOR' || t === 'S') return 'ARMADOR';
+      if (t === 'LIBERO' || t === 'L' || t === 'LIB') return 'LÍBERO';
+      return null;
     }
 
     function parseBulkPlayersText(rawText, startingNumber) {
-      const validPositions = ['PUNTA', 'CENTRAL', 'OPUESTO', 'ARMADOR', 'LÍBERO', 'LIBERO'];
       const lines = String(rawText || '')
         .split(/\r?\n/)
-        .map(l => l.trim())
+        .map(l => l.replace(/\u00a0/g, ' ').trim())
         .filter(Boolean);
 
       const parsed = [];
       let nextNum = Number(startingNumber) || 1;
+      const usedNumbers = new Set();
+
+      const allocNumber = (preferred) => {
+        if (preferred && Number.isInteger(preferred) && preferred >= 1 && preferred <= 99 && !usedNumbers.has(preferred)) {
+          usedNumbers.add(preferred);
+          return preferred;
+        }
+        while (usedNumbers.has(nextNum)) nextNum += 1;
+        const chosen = nextNum;
+        usedNumbers.add(chosen);
+        nextNum += 1;
+        return chosen;
+      };
 
       lines.forEach((line, idx) => {
-        const cleanLine = line.replace(/^\d+[\)\.\-\s]+/, '').trim();
-        const parts = line.split(/\s*[\|;\t]\s*|\s+-\s+/).map(s => s.trim()).filter(Boolean);
-
+        let work = line.trim();
         let number = null;
-        let name = '';
-        let position = 'PUNTA';
+        let position = null;
         let birthDate = '';
 
-        if (parts.length >= 2 && /^\d{1,2}$/.test(parts[0])) {
-          number = parseInt(parts[0], 10);
-          name = parts[1];
-          if (parts[2]) {
-            const posUpper = parts[2].toUpperCase();
-            if (validPositions.includes(posUpper)) {
-              position = posUpper === 'LIBERO' ? 'LÍBERO' : posUpper;
-            } else if (/^\d{4}-\d{2}-\d{2}$/.test(parts[2])) {
-              birthDate = parts[2];
-            }
+        // Extraer fecha si aparece en cualquier parte (DD/MM/AAAA o AAAA-MM-DD)
+        const dateMatch = work.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2})\b/);
+        if (dateMatch) {
+          const normDate = normalizeDateString(dateMatch[1]);
+          if (normDate) {
+            birthDate = normDate;
+            work = work.replace(dateMatch[0], ' ').trim();
           }
-          if (parts[3] && /^\d{4}-\d{2}-\d{2}$/.test(parts[3])) {
-            birthDate = parts[3];
+        }
+
+        // Separar por delimitadores explícitos (tab, |, ;, guiones rodeados de espacios)
+        const hasExplicitSep = /\t|\s*\|\s*|\s*;\s*|\s+[-–—]\s+/.test(work);
+        let tokens = hasExplicitSep
+          ? work.split(/\t|\s*\|\s*|\s*;\s*|\s+[-–—]\s+/).map(s => s.trim()).filter(Boolean)
+          : work.split(/\s+/).map(s => s.trim()).filter(Boolean);
+
+        // Detectar dorsal al inicio (ej. "#9", "9.", "9)", "09")
+        if (tokens.length > 1) {
+          const firstClean = tokens[0].replace(/^#/, '').replace(/[.)]+$/, '');
+          if (/^\d{1,2}$/.test(firstClean)) {
+            number = parseInt(firstClean, 10);
+            tokens.shift();
           }
-        } else {
-          const numMatch = line.match(/^(\d{1,2})\s*[-–—.)]\s*(.+)$/);
-          if (numMatch) {
-            number = parseInt(numMatch[1], 10);
-            name = numMatch[2].trim();
+        } else if (tokens.length === 1) {
+          const soloNum = tokens[0].match(/^#?(\d{1,2})[.)]?$/);
+          if (soloNum) {
+            number = parseInt(soloNum[1], 10);
+            tokens = [];
+          }
+        }
+
+        // Detectar puesto en los tokens restantes (preferentemente de derecha a izquierda)
+        const remaining = [];
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          const candidatePos = normalizePositionToken(tokens[i].replace(/[\(\)\[\]]/g, ''));
+          if (!position && candidatePos) {
+            position = candidatePos;
           } else {
-            name = cleanLine || line;
+            remaining.unshift(tokens[i]);
           }
         }
 
-        if (!name) return;
-        if (!number || Number.isNaN(number)) {
-          while (parsed.some(p => p.number === nextNum)) nextNum += 1;
-          number = nextNum;
-          nextNum += 1;
+        let name = remaining.join(' ').replace(/^[,:\-–—]+|[,:\-–—]+$/g, '').trim();
+        if (!name && number) {
+          name = `Jugador #${number}`;
         }
+        if (!name) return;
 
+        const finalNumber = allocNumber(number);
         parsed.push({
-          id: 'p_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000),
+          id: 'p_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 10000),
           name,
-          number,
-          position,
+          number: finalNumber,
+          position: position || 'PUNTA',
           birthDate
         });
       });
 
       return parsed;
+    }
+
+    function renderBulkPastePreview(textareaId, previewId) {
+      const ta = document.getElementById(textareaId);
+      const prev = document.getElementById(previewId);
+      if (!ta || !prev) return;
+      const raw = (ta.value || '').trim();
+      if (!raw) {
+        prev.classList.add('hidden');
+        prev.innerHTML = '';
+        return;
+      }
+      const items = parseBulkPlayersText(raw, 1);
+      prev.classList.remove('hidden');
+      if (!items.length) {
+        prev.innerHTML = '<div class="text-amber-300">No se detectaron líneas válidas todavía.</div>';
+        return;
+      }
+      const sample = items.slice(0, 6).map(it =>
+        `<span class="inline-block px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 mr-1 mb-1">#${it.number} <strong>${it.name}</strong> (${it.position}${it.birthDate ? ' • ' + it.birthDate : ''})</span>`
+      ).join('');
+      prev.innerHTML = `
+        <div class="font-extrabold">✓ Detectados ${items.length} jugador(es) listos para cargar:</div>
+        <div class="flex flex-wrap">${sample}${items.length > 6 ? `<span class="text-slate-400 text-[10px] self-center">+${items.length - 6} más</span>` : ''}</div>
+      `;
+    }
+
+    function handleBulkPastePreview(textareaId, previewId) {
+      setTimeout(() => renderBulkPastePreview(textareaId, previewId), 0);
     }
 
     function saveTeamFromForm(ev) {
@@ -1304,6 +1306,7 @@
       document.getElementById('edit-team-id').value = '';
       const bulkEl = document.getElementById('team-bulk-players-input');
       if (bulkEl) bulkEl.value = '';
+      renderBulkPastePreview('team-bulk-players-input', 'team-bulk-preview');
       toggleNewTeamBox(false);
       ensureValidSelection();
       saveState();
@@ -1329,6 +1332,7 @@
       }
       activeTeam.players = [...(activeTeam.players || []), ...parsed];
       if (bulkEl) bulkEl.value = '';
+      renderBulkPastePreview('padron-bulk-input', 'padron-bulk-preview');
       ensureValidSelection();
       saveState();
       renderAll();
@@ -2020,112 +2024,105 @@
       }
 
       state.activeTeamId = newTeamId;
-      ensureValidSelection();
-      addAuditLog(`Ejecutó Pase de Temporada desde ${srcTeam.name} hacia ${newTeamName} (${promotedPlayers.length} jugadores)`);
-      saveState();
+      addAuditLog(`Ejecutó Pase de Temporada de "${srcTeam.name}" a "${newTeamName}" (${promotedPlayers.length} jugadores)`);
       closeSeasonPassModal();
-      renderAll();
-      showToast(`Pase de temporada completado: ${promotedPlayers.length} jugadores promovidos a ${newYear}`);
-    }
-
-    /* =========================================================
-       DB DE JUGADORES (PADRÓN CENTRALIZADO)
-       ========================================================= */
-    function getAllClubPlayers() {
-      const map = new Map();
-      state.teams.forEach(t => {
-        t.players.forEach(p => {
-          if (!map.has(p.id)) {
-            map.set(p.id, { ...p, teams: [t.name] });
-          } else {
-            map.get(p.id).teams.push(t.name);
-          }
-        });
-      });
-      return Array.from(map.values());
-    }
-
-    function saveMasterPlayer(ev) {
-      ev.preventDefault();
-      const editId = document.getElementById('master-edit-id').value;
-      const name = (document.getElementById('master-name').value || '').trim();
-      const number = parseInt(document.getElementById('master-number').value, 10) || 1;
-      const position = document.getElementById('master-pos').value;
-      const birthDate = document.getElementById('master-birth').value || '';
-      if (!name) return;
-
-      if (editId) {
-        state.teams.forEach(t => {
-          t.players.forEach(p => {
-            if (p.id === editId) {
-              p.name = name;
-              p.number = number;
-              p.position = position;
-              p.birthDate = birthDate;
-            }
-          });
-        });
-        showToast('Jugador actualizado en toda la DB');
-      } else {
-        const activeTeam = getActiveTeam();
-        if (!activeTeam) {
-          showToast('Seleccioná o creá un plantel primero.');
-          return;
-        }
-        activeTeam.players.push({
-          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-          name,
-          number,
-          position,
-          birthDate
-        });
-        showToast('Jugador dado de alta en DB y sumado a ' + activeTeam.name);
-      }
-
-      resetMasterPlayerForm();
+      ensureValidSelection();
       saveState();
       renderAll();
+      showToast(`Pase de temporada completado hacia "${newTeamName}"`);
     }
 
-    function editMasterPlayer(playerId) {
+    let selectedPadronIds = new Set();
+
+    function updatePadronSelectionUI() {
+      const countEl = document.getElementById('padron-selected-count');
+      if (countEl) {
+        countEl.textContent = `${selectedPadronIds.size} seleccionado${selectedPadronIds.size === 1 ? '' : 's'}`;
+      }
+    }
+
+    function togglePadronPlayerSelect(playerId, checked) {
+      if (checked) {
+        selectedPadronIds.add(playerId);
+      } else {
+        selectedPadronIds.delete(playerId);
+      }
+      updatePadronSelectionUI();
+    }
+
+    function toggleSelectAllPadron(checked) {
+      const checkboxes = document.querySelectorAll('.padron-row-chk');
+      checkboxes.forEach(chk => {
+        chk.checked = checked;
+        if (checked) {
+          selectedPadronIds.add(chk.value);
+        } else {
+          selectedPadronIds.delete(chk.value);
+        }
+      });
+      updatePadronSelectionUI();
+    }
+
+    function deletePlayerFromClubDB(playerId) {
       const all = getAllClubPlayers();
-      const p = all.find(item => item.id === playerId);
-      if (!p) return;
-      document.getElementById('master-edit-id').value = p.id;
-      document.getElementById('master-name').value = p.name;
-      document.getElementById('master-number').value = p.number;
-      document.getElementById('master-pos').value = p.position;
-      document.getElementById('master-birth').value = p.birthDate || '';
+      const target = all.find(p => p.id === playerId);
+      if (!target) return;
+
+      state.teams.forEach(t => {
+        t.players = (t.players || []).filter(p => p.id !== playerId);
+        if (t.liberoId === playerId) t.liberoId = null;
+      });
+      if (state.liveMatch && state.liveMatch.courtZones) {
+        Object.keys(state.liveMatch.courtZones).forEach(z => {
+          if (state.liveMatch.courtZones[z] === playerId) state.liveMatch.courtZones[z] = null;
+        });
+      }
+      if (state.liveMatch && state.liveMatch.liberoId === playerId) {
+        state.liveMatch.liberoId = null;
+      }
+      if (state.liveMatch && state.liveMatch.stats && state.liveMatch.stats[playerId]) {
+        delete state.liveMatch.stats[playerId];
+      }
+      selectedPadronIds.delete(playerId);
+      addAuditLog(`Eliminó del padrón y planteles a ${target.name} (${playerId})`);
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast(`"${target.name}" eliminado de la DB y planteles`);
     }
 
-    function resetMasterPlayerForm() {
-      document.getElementById('master-edit-id').value = '';
-      document.getElementById('master-name').value = '';
-      document.getElementById('master-number').value = '';
-      document.getElementById('master-pos').value = 'PUNTA';
-      document.getElementById('master-birth').value = '';
-    }
-
-    function importFromPadron(playerId) {
-      const activeTeam = getActiveTeam();
-      if (!activeTeam) return;
-      const all = getAllClubPlayers();
-      const found = all.find(p => p.id === playerId);
-      if (!found) return;
-      if (activeTeam.players.some(pl => pl.id === found.id)) {
-        showToast('El jugador ya está en el plantel activo.');
+    function deleteSelectedPadronPlayers() {
+      if (!selectedPadronIds.size) {
+        showToast('Seleccioná al menos un jugador para borrar.');
         return;
       }
-      activeTeam.players.push({
-        id: found.id,
-        name: found.name,
-        number: found.number,
-        position: found.position,
-        birthDate: found.birthDate || ''
+      const idsToDelete = new Set(selectedPadronIds);
+      const count = idsToDelete.size;
+
+      state.teams.forEach(t => {
+        t.players = (t.players || []).filter(p => !idsToDelete.has(p.id));
+        if (idsToDelete.has(t.liberoId)) t.liberoId = null;
       });
+      if (state.liveMatch && state.liveMatch.courtZones) {
+        Object.keys(state.liveMatch.courtZones).forEach(z => {
+          if (idsToDelete.has(state.liveMatch.courtZones[z])) state.liveMatch.courtZones[z] = null;
+        });
+      }
+      if (state.liveMatch && idsToDelete.has(state.liveMatch.liberoId)) {
+        state.liveMatch.liberoId = null;
+      }
+      if (state.liveMatch && state.liveMatch.stats) {
+        idsToDelete.forEach(id => {
+          if (state.liveMatch.stats[id]) delete state.liveMatch.stats[id];
+        });
+      }
+
+      selectedPadronIds.clear();
+      addAuditLog(`Eliminó ${count} jugador(es) seleccionados de la DB de Jugadores`);
+      ensureValidSelection();
       saveState();
       renderAll();
-      showToast(`${found.name} sumado a ${activeTeam.name} conservando su ID`);
+      showToast(`${count} jugador(es) eliminado(s) de la DB`);
     }
 
     function renderPadronTab() {
@@ -2136,7 +2133,14 @@
       const activeTeam = getActiveTeam();
       const activeIds = new Set(activeTeam ? activeTeam.players.map(p => p.id) : []);
 
-      const list = getAllClubPlayers()
+      const allPlayers = getAllClubPlayers();
+      const validAllIds = new Set(allPlayers.map(p => p.id));
+      Array.from(selectedPadronIds).forEach(id => {
+        if (!validAllIds.has(id)) selectedPadronIds.delete(id);
+      });
+      updatePadronSelectionUI();
+
+      const list = allPlayers
         .filter(p =>
           !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.position.toLowerCase().includes(q)
         )
@@ -2157,25 +2161,34 @@
 
       grid.innerHTML = list.map(p => {
         const inActive = activeIds.has(p.id);
+        const isChecked = selectedPadronIds.has(p.id);
         return `
-          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2">
+          <div class="bg-slate-900/80 border ${isChecked ? 'border-rose-500/50' : 'border-slate-800'} rounded-2xl p-3 flex flex-col justify-between gap-2">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-white">#${p.number} • ${p.name}</span>
-                <span class="text-[10px] font-mono text-cyan-300">${p.id}</span>
+                <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+                  <input type="checkbox" value="${p.id}" ${isChecked ? 'checked' : ''} onchange="togglePadronPlayerSelect('${p.id}', this.checked)" class="padron-row-chk w-4 h-4 accent-rose-500 rounded cursor-pointer" />
+                  <span class="text-xs font-extrabold text-white truncate">#${p.number} • ${p.name}</span>
+                </label>
+                <span class="text-[10px] font-mono text-cyan-300 shrink-0">${p.id}</span>
               </div>
-              <div class="text-[11px] text-slate-400 mt-0.5">${p.position} ${p.birthDate ? '• Nac: ' + p.birthDate : ''}</div>
-              <div class="text-[10px] text-slate-500 mt-1 truncate">Planteles: ${p.teams.join(', ')}</div>
+              <div class="text-[11px] text-slate-400 mt-1 pl-6">${p.position} ${p.birthDate ? '• Nac: ' + p.birthDate : ''}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5 pl-6 truncate">Planteles: ${p.teams.join(', ')}</div>
             </div>
-            <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-800/80">
-              <button type="button" onclick="editMasterPlayer('${p.id}')" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">
-                Editar
+            <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800/80">
+              <button type="button" onclick="deletePlayerFromClubDB('${p.id}')" class="px-2.5 py-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-[11px] font-bold text-rose-300 cursor-pointer">
+                Borrar
               </button>
-              ${!inActive && activeTeam ? `
-                <button type="button" onclick="importFromPadron('${p.id}')" class="px-2.5 py-1 rounded-xl bg-cyan-500 text-slate-950 text-[11px] font-extrabold">
-                  + Sumar a Plantel Activo
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="editMasterPlayer('${p.id}')" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer">
+                  Editar
                 </button>
-              ` : '<span class="text-[10px] font-bold text-emerald-400 px-2">✓ En plantel activo</span>'}
+                ${!inActive && activeTeam ? `
+                  <button type="button" onclick="importFromPadron('${p.id}')" class="px-2.5 py-1 rounded-xl bg-cyan-500 text-slate-950 text-[11px] font-extrabold cursor-pointer">
+                    + Sumar
+                  </button>
+                ` : '<span class="text-[10px] font-bold text-emerald-400 px-1.5">✓ Activo</span>'}
+              </div>
             </div>
           </div>
         `;
