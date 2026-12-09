@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.3';
+    const APP_VERSION = 'v1.10.4';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -2023,7 +2023,8 @@
 
       snapshotLiveMatch();
       const flow = lm.receptionFlow || {};
-      const setter = getPlayerById(flow.setterId) || findActiveSetterInCourt(lm);
+      const selectedSetterId = document.getElementById('pp-set-error-player')?.value || flow.setterId || '';
+      const setter = getPlayerById(selectedSetterId) || findActiveSetterInCourt(lm);
 
       if (attackOutcome === 'SET_ERROR') {
         if (setter) {
@@ -3255,12 +3256,17 @@
             lm.receptionFlow?.active
               ? (() => {
                   const courtIdsArr = Object.values(lm.court || {}).filter(Boolean);
+                  const setter = getPlayerById(lm.receptionFlow.setterId) || findActiveSetterInCourt(lm);
                   const attackingPlayers = roster.filter((p) => {
                     if (!courtIdsArr.includes(p.id) || isLiberoPlayer(p)) return false;
                     const pos = String(p.position || '').toUpperCase();
-                    return pos.includes('PUN') || pos.includes('OP') || pos.includes('CEN') || pos.includes('ARM') || !pos;
+                    if (pos.includes('ARM')) return false;
+                    if (setter && p.id === setter.id) return false;
+                    return pos.includes('PUN') || pos.includes('OP') || pos.includes('CEN') || !pos;
                   });
-                  const setter = getPlayerById(lm.receptionFlow.setterId) || findActiveSetterInCourt(lm);
+                  const setErrorCandidates = roster.filter((p) => courtIdsArr.includes(p.id) && !isLiberoPlayer(p));
+                  const candidatesList = setErrorCandidates.length ? setErrorCandidates : roster;
+
                   return `
                     <div class="rounded-2xl bg-emerald-950/40 border border-emerald-400/50 p-4 space-y-3">
                       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3269,13 +3275,23 @@
                             ⚡ Recepción PP → Armado Asumido: PERFECTO
                           </div>
                           <div class="text-xs text-slate-300">
-                            Armador asignado: <strong class="text-white">${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Sin armador detectado'}</strong>. Solo atacantes habilitados: elegí atacante y opción de ataque, o marcá Error de Armado.
+                            Armador asignado: <strong class="text-white">${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Sin armador detectado'}</strong>. Elegí atacante y opción de ataque, o registrá Error de Armado.
                           </div>
                         </div>
-                        <button type="button" onclick="resolvePerfectSetAttack('${setter?.id || ''}', 'SET_ERROR');"
-                          class="rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                          ⚠️ Error de Armado (${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Armador'})
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <select id="pp-set-error-player"
+                            class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                            ${candidatesList
+                              .map(
+                                (cand) => `<option value="${esc(cand.id)}" ${setter?.id === cand.id ? 'selected' : ''}>#${esc(cand.number || '-')} ${esc(cand.name)} (${esc(cand.position)})</option>`
+                              )
+                              .join('')}
+                          </select>
+                          <button type="button" onclick="resolvePerfectSetAttack(null, 'SET_ERROR');"
+                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
+                            ⚠️ Error de Armado
+                          </button>
+                        </div>
                       </div>
 
                       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
