@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vóley Stats Live • v1.7.0</title>
+  <title>Vóley Stats Live • v1.7.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -49,7 +49,7 @@
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.3
+                v1.7.4
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -260,7 +260,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-base font-extrabold text-white">🏐 Configuración de Equipos, Torneos y Pase de Temporada</h3>
-                <p class="text-xs text-slate-400">Administrá tus planteles por categoría/línea, seleccioná el torneo activo o ejecutá el Pase de Temporada</p>
+                <p class="text-xs text-slate-400">Administrá tus planteles por categoría/tira, seleccioná el torneo activo o ejecutá el Pase de Temporada</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="toggleNewTeamBox()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
@@ -270,6 +270,20 @@
                   🔄 Pase de Temporada
                 </button>
               </div>
+            </div>
+
+            <!-- Tiras del Club personalizables -->
+            <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold text-emerald-300">🏷️ Tiras del Club:</span>
+                <div id="club-lines-badges" class="flex flex-wrap items-center gap-1.5"></div>
+              </div>
+              <form onsubmit="addCustomClubLine(event)" class="flex items-center gap-2">
+                <input id="new-club-line-input" type="text" placeholder="Nueva tira (ej. AZUL)" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+                  + Tira
+                </button>
+              </form>
             </div>
 
             <!-- Gestión rápida de Torneos -->
@@ -311,25 +325,20 @@
                 </select>
                 <input id="team-year-input" type="number" min="2020" max="2035" value="2026" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
               </div>
-              <div class="flex justify-end gap-2">
-                <button type="button" onclick="toggleNewTeamBox(false)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
-                <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
-              </div>
-            </form>
 
-            <!-- Gestión de Tiras del Club (Verde y Blanca + Personalizables) -->
-            <div class="bg-slate-900/50 border border-slate-800/90 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] font-extrabold text-emerald-300 mr-1">🎨 Tiras del Club:</span>
-                <div id="club-lines-badges" class="flex flex-wrap gap-1.5"></div>
+              <!-- Carga Masiva de Jugadores al Crear / Editar Plantel -->
+              <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label for="team-bulk-players-input" class="text-[11px] font-extrabold text-cyan-300">
+                    ⚡ Carga Masiva de Jugadores (opcional — 1 jugador por línea)
+                  </label>
+                  <span class="text-[10px] text-slate-400 font-mono">
+                    Formato: Dorsal - Nombre y Apellido - Puesto - AAAA-MM-DD (ej. 9 - Mateo López - ARMADOR - 2012-03-15)
+                  </span>
+                </div>
+                <textarea id="team-bulk-players-input" rows="4" placeholder="1 - Luciano Heredia - OPUESTO - 2012-04-12&#10;5 - Lautaro Mate - LÍBERO - 2012-08-21&#10;9 - Marcos Curis - ARMADOR - 2012-02-10&#10;8 - Gael García - PUNTA - 2012-11-03" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
               </div>
-              <form onsubmit="addCustomClubLine(event)" class="flex items-center gap-1.5">
-                <input id="new-club-line-input" type="text" placeholder="Nueva tira (ej. ROJA)" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
-                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/30 text-emerald-200 text-xs font-extrabold cursor-pointer">
-                  + Tira
-                </button>
-              </form>
-            </div>
+
               <div class="flex justify-end gap-2">
                 <button type="button" onclick="toggleNewTeamBox(false)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Guardar Plantel</button>
@@ -382,23 +391,38 @@
                 </button>
               </div>
             </form>
-            <!-- Grilla de Planteles -->
-            <div id="team-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+
+            <!-- Carga Masiva Directa en DB de Jugadores -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-cyan-300">⚡ Carga Masiva al Padrón y Plantel Activo</span>
+                <span class="text-[10px] text-slate-400 font-mono">Dorsal - Nombre - Puesto - AAAA-MM-DD (o solo Nombre por línea)</span>
+              </div>
+              <textarea id="padron-bulk-input" rows="3" placeholder="10 - Sofía Benítez - CENTRAL - 2012-07-04&#10;12 - Valentino Ruiz - PUNTA - 2012-01-19" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"></textarea>
+              <div class="flex justify-end">
+                <button type="button" onclick="importBulkToPadronAndActiveTeam()" class="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+                  ⚡ Procesar Carga Masiva
+                </button>
+              </div>
+            </div>
+
+            <!-- Listado ordenado de DB de jugadores -->
+            <div id="master-players-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
           </div>
         </div>
 
         <!-- =========================================================
-             3. DB DE JUGADORES (PADRÓN CENTRALIZADO DEL CLUB)
+             4. PREPARATIVO Y FORMACIÓN INICIAL (Z1–Z6 + LÍBERO)
              ========================================================= -->
         <div id="tab-prepartido" class="tab-panel hidden space-y-4">
           <div class="bg-[#0d1626] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-base font-extrabold text-white">📋 Prepartido • Convocatoria y Formación Inicial</h3>
-                <p class="text-xs text-slate-400">Configurá el rival, los 6 titulares en cancha (Z1–Z6), el Líbero y comenzá el partido</p>
+                <h3 class="text-base font-extrabold text-emerald-300">📋 Prepartido, Convocatoria y Formación Inicial</h3>
+                <p class="text-xs text-slate-400">Definí rival, fecha, líbero y formación titular Z1–Z6 antes de salir a cancha</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="switchTab('padron')" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/25 cursor-pointer">
+                <button type="button" onclick="switchTab('padron')" class="px-3.5 py-2 rounded-2xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 cursor-pointer">
                   🧬 Sumar desde DB Jugadores
                 </button>
                 <button type="button" onclick="startLiveMatchFromPrepartido()" class="px-4 py-2 rounded-2xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
@@ -417,7 +441,7 @@
                     <input id="pre-rival-input" type="text" onchange="updateMatchMeta()" placeholder="Ej. Ferro Carril Oeste" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
                   </div>
                   <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">Condición / Fecha</label>
+                    <label class="block text-[11px] text-slate-400 mb-1">Fecha</label>
                     <input id="pre-date-input" type="date" onchange="updateMatchMeta()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
                   </div>
                 </div>
@@ -828,23 +852,30 @@
                 <input id="sp-new-line-custom" type="text" placeholder="Tira..." class="hidden w-28 px-2.5 py-2 rounded-xl bg-slate-950 border border-indigo-500/50 text-xs text-white" />
               </div>
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-2 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-300">Jugadores a promover</span>
+                <div class="flex gap-2 text-[11px]">
+                  <button type="button" onclick="toggleAllSeasonPassPlayers(true)" class="text-emerald-300 hover:underline cursor-pointer">Todos</button>
+                  <button type="button" onclick="toggleAllSeasonPassPlayers(false)" class="text-slate-400 hover:underline cursor-pointer">Ninguno</button>
+                </div>
               </div>
               <div id="sp-players-checklist" class="max-h-48 overflow-y-auto space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-2xl p-3"></div>
             </div>
+          </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
-              <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
-                <input id="sp-keep-source" type="checkbox" checked class="accent-indigo-500" />
-                <span>Conservar plantel anterior en el historial</span>
-              </label>
-              <div class="flex gap-2">
-                <button type="button" onclick="closeSeasonPassModal()" class="px-4 py-2 rounded-2xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
-                <button type="button" onclick="executeSeasonPass()" class="px-4 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold cursor-pointer">
-                  Confirmar Pase de Temporada →
-                </button>
-              </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+              <input id="sp-keep-source" type="checkbox" checked class="accent-indigo-500" />
+              <span>Conservar plantel anterior en el historial</span>
+            </label>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeSeasonPassModal()" class="px-4 py-2 rounded-2xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
+              <button type="button" onclick="executeSeasonPass()" class="px-4 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold cursor-pointer">
+                Confirmar Pase de Temporada →
+              </button>
             </div>
+          </div>
         </div>
       </div>
 
@@ -1153,7 +1184,71 @@
         populateLineSelect('team-line-input', getClubLines()[0] || 'VERDE', 'team-line-custom');
         document.getElementById('team-cat-input').value = 'Sub-14';
         document.getElementById('team-year-input').value = '2026';
+        const bulkEl = document.getElementById('team-bulk-players-input');
+        if (bulkEl) bulkEl.value = '';
       }
+    }
+
+    function parseBulkPlayersText(rawText, startingNumber) {
+      const validPositions = ['PUNTA', 'CENTRAL', 'OPUESTO', 'ARMADOR', 'LÍBERO', 'LIBERO'];
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      const parsed = [];
+      let nextNum = Number(startingNumber) || 1;
+
+      lines.forEach((line, idx) => {
+        const cleanLine = line.replace(/^\d+[\)\.\-\s]+/, '').trim();
+        const parts = line.split(/\s*[\|;\t]\s*|\s+-\s+/).map(s => s.trim()).filter(Boolean);
+
+        let number = null;
+        let name = '';
+        let position = 'PUNTA';
+        let birthDate = '';
+
+        if (parts.length >= 2 && /^\d{1,2}$/.test(parts[0])) {
+          number = parseInt(parts[0], 10);
+          name = parts[1];
+          if (parts[2]) {
+            const posUpper = parts[2].toUpperCase();
+            if (validPositions.includes(posUpper)) {
+              position = posUpper === 'LIBERO' ? 'LÍBERO' : posUpper;
+            } else if (/^\d{4}-\d{2}-\d{2}$/.test(parts[2])) {
+              birthDate = parts[2];
+            }
+          }
+          if (parts[3] && /^\d{4}-\d{2}-\d{2}$/.test(parts[3])) {
+            birthDate = parts[3];
+          }
+        } else {
+          const numMatch = line.match(/^(\d{1,2})\s*[-–—.)]\s*(.+)$/);
+          if (numMatch) {
+            number = parseInt(numMatch[1], 10);
+            name = numMatch[2].trim();
+          } else {
+            name = cleanLine || line;
+          }
+        }
+
+        if (!name) return;
+        if (!number || Number.isNaN(number)) {
+          while (parsed.some(p => p.number === nextNum)) nextNum += 1;
+          number = nextNum;
+          nextNum += 1;
+        }
+
+        parsed.push({
+          id: 'p_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000),
+          name,
+          number,
+          position,
+          birthDate
+        });
+      });
+
+      return parsed;
     }
 
     function saveTeamFromForm(ev) {
@@ -1163,6 +1258,7 @@
       const line = resolveLineValue('team-line-input', 'team-line-custom');
       const category = document.getElementById('team-cat-input').value;
       const year = parseInt(document.getElementById('team-year-input').value, 10) || 2026;
+      const bulkText = (document.getElementById('team-bulk-players-input')?.value || '').trim();
       const fullName = `${club} ${line} • ${category} (${year})`;
 
       if (editId) {
@@ -1173,10 +1269,15 @@
           target.category = category;
           target.year = year;
           target.name = fullName;
+          if (bulkText) {
+            const addedPlayers = parseBulkPlayersText(bulkText, (target.players?.length || 0) + 1);
+            target.players = [...(target.players || []), ...addedPlayers];
+          }
         }
         showToast(`Plantel "${fullName}" actualizado`);
       } else {
         const newTeamId = 't_' + Date.now();
+        const initialPlayers = bulkText ? parseBulkPlayersText(bulkText, 1) : [];
         state.teams.push({
           id: newTeamId,
           club,
@@ -1185,7 +1286,7 @@
           category,
           line,
           tournamentIds: state.activeTournamentId ? [state.activeTournamentId] : [],
-          players: []
+          players: initialPlayers
         });
         const user = getCurrentUser();
         if (user && user.role === 'coach') {
@@ -1193,14 +1294,45 @@
           saveUsers();
         }
         state.activeTeamId = newTeamId;
-        showToast(`Plantel "${fullName}" creado`);
+        showToast(
+          initialPlayers.length
+            ? `Plantel "${fullName}" creado con ${initialPlayers.length} jugadores`
+            : `Plantel "${fullName}" creado`
+        );
       }
 
       document.getElementById('edit-team-id').value = '';
+      const bulkEl = document.getElementById('team-bulk-players-input');
+      if (bulkEl) bulkEl.value = '';
       toggleNewTeamBox(false);
       ensureValidSelection();
       saveState();
       renderAll();
+    }
+
+    function importBulkToPadronAndActiveTeam() {
+      const bulkEl = document.getElementById('padron-bulk-input');
+      const rawText = (bulkEl?.value || '').trim();
+      if (!rawText) {
+        showToast('Pegá al menos una línea con jugadores para cargar.');
+        return;
+      }
+      const activeTeam = getActiveTeam();
+      if (!activeTeam) {
+        showToast('Seleccioná o creá un plantel activo primero.');
+        return;
+      }
+      const parsed = parseBulkPlayersText(rawText, (activeTeam.players?.length || 0) + 1);
+      if (!parsed.length) {
+        showToast('No se pudieron reconocer jugadores en el texto ingresado.');
+        return;
+      }
+      activeTeam.players = [...(activeTeam.players || []), ...parsed];
+      if (bulkEl) bulkEl.value = '';
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast(`${parsed.length} jugadores cargados en "${activeTeam.name}" y en el padrón`);
     }
 
     function editTeam(teamId, ev) {
@@ -2233,7 +2365,6 @@
 
     function rotateCourt() {
       const cz = state.liveMatch.courtZones || {};
-      // Rotación horaria estándar: Z2->Z1, Z3->Z2, Z4->Z3, Z5->Z4, Z6->Z5, Z1->Z6
       const next = {
         Z1: cz.Z2 || null,
         Z2: cz.Z3 || null,
@@ -2427,7 +2558,6 @@
       if (!Array.isArray(state.savedMatches)) state.savedMatches = [];
       state.savedMatches.unshift(record);
 
-      // Reiniciar marcador para próximo partido
       state.liveMatch.setNumber = 1;
       state.liveMatch.ownSets = 0;
       state.liveMatch.oppSets = 0;
@@ -2456,7 +2586,6 @@
       const players = team ? team.players : [];
       const cz = state.liveMatch.courtZones || {};
 
-      // Renderizar cancha visual Z4-Z3-Z2 (arriba) y Z5-Z6-Z1 (abajo)
       const displayOrder = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'];
       const courtGrid = document.getElementById('court-zones-grid');
       if (courtGrid) {
@@ -2481,7 +2610,6 @@
         }).join('');
       }
 
-      // Renderizar Líbero y Banco
       const benchBar = document.getElementById('bench-players-bar');
       if (benchBar) {
         const inCourtIds = new Set(Object.values(cz).filter(Boolean));
@@ -2788,6 +2916,7 @@
           password,
           role,
           active: true,
+          autoSync: role === 'admin',
           assignedTeamIds: []
         });
         addAuditLog(`Creó usuario ${username} (${role})`);
@@ -2975,7 +3104,6 @@
       ensureValidSelection();
 
       const visibleTeams = getVisibleTeams();
-      const team = getActiveTeam();
       const tor = (state.tournaments || []).find(t => t.id === state.activeTournamentId);
 
       if (statusBar) statusBar.textContent = `Usuario: ${user.username} (${isAdmin ? 'Admin' : 'Cuerpo Técnico'})`;
@@ -2989,7 +3117,6 @@
           : '<option value="">Sin planteles asignados</option>';
       }
 
-      // Pestañas
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const isCurrent = btn.dataset.tab === state.activeTab;
         btn.className = isCurrent
@@ -3000,7 +3127,6 @@
       const activePanel = document.getElementById('tab-' + state.activeTab);
       if (activePanel) activePanel.classList.remove('hidden');
 
-      // Renderizar sección Equipos y Torneos
       const torSel = document.getElementById('tournament-select');
       if (torSel) {
         torSel.innerHTML = (state.tournaments || []).map(t =>
@@ -3041,13 +3167,11 @@
                   </div>
                   <div class="text-sm font-extrabold text-white">${t.name}</div>
 
-                  <!-- Temporada de juego del plantel -->
                   <div onclick="event.stopPropagation()" class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1.5 rounded-xl border border-slate-800/90">
                     <span class="text-[11px] font-semibold text-slate-300">📅 Temporada:</span>
                     <input type="number" min="2020" max="2035" value="${t.year || 2026}" onchange="updateTeamSeasonYear('${t.id}', this.value)" class="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-emerald-300 text-right" />
                   </div>
 
-                  <!-- Torneos asignados al plantel -->
                   <div onclick="event.stopPropagation()" class="space-y-1">
                     <div class="text-[11px] font-semibold text-indigo-300">🏅 Torneos asignados:</div>
                     <div class="flex flex-wrap gap-1.5">
@@ -3066,7 +3190,6 @@
                     </div>
                   </div>
 
-                  <!-- Jugadores que componen el plantel -->
                   <div onclick="event.stopPropagation()" class="space-y-1">
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-semibold text-cyan-300">🧬 Jugadores del plantel (${t.players.length}):</span>
@@ -3102,7 +3225,6 @@
         }
       }
 
-      // Renderizar Config / Admin (solo Admin)
       if (isAdmin) {
         renderSupabasePanel();
         const usersList = document.getElementById('users-list');
