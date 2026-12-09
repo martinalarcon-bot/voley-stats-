@@ -4,7 +4,8 @@
   <!-- Metadatos esenciales para vista responsiva y codificación UTF-8 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.9)</title>
+  <meta name="app-release-baseline" content="v1.8.9-publicable" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.9.1)</title>
   <!-- Tailwind CSS vía CDN para diseño moderno y adaptable -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -71,12 +72,17 @@
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
-    // Claves de almacenamiento local y versión actual de la aplicación
+    // Claves de almacenamiento local y versionado (base publicable v1.8.9 + iteraciones v1.9.1)
     const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.8.9';
+    const APP_VERSION = 'v1.9.1';
+    const RELEASE_BASELINE = Object.freeze({
+      version: 'v1.8.9',
+      status: 'ultima-publicable-base',
+      locked: true,
+    });
 
     // Conexión por defecto a Supabase cargada desde código para todos los usuarios.
     // Solo el rol "admin" puede modificarla en tiempo de ejecución.
@@ -205,6 +211,8 @@
         },
         editingPlayerId: null,
         editingLineName: null,
+        promoSourceTeamId: '',
+        promoDecisions: {}, // { [playerId]: 'suggest' | 'leave' }
         passwordResetRequests: [],
         forgotPasswordOpen: false,
         auditLogs: [],
@@ -328,6 +336,7 @@
               ...seed.state.adminForm,
               ...(parsed.adminForm || {}),
             },
+            promoDecisions: parsed.promoDecisions && typeof parsed.promoDecisions === 'object' ? parsed.promoDecisions : {},
             modal: { type: null, payload: null },
             toast: null,
           };
@@ -493,6 +502,55 @@
     }
 
     /**
+     * Calcula la edad del jugador en un año determinado a partir de YYYY-MM-DD.
+     */
+    function computeAgeInYear(birthDate = '', year = new Date().getFullYear()) {
+      if (!birthDate) return null;
+      const parts = String(birthDate).split('-');
+      const birthYear = Number(parts[0]);
+      const targetYear = Number(year);
+      if (!birthYear || !targetYear) return null;
+      return targetYear - birthYear;
+    }
+
+    /**
+     * Sugiere categoría destino para la nueva temporada a partir de la categoría origen y/o fecha de nacimiento.
+     */
+    function suggestCategoryForPromotion(sourceCategory = 'Sub-14', birthDate = '', targetSeason = new Date().getFullYear() + 1) {
+      const age = computeAgeInYear(birthDate, targetSeason);
+      if (age !== null) {
+        if (age <= 12) return 'Sub-12';
+        if (age === 13) return 'Sub-13';
+        if (age === 14) return 'Sub-14';
+        if (age === 15) return 'Sub-15';
+        if (age === 16) return 'Sub-16';
+        if (age <= 18) return 'Sub-18';
+        if (age <= 21) return 'Sub-21';
+        return 'Primera';
+      }
+      const idx = CATEGORIES.indexOf(sourceCategory);
+      if (idx >= 0 && idx < CATEGORIES.length - 1) {
+        return CATEGORIES[idx + 1];
+      }
+      return sourceCategory || 'Sub-15';
+    }
+
+    /**
+     * Busca opciones de equipos destino existentes en la misma tira del plantel origen.
+     */
+    function findMatchingLineTeams(sourceTeam, targetCategory, targetSeason) {
+      if (!sourceTeam) return [];
+      const srcLine = String(sourceTeam.line || '').trim().toUpperCase();
+      return (appState.teams || []).filter((t) => {
+        if (t.id === sourceTeam.id) return false;
+        const tLine = String(t.line || '').trim().toUpperCase();
+        if (srcLine && tLine && tLine !== srcLine) return false;
+        if (targetSeason && String(t.season) && String(t.season) !== String(targetSeason)) return false;
+        return !targetCategory || t.category === targetCategory;
+      });
+    }
+
+    /**
      * Estructura vacía de estadísticas por jugador.
      */
     function emptyPlayerStats() {
@@ -543,7 +601,6 @@
       const otherErr = Number(st.otherErr) || 0;
       const errors = serveErr + recErr + atkErr + otherErr;
 
-      // Índice ponderado simple para orientar el MVP
       const mvpScore =
         points * 3 +
         (Number(st.servePlus) || 0) * 0.7 +
@@ -799,7 +856,7 @@
           tab: 'equipos',
           icon: '🏐',
           title: 'Equipos',
-          desc: 'Config del club, nuevo plantel (manual y masivo) y pase de temporada.',
+          desc: 'Tu Club (torneos y tiras), Planteles + DB de Jugadores y Pase de temporada.',
           badge: `${visibleTeams.length} planteles`,
           tone: 'from-emerald-500/20 to-slate-900 border-emerald-500/35 hover:border-emerald-400 text-emerald-300',
         },
@@ -977,7 +1034,44 @@
     }
 
     /**
-     * Parsea líneas de texto para carga masiva de jugadores: "dorsal; nombre; puesto".
+     * Edita nombre o año de un torneo existente.
+     */
+    function editTournamentById(torId) {
+      const tor = (appState.tournaments || []).find((t) => t.id === torId);
+      if (!tor) return;
+      const newName = (document.getElementById(`editTorName_${torId}`)?.value || '').trim();
+      const newYear = (document.getElementById(`editTorYear_${torId}`)?.value || '').trim() || tor.year;
+      if (!newName) {
+        showToast('El nombre del torneo no puede quedar vacío.', 'amber');
+        return;
+      }
+      tor.name = newName;
+      tor.year = newYear;
+      syncLiveBestOf();
+      persistAll();
+      showToast(`Torneo actualizado: ${formatTournamentLabel(tor)}.`, 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Elimina un torneo del club.
+     */
+    function deleteTournamentById(torId) {
+      appState.tournaments = (appState.tournaments || []).filter((t) => t.id !== torId);
+      if (appState.activeTournamentId === torId) {
+        appState.activeTournamentId = appState.tournaments[0]?.id || '';
+      }
+      if (appState.filterTournament === torId) {
+        appState.filterTournament = 'ALL';
+      }
+      persistAll();
+      showToast('Torneo eliminado.', 'emerald');
+      renderApp();
+    }
+
+    /**
+     * Parsea líneas de texto para carga masiva de jugadores:
+     * "dorsal; nombre; puesto; fecha_nacimiento (opcional YYYY-MM-DD)".
      */
     function parseBulkPlayersLines(rawText = '', startIndex = 0) {
       const parsed = [];
@@ -992,6 +1086,7 @@
         let number = String(startIndex + idx + 1);
         let playerName = '';
         let position = 'PUNTA';
+        let birthDate = '';
 
         if (parts.length === 1) {
           playerName = parts[0];
@@ -1010,6 +1105,9 @@
           } else if (posCandidate.startsWith('LIB') || posCandidate.startsWith('LÍB')) {
             position = 'LÍBERO';
           }
+          if (parts[3] && /^\d{4}-\d{2}-\d{2}$/.test(parts[3])) {
+            birthDate = parts[3];
+          }
         }
 
         if (playerName) {
@@ -1018,6 +1116,7 @@
             number,
             name: playerName,
             position,
+            birthDate,
             status: 'starter',
           });
         }
@@ -1114,19 +1213,149 @@
     }
 
     /**
-     * Ejecuta el Pase de Temporada duplicando un plantel existente al año siguiente
-     * y manteniendo exactamente los mismos player.id para conservar el historial.
+     * Agrega o actualiza un jugador directamente en la DB de Jugadores del plantel seleccionado.
+     */
+    function savePlayerToRosterDb(teamId) {
+      const targetTeam = (appState.teams || []).find((t) => t.id === teamId) || getActiveTeam();
+      if (!targetTeam) {
+        showToast('Seleccioná o creá un plantel primero.', 'amber');
+        return;
+      }
+      const number = (document.getElementById('dbPlNumber')?.value || '').trim();
+      const name = (document.getElementById('dbPlName')?.value || '').trim();
+      const position = document.getElementById('dbPlPos')?.value || 'PUNTA';
+      const birthDate = (document.getElementById('dbPlBirth')?.value || '').trim();
+
+      if (!number || !name) {
+        showToast('Completá dorsal y nombre y apellido del jugador.', 'amber');
+        return;
+      }
+
+      targetTeam.players = targetTeam.players || [];
+      if (appState.editingPlayerId) {
+        const idx = targetTeam.players.findIndex((p) => p.id === appState.editingPlayerId);
+        if (idx >= 0) {
+          targetTeam.players[idx] = {
+            ...targetTeam.players[idx],
+            number,
+            name,
+            position,
+            birthDate,
+          };
+        }
+        appState.editingPlayerId = null;
+        showToast('Jugador actualizado en la DB del plantel.', 'emerald');
+      } else {
+        targetTeam.players.push({
+          id: uid('pl'),
+          number,
+          name,
+          position,
+          birthDate,
+          status: 'starter',
+        });
+        showToast('Jugador agregado a la DB del plantel.', 'emerald');
+      }
+
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Vincula un jugador existente de otro equipo de la MISMA tira al plantel actual
+     * (permitiendo que un jugador integre más de un equipo dentro de su tira, sin cruzar tiras distintas).
+     */
+    function attachPlayerFromSameLine(targetTeamId, sourcePlayerId) {
+      const targetTeam = (appState.teams || []).find((t) => t.id === targetTeamId);
+      if (!targetTeam || !sourcePlayerId) return;
+
+      for (const tm of appState.teams || []) {
+        const found = (tm.players || []).find((p) => p.id === sourcePlayerId);
+        if (found) {
+          const srcLine = String(tm.line || '').trim().toUpperCase();
+          const dstLine = String(targetTeam.line || '').trim().toUpperCase();
+          if (srcLine && dstLine && srcLine !== dstLine) {
+            showToast('Cada tira es un equipo distinto: no se puede sumar un jugador de otra tira.', 'rose');
+            return;
+          }
+          targetTeam.players = targetTeam.players || [];
+          if (targetTeam.players.some((p) => p.id === found.id)) {
+            showToast('Ese jugador ya figura en este plantel.', 'amber');
+            return;
+          }
+          targetTeam.players.push({
+            id: found.id,
+            number: found.number,
+            name: found.name,
+            position: found.position,
+            birthDate: found.birthDate || '',
+            status: 'starter',
+          });
+          persistAll();
+          showToast(`#${found.number} ${found.name} sumado a ${targetTeam.name} (misma tira).`, 'emerald');
+          renderApp();
+          return;
+        }
+      }
+    }
+
+    /**
+     * Cambia la decisión individual de un jugador en Pase de Temporada ('suggest' | 'leave').
+     */
+    function setPlayerPromoDecision(playerId, decision) {
+      appState.promoDecisions = appState.promoDecisions || {};
+      appState.promoDecisions[playerId] = decision;
+      persistAll();
+      renderApp();
+    }
+
+    /**
+     * Ejecuta el Pase de Temporada duplicando/promoviendo jugadores hacia la categoría/temporada
+     * o equipo destino de la misma tira, respetando quién deja el club y conservando player.id.
      */
     function executeSeasonPromotion() {
-      const sourceTeamId = document.getElementById('promoSourceTeam')?.value;
+      const sourceTeamId = document.getElementById('promoSourceTeam')?.value || appState.promoSourceTeamId;
       const targetCategory = document.getElementById('promoTargetCategory')?.value || 'Sub-15';
       const targetSeason = (document.getElementById('promoTargetSeason')?.value || '').trim();
       const targetName = (document.getElementById('promoTargetName')?.value || '').trim();
+      const existingTargetTeamId = document.getElementById('promoTargetExistingTeam')?.value || '';
 
       const src = (appState.teams || []).find((t) => t.id === sourceTeamId);
       if (!src || !targetSeason) {
         showToast('Seleccioná el plantel origen y el año destino.', 'amber');
         return;
+      }
+
+      const decisions = appState.promoDecisions || {};
+      const continuingPlayers = (src.players || [])
+        .filter((pl) => decisions[pl.id] !== 'leave')
+        .map((pl) => ({
+          ...JSON.parse(JSON.stringify(pl)),
+          status: 'starter',
+        }));
+
+      const leftCount = (src.players || []).length - continuingPlayers.length;
+
+      if (existingTargetTeamId) {
+        const dstTeam = (appState.teams || []).find((t) => t.id === existingTargetTeamId);
+        if (dstTeam) {
+          dstTeam.players = dstTeam.players || [];
+          let added = 0;
+          continuingPlayers.forEach((cp) => {
+            if (!dstTeam.players.some((existing) => existing.id === cp.id)) {
+              dstTeam.players.push(cp);
+              added += 1;
+            }
+          });
+          appState.activeTeamId = dstTeam.id;
+          persistAll();
+          showToast(
+            `Pase aplicado hacia ${dstTeam.name} (${added} incorporados, ${leftCount} dejan el club).`,
+            'emerald'
+          );
+          renderApp();
+          return;
+        }
       }
 
       const promotedTeam = {
@@ -1135,14 +1364,29 @@
         category: targetCategory,
         season: targetSeason,
         line: src.line,
-        players: JSON.parse(JSON.stringify(src.players || [])),
-        lineup: JSON.parse(JSON.stringify(src.lineup || {})),
+        players: continuingPlayers,
+        lineup: {
+          bestOf: 3,
+          z1: '',
+          z2: '',
+          z3: '',
+          z4: '',
+          z5: '',
+          z6: '',
+          liberoRec: '',
+          liberoDef: '',
+          activeLiberoRole: 'rec',
+          doubleChange: { setterIn: '', oppIn: '' },
+        },
       };
 
       appState.teams.push(promotedTeam);
       appState.activeTeamId = promotedTeam.id;
       persistAll();
-      showToast(`Pase de temporada completado hacia ${promotedTeam.name} • ${promotedTeam.category} (${targetSeason}).`, 'emerald');
+      showToast(
+        `Pase de temporada completado: ${promotedTeam.name} • ${promotedTeam.category} (${targetSeason}) con ${continuingPlayers.length} jugadores (${leftCount} dejan el club).`,
+        'emerald'
+      );
       renderApp();
     }
 
@@ -1161,11 +1405,12 @@
 
     /**
      * Renderiza la pestaña 2. Equipos: selector de 3 submenús desplegables
-     * (1- Config del club, 2- Nuevo Plantel con carga manual y masiva, 3- Pase de temporada)
+     * (1- Tu Club, 2- Planteles + DB de Jugadores, 3- Pase de temporada)
      * y botón "Volver al menú principal" en cada vista.
      */
     function renderEquiposTab() {
       const visibleTeams = getVisibleTeams();
+      const allTeams = appState.teams || [];
       const lines = appState.lines || [];
       const archivedLines = appState.archivedLines || [];
       const tournaments = appState.tournaments || [];
@@ -1182,11 +1427,35 @@
         return true;
       });
 
-      const filteredTournaments = tournaments.filter((tor) => {
-        if (appState.filterYear !== 'ALL' && tor.year !== appState.filterYear) return false;
-        if (appState.filterTournament !== 'ALL' && tor.id !== appState.filterTournament) return false;
-        return true;
-      });
+      const rosterTeam = getActiveTeam() || filteredTeams[0] || null;
+      const rosterPlayers = rosterTeam?.players || [];
+      const editingPlayer = appState.editingPlayerId
+        ? rosterPlayers.find((p) => p.id === appState.editingPlayerId)
+        : null;
+
+      const sameLineOtherPlayers = rosterTeam
+        ? allTeams
+            .filter((t) => t.id !== rosterTeam.id && String(t.line || '').toUpperCase() === String(rosterTeam.line || '').toUpperCase())
+            .flatMap((t) =>
+              (t.players || [])
+                .filter((p) => !rosterPlayers.some((rp) => rp.id === p.id))
+                .map((p) => ({ ...p, fromTeamName: `${t.name} • ${t.category}` }))
+            )
+        : [];
+
+      // Datos para Submenú 3: Pase de temporada
+      const promoSourceTeam =
+        visibleTeams.find((t) => t.id === (appState.promoSourceTeamId || rosterTeam?.id)) || visibleTeams[0] || null;
+      const promoSourceId = promoSourceTeam?.id || '';
+      const promoSeasonVal =
+        document.getElementById('promoTargetSeason')?.value || String(new Date().getFullYear() + 1);
+      const suggestedCat = suggestCategoryForPromotion(
+        promoSourceTeam?.category || 'Sub-14',
+        (promoSourceTeam?.players || [])[0]?.birthDate || '',
+        promoSeasonVal
+      );
+      const promoTargetCatVal = document.getElementById('promoTargetCategory')?.value || suggestedCat;
+      const matchingLineTeams = findMatchingLineTeams(promoSourceTeam, promoTargetCatVal, promoSeasonVal);
 
       const backToMainBtn = `
         <button type="button" onclick="goToMainMenu();"
@@ -1202,7 +1471,7 @@
             <div>
               <h2 class="text-lg sm:text-xl font-extrabold text-white">🏐 Equipos</h2>
               <p class="text-xs sm:text-sm text-slate-400">
-                Elegí un submenú para configurar el club, crear planteles (manual y masivo) o realizar pases de temporada.
+                Elegí un submenú para gestionar Tu Club, Planteles y su DB de Jugadores, o el Pase de temporada.
               </p>
             </div>
             ${backToMainBtn}
@@ -1219,8 +1488,8 @@
               }">
               <div>
                 <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Submenú 1</div>
-                <div class="text-sm sm:text-base font-extrabold mt-0.5">🏅 Config del club</div>
-                <div class="text-xs text-slate-400 mt-0.5">Creación de torneos y tiras</div>
+                <div class="text-sm sm:text-base font-extrabold mt-0.5">🏅 Tu Club</div>
+                <div class="text-xs text-slate-400 mt-0.5">ABM de tiras y torneos</div>
               </div>
               <span class="text-lg font-bold text-indigo-300">${activeSubmenu === 'club' ? '▴' : '▾'}</span>
             </button>
@@ -1234,8 +1503,8 @@
               }">
               <div>
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Submenú 2</div>
-                <div class="text-sm sm:text-base font-extrabold mt-0.5">➕ Nuevo Plantel</div>
-                <div class="text-xs text-slate-400 mt-0.5">Carga manual y masiva incluida</div>
+                <div class="text-sm sm:text-base font-extrabold mt-0.5">👥 Planteles</div>
+                <div class="text-xs text-slate-400 mt-0.5">Carga manual/masiva y DB de Jugadores</div>
               </div>
               <span class="text-lg font-bold text-emerald-300">${activeSubmenu === 'nuevo_plantel' ? '▴' : '▾'}</span>
             </button>
@@ -1250,7 +1519,7 @@
               <div>
                 <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Submenú 3</div>
                 <div class="text-sm sm:text-base font-extrabold mt-0.5">🔄 Pase de temporada</div>
-                <div class="text-xs text-slate-400 mt-0.5">Promoción conservando historial</div>
+                <div class="text-xs text-slate-400 mt-0.5">Sugerencias por edad/tira y bajas</div>
               </div>
               <span class="text-lg font-bold text-sky-300">${activeSubmenu === 'pase_temporada' ? '▴' : '▾'}</span>
             </button>
@@ -1259,19 +1528,20 @@
           ${
             activeSubmenu === 'club'
               ? `
-              <!-- 1- CONFIG DEL CLUB (Creación de torneos, tiras y filtros) -->
+              <!-- 1- TU CLUB (ABM completo de tiras y torneos) -->
               <div class="space-y-5">
                 <div class="flex items-center justify-between">
-                  <h3 class="text-base sm:text-lg font-extrabold text-indigo-300">1 • Config del club (Torneos y Tiras)</h3>
+                  <h3 class="text-base sm:text-lg font-extrabold text-indigo-300">1 • Tu Club (ABM de Tiras y Torneos)</h3>
                   ${backToMainBtn}
                 </div>
 
+                <!-- ABM de Tiras -->
                 <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
                   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
                       <h4 class="text-sm sm:text-base font-extrabold text-amber-300">🏷️ Tiras del Club</h4>
                       <p class="text-xs text-slate-400">
-                        Creá, editá o borrá tiras. Si una tira borrada tiene planteles cargados, se conserva en archivo para mantener la consolidación.
+                        Creá, editá o borrá tiras. Recordá que cada tira es un equipo distinto y un jugador no puede jugar en dos tiras a la vez.
                       </p>
                     </div>
                     <div class="flex items-center gap-2">
@@ -1319,12 +1589,13 @@
                   }
                 </div>
 
+                <!-- ABM de Torneos -->
                 <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
                   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
-                      <h4 class="text-sm sm:text-base font-extrabold text-indigo-300">🏅 Torneos del Club (Nombre + Año)</h4>
+                      <h4 class="text-sm sm:text-base font-extrabold text-indigo-300">🏅 Torneos del Club (ABM)</h4>
                       <p class="text-xs text-slate-400">
-                        Tip: nombrá "Torneo Anual FMV" para aplicar automáticamente Bo3 (Sub-12 a Sub-16) y Bo5 (Sub-18 y Sub-21).
+                        Creá, editá o eliminá torneos. En "Torneo Anual FMV": Sub-12 a Sub-16 se juegan al mejor de 3 sets y Sub-18/21 al mejor de 5.
                       </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -1349,26 +1620,12 @@
                       </select>
                     </div>
 
-                    <div>
-                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Torneo</label>
-                      <select onchange="appState.filterTournament = this.value; persistAll(); renderApp();"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                        <option value="ALL" ${appState.filterTournament === 'ALL' ? 'selected' : ''}>Todos los torneos</option>
-                        ${tournaments
-                          .map(
-                            (t) =>
-                              `<option value="${esc(t.id)}" ${appState.filterTournament === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
-                          )
-                          .join('')}
-                      </select>
-                    </div>
-
-                    <div>
+                    <div class="sm:col-span-2">
                       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Torneo Activo</label>
                       <select onchange="appState.activeTournamentId = this.value; syncLiveBestOf(); persistAll(); renderApp();"
                         class="w-full rounded-xl bg-slate-950 border border-indigo-500/50 px-3 py-2 text-xs font-bold text-indigo-200">
                         <option value="">-- Seleccionar torneo activo --</option>
-                        ${filteredTournaments
+                        ${tournaments
                           .map(
                             (t) =>
                               `<option value="${esc(t.id)}" ${appState.activeTournamentId === t.id ? 'selected' : ''}>${esc(formatTournamentLabel(t))}</option>`
@@ -1377,19 +1634,57 @@
                       </select>
                     </div>
                   </div>
+
+                  <div class="divide-y divide-slate-800 rounded-xl bg-slate-950/70 border border-slate-800">
+                    ${
+                      tournaments.length
+                        ? tournaments
+                            .map(
+                              (tor) => `
+                              <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 flex-1">
+                                  <input id="editTorName_${esc(tor.id)}" type="text" value="${esc(tor.name)}"
+                                    class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-white flex-1 min-w-[160px]" />
+                                  <input id="editTorYear_${esc(tor.id)}" type="number" value="${esc(tor.year)}"
+                                    class="w-24 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
+                                  ${
+                                    appState.activeTournamentId === tor.id
+                                      ? `<span class="rounded-full bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-0.5 text-[11px] font-bold text-indigo-200">Activo</span>`
+                                      : ''
+                                  }
+                                </div>
+                                <div class="flex items-center gap-2">
+                                  <button type="button" onclick="editTournamentById('${esc(tor.id)}');"
+                                    class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 px-2.5 py-1 text-xs font-bold text-sky-200">
+                                    Guardar
+                                  </button>
+                                  <button type="button" onclick="deleteTournamentById('${esc(tor.id)}');"
+                                    class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-2.5 py-1 text-xs font-bold text-rose-300">
+                                    Borrar
+                                  </button>
+                                </div>
+                              </div>
+                            `
+                            )
+                            .join('')
+                        : `<div class="p-4 text-xs text-slate-400">No hay torneos cargados todavía.</div>`
+                    }
+                  </div>
                 </div>
               </div>
             `
               : activeSubmenu === 'nuevo_plantel'
               ? `
-              <!-- 2- NUEVO PLANTEL (con módulo de carga masiva y manual incluido acá) -->
+              <!-- 2- PLANTELES (carga manual/masiva + DB de Jugadores con Fecha de Nacimiento) -->
               <div class="space-y-5">
                 <div class="flex items-center justify-between">
-                  <h3 class="text-base sm:text-lg font-extrabold text-emerald-400">2 • Nuevo Plantel (Carga Manual y Masiva)</h3>
+                  <h3 class="text-base sm:text-lg font-extrabold text-emerald-400">2 • Planteles y DB de Jugadores</h3>
                   ${backToMainBtn}
                 </div>
 
+                <!-- Crear Nuevo Plantel con Carga Masiva opcional -->
                 <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+                  <h4 class="text-sm font-extrabold text-white">+ Crear Nuevo Plantel</h4>
                   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <input id="newTeamName" type="text" placeholder="Nombre del Club / Equipo"
                       class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
@@ -1403,13 +1698,12 @@
                     </select>
                   </div>
 
-                  <!-- Módulo de Carga Masiva al crear el plantel -->
                   <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2">
                     <label class="block text-xs font-bold text-emerald-300">
-                      📥 Carga Masiva de Jugadores (opcional — una línea por jugador: Dorsal; Nombre y Apellido; Puesto)
+                      📥 Carga Masiva Inicial (opcional — Dorsal; Nombre y Apellido; Puesto; Fecha Nac. YYYY-MM-DD)
                     </label>
-                    <textarea id="bulkPlayersInput" rows="4"
-                      placeholder="Ejemplo:&#10;10; Fidel Alarcon; ARMADOR&#10;13; Jonatan Nuñez; PUNTA&#10;17; Thiago Cabrera; CENTRAL"
+                    <textarea id="bulkPlayersInput" rows="3"
+                      placeholder="Ejemplo:&#10;10; Fidel Alarcon; ARMADOR; 2012-04-15&#10;13; Jonatan Nuñez; PUNTA; 2012-09-02"
                       class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"></textarea>
                   </div>
 
@@ -1419,42 +1713,30 @@
                   </button>
                 </div>
 
-                ${
-                  visibleTeams.length
-                    ? `
-                    <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-                      <h4 class="text-sm font-extrabold text-sky-300">⚡ Carga Masiva a un Plantel Existente</h4>
-                      <textarea id="bulkPlayersToExistingInput" rows="3"
-                        placeholder="Pegá jugadores para sumarlos al plantel activo (${esc(getActiveTeam()?.name || '')}):&#10;7; Juan Perez; PUNTA&#10;2; Lucas Gomez; LÍBERO"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white font-mono"></textarea>
-                      <button type="button" onclick="addBulkPlayersToTeam('${esc(getActiveTeam()?.id || '')}');"
-                        class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2 text-xs">
-                        + Importar Jugadores al Plantel Activo
-                      </button>
-                    </div>
-                  `
-                    : ''
-                }
-
+                <!-- Planteles Cargados -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   ${
                     filteredTeams.length
                       ? filteredTeams
                           .map(
                             (tm) => `
-                            <div class="rounded-2xl bg-slate-900 border ${appState.activeTeamId === tm.id ? 'border-emerald-500/60' : 'border-slate-800'} p-5 space-y-3">
+                            <div class="rounded-2xl bg-slate-900 border ${rosterTeam?.id === tm.id ? 'border-emerald-500/60' : 'border-slate-800'} p-5 space-y-3">
                               <div class="flex items-start justify-between gap-2">
                                 <div>
                                   <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
                                     ${esc(tm.category)} • Temp. ${esc(tm.season)} • Tira ${esc(tm.line)}
                                   </span>
                                   <h4 class="text-base sm:text-lg font-extrabold text-white mt-1">${esc(tm.name)}</h4>
-                                  <p class="text-xs text-slate-400">${(tm.players || []).length} jugadores registrados</p>
+                                  <p class="text-xs text-slate-400">${(tm.players || []).length} jugadores en DB</p>
                                 </div>
-                                <div class="flex gap-2">
+                                <div class="flex flex-wrap gap-2">
+                                  <button type="button" onclick="appState.activeTeamId = '${esc(tm.id)}'; persistAll(); renderApp();"
+                                    class="rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 px-3 py-1.5 text-xs font-bold text-sky-300">
+                                    Ver DB
+                                  </button>
                                   <button type="button" onclick="appState.activeTeamId = '${esc(tm.id)}'; appState.teamsSubmenu = null; appState.activeTab = 'prepartido'; persistAll(); renderApp();"
                                     class="rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 px-3 py-1.5 text-xs font-bold text-emerald-300">
-                                    Convocar
+                                    Prepartido
                                   </button>
                                   <button type="button" onclick="deleteTeamById('${esc(tm.id)}');"
                                     class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 px-3 py-1.5 text-xs font-bold text-rose-300">
@@ -1471,11 +1753,127 @@
                         </div>`
                   }
                 </div>
+
+                <!-- DB de Jugadores del Plantel Seleccionado -->
+                ${
+                  rosterTeam
+                    ? `
+                    <div class="rounded-2xl bg-slate-900 border border-sky-500/40 p-5 space-y-4">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h4 class="text-sm sm:text-base font-extrabold text-sky-300">
+                            🗂️ DB de Jugadores — ${esc(rosterTeam.name)} • ${esc(rosterTeam.category)} (Tira ${esc(rosterTeam.line)})
+                          </h4>
+                          <p class="text-xs text-slate-400">
+                            Cargá fecha de nacimiento para sugerir destino en el Pase de Temporada. Un jugador puede repetir en otro equipo de su misma tira.
+                          </p>
+                        </div>
+                      </div>
+
+                      <!-- Alta / Edición Manual con Fecha de Nacimiento -->
+                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <input id="dbPlNumber" type="number" value="${editingPlayer ? esc(editingPlayer.number) : ''}" placeholder="Dorsal #"
+                          class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        <input id="dbPlName" type="text" value="${editingPlayer ? esc(editingPlayer.name) : ''}" placeholder="Nombre y Apellido"
+                          class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        <select id="dbPlPos" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                          ${POSITIONS.map((p) => `<option value="${p}" ${editingPlayer?.position === p ? 'selected' : ''}>${p}</option>`).join('')}
+                        </select>
+                        <input id="dbPlBirth" type="date" value="${editingPlayer ? esc(editingPlayer.birthDate || '') : ''}" title="Fecha de Nacimiento"
+                          class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        <button type="button" onclick="savePlayerToRosterDb('${esc(rosterTeam.id)}');"
+                          class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                          ${editingPlayer ? '💾 Guardar Cambios' : '+ Agregar a DB'}
+                        </button>
+                      </div>
+
+                      <!-- Carga Masiva al Plantel Seleccionado -->
+                      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-2">
+                        <textarea id="bulkPlayersToExistingInput" rows="2"
+                          placeholder="Carga masiva a ${esc(rosterTeam.name)}: Dorsal; Nombre; Puesto; YYYY-MM-DD"
+                          class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-mono"></textarea>
+                        <button type="button" onclick="addBulkPlayersToTeam('${esc(rosterTeam.id)}');"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3.5 py-1.5 text-xs">
+                          + Importar Lote a este Plantel
+                        </button>
+                      </div>
+
+                      <!-- Repetir jugador existente de la MISMA tira -->
+                      ${
+                        sameLineOtherPlayers.length
+                          ? `<div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <span class="text-xs text-slate-300">
+                                🔁 Sumar jugador de otro equipo de <strong>Tira ${esc(rosterTeam.line)}</strong> (repite equipo en la misma tira):
+                              </span>
+                              <div class="flex items-center gap-2">
+                                <select id="repeatSameLinePlayerSelect" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white">
+                                  ${sameLineOtherPlayers
+                                    .map(
+                                      (sp) =>
+                                        `<option value="${esc(sp.id)}">#${esc(sp.number)} ${esc(sp.name)} (${esc(sp.fromTeamName)})</option>`
+                                    )
+                                    .join('')}
+                                </select>
+                                <button type="button" onclick="const sel = document.getElementById('repeatSameLinePlayerSelect')?.value; attachPlayerFromSameLine('${esc(rosterTeam.id)}', sel);"
+                                  class="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-3 py-1.5 text-xs">
+                                  Sumar
+                                </button>
+                              </div>
+                            </div>`
+                          : ''
+                      }
+
+                      <!-- Tabla de Jugadores en la DB del Plantel -->
+                      <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr class="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase">
+                              <th class="py-2.5 px-3">#</th>
+                              <th class="py-2.5 px-3">Jugador</th>
+                              <th class="py-2.5 px-3">Puesto</th>
+                              <th class="py-2.5 px-3">Fecha Nac.</th>
+                              <th class="py-2.5 px-3 text-right">Acciones</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-slate-800/80">
+                            ${
+                              rosterPlayers.length
+                                ? rosterPlayers
+                                    .map(
+                                      (pl) => `
+                                      <tr class="hover:bg-slate-800/30">
+                                        <td class="py-2.5 px-3 font-mono font-bold text-emerald-400">#${esc(pl.number)}</td>
+                                        <td class="py-2.5 px-3 font-bold text-white">${esc(pl.name)}</td>
+                                        <td class="py-2.5 px-3 text-slate-300">${esc(pl.position)}</td>
+                                        <td class="py-2.5 px-3 text-slate-300">${pl.birthDate ? esc(pl.birthDate) : '<span class="text-slate-500">Sin cargar</span>'}</td>
+                                        <td class="py-2.5 px-3 text-right">
+                                          <button type="button" onclick="appState.editingPlayerId = '${esc(pl.id)}'; renderApp();"
+                                            class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-sky-300 font-semibold mr-1">
+                                            Editar
+                                          </button>
+                                          <button type="button" onclick="deletePlayerFromTeam('${esc(pl.id)}');"
+                                            class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 px-2.5 py-1 text-rose-300 font-semibold">
+                                            Quitar
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    `
+                                    )
+                                    .join('')
+                                : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Sin jugadores cargados en este plantel.</td></tr>`
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  `
+                    : ''
+                }
               </div>
             `
               : activeSubmenu === 'pase_temporada'
               ? `
-              <!-- 3- PASE DE TEMPORADA -->
+              <!-- 3- PASE DE TEMPORADA (con sugerencia automática por edad/tira y opción de dejar el club) -->
               <div class="space-y-5">
                 <div class="flex items-center justify-between">
                   <h3 class="text-base sm:text-lg font-extrabold text-sky-400">3 • Pase de temporada</h3>
@@ -1484,23 +1882,115 @@
 
                 <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
                   <p class="text-xs sm:text-sm text-slate-400">
-                    Promové un plantel a la nueva temporada/categoría conservando los IDs de cada jugador para mantener el historial en Rankings.
+                    Sugiere el destino según la fecha de nacimiento y la tira del plantel origen (ej. si es Sub-14 Verde sugiere pasar a Sub-15 Verde, otro equipo de su tira o dejar el club). El campo <strong>Nombre destino (opcional)</strong> sirve si querés darle un nombre distinto al nuevo plantel; si lo dejás vacío, usa el nombre actual.
                   </p>
+
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <select id="promoSourceTeam" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                      <option value="">Plantel origen...</option>
-                      ${visibleTeams
-                        .map((t) => `<option value="${esc(t.id)}">${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`)
-                        .join('')}
-                    </select>
-                    <select id="promoTargetCategory" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                      ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
-                    </select>
-                    <input id="promoTargetSeason" type="number" value="${new Date().getFullYear() + 1}" placeholder="Año destino"
-                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="promoTargetName" type="text" placeholder="Nombre destino (opcional)"
-                      class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel origen</label>
+                      <select id="promoSourceTeam" onchange="appState.promoSourceTeamId = this.value; appState.promoDecisions = {}; persistAll(); renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                        <option value="">Plantel origen...</option>
+                        ${visibleTeams
+                          .map(
+                            (t) =>
+                              `<option value="${esc(t.id)}" ${promoSourceId === t.id ? 'selected' : ''}>${esc(t.name)} • ${esc(t.category)} • Tira ${esc(t.line)} (${esc(t.season)})</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría destino sugerida / elegida</label>
+                      <select id="promoTargetCategory" onchange="renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
+                        ${CATEGORIES.map((c) => `<option value="${c}" ${promoTargetCatVal === c ? 'selected' : ''}>${c}${c === suggestedCat ? ' (Sugerida)' : ''}</option>`).join('')}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Año destino</label>
+                      <input id="promoTargetSeason" type="number" value="${esc(promoSeasonVal)}" onchange="renderApp();" placeholder="Año destino"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre destino (opcional — si queda vacío usa el del origen)</label>
+                      <input id="promoTargetName" type="text" placeholder="Ej. DBANF (opcional si mantenés el nombre)"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+                    </div>
                   </div>
+
+                  ${
+                    matchingLineTeams.length
+                      ? `<div>
+                          <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">
+                            Sumar a equipo ya existente de la misma tira (${esc(promoSourceTeam?.line || '')}) o crear uno nuevo:
+                          </label>
+                          <select id="promoTargetExistingTeam" class="w-full rounded-xl bg-slate-950 border border-sky-500/40 px-3 py-2 text-xs text-white">
+                            <option value="">-- Crear nuevo plantel para la temporada destino --</option>
+                            ${matchingLineTeams
+                              .map(
+                                (mt) =>
+                                  `<option value="${esc(mt.id)}">${esc(mt.name)} • ${esc(mt.category)} • Tira ${esc(mt.line)} (${esc(mt.season)})</option>`
+                              )
+                              .join('')}
+                          </select>
+                        </div>`
+                      : ''
+                  }
+
+                  <!-- Detalle por Jugador: Sugerencia por Edad/Tira o Dejar el Club -->
+                  ${
+                    promoSourceTeam && (promoSourceTeam.players || []).length
+                      ? `<div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2.5">
+                          <div class="text-xs font-extrabold text-sky-300">
+                            Jugadores del plantel (${(promoSourceTeam.players || []).length}) — Sugerencia según fecha de nacimiento y Tira ${esc(promoSourceTeam.line)}:
+                          </div>
+                          <div class="divide-y divide-slate-800/80">
+                            ${(promoSourceTeam.players || [])
+                              .map((pl) => {
+                                const plCat = suggestCategoryForPromotion(promoSourceTeam.category, pl.birthDate, promoSeasonVal);
+                                const plAge = computeAgeInYear(pl.birthDate, promoSeasonVal);
+                                const decision = (appState.promoDecisions || {})[pl.id] || 'suggest';
+                                return `
+                                  <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                    <div>
+                                      <span class="font-bold text-white">#${esc(pl.number)} ${esc(pl.name)}</span>
+                                      <span class="text-slate-400 ml-1.5">
+                                        (${pl.birthDate ? `Nac: ${esc(pl.birthDate)}${plAge !== null ? `, ${plAge} años` : ''}` : 'Sin fecha nac.'})
+                                      </span>
+                                      <span class="ml-2 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 text-[11px] font-bold text-sky-300">
+                                        Sugerido: ${esc(plCat)} • Tira ${esc(promoSourceTeam.line)}
+                                      </span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                      <button type="button" onclick="setPlayerPromoDecision('${esc(pl.id)}', 'suggest');"
+                                        class="rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                          decision === 'suggest'
+                                            ? 'bg-emerald-500 text-slate-950'
+                                            : 'bg-slate-900 border border-slate-700 text-slate-300'
+                                        }">
+                                        Pasa a ${esc(plCat)}
+                                      </button>
+                                      <button type="button" onclick="setPlayerPromoDecision('${esc(pl.id)}', 'leave');"
+                                        class="rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                          decision === 'leave'
+                                            ? 'bg-rose-500 text-white'
+                                            : 'bg-slate-900 border border-slate-700 text-slate-300'
+                                        }">
+                                        Deja el club
+                                      </button>
+                                    </div>
+                                  </div>
+                                `;
+                              })
+                              .join('')}
+                          </div>
+                        </div>`
+                      : ''
+                  }
+
                   <button type="button" onclick="executeSeasonPromotion();"
                     class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs sm:text-sm">
                     🔄 Ejecutar Pase de Temporada
@@ -1511,7 +2001,7 @@
               : `
               <div class="rounded-2xl bg-slate-900/70 border border-dashed border-slate-800 p-8 text-center space-y-2">
                 <p class="text-sm font-bold text-slate-300">Seleccioná uno de los 3 submenús de arriba para abrir su panel.</p>
-                <p class="text-xs text-slate-400">1. Config del club • 2. Nuevo Plantel • 3. Pase de temporada</p>
+                <p class="text-xs text-slate-400">1. Tu Club • 2. Planteles • 3. Pase de temporada</p>
               </div>
             `
           }
@@ -1529,6 +2019,7 @@
       const name = (document.getElementById('plNameInput')?.value || '').trim();
       const position = document.getElementById('plPosInput')?.value || 'PUNTA';
       const status = document.getElementById('plStatusInput')?.value || 'starter';
+      const birthDate = (document.getElementById('plBirthInput')?.value || '').trim();
 
       if (!number || !name) {
         showToast('Completá dorsal y nombre del jugador.', 'amber');
@@ -1539,7 +2030,7 @@
       if (appState.editingPlayerId) {
         const idx = team.players.findIndex((p) => p.id === appState.editingPlayerId);
         if (idx >= 0) {
-          team.players[idx] = { ...team.players[idx], number, name, position, status };
+          team.players[idx] = { ...team.players[idx], number, name, position, status, birthDate };
         }
         appState.editingPlayerId = null;
       } else {
@@ -1549,6 +2040,7 @@
           name,
           position,
           status,
+          birthDate,
         });
       }
 
@@ -1720,7 +2212,7 @@
             <h3 class="text-sm sm:text-base font-extrabold text-sky-400">
               ${editPl ? `✏️ Editando a #${esc(editPl.number)} ${esc(editPl.name)}` : '+ Agregar Jugador al Plantel'}
             </h3>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
               <input id="plNumberInput" type="number" value="${editPl ? esc(editPl.number) : ''}" placeholder="Dorsal (#)"
                 class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
               <input id="plNameInput" type="text" value="${editPl ? esc(editPl.name) : ''}" placeholder="Nombre y Apellido"
@@ -1728,6 +2220,8 @@
               <select id="plPosInput" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
                 ${POSITIONS.map((pos) => `<option value="${pos}" ${editPl?.position === pos ? 'selected' : ''}>${pos}</option>`).join('')}
               </select>
+              <input id="plBirthInput" type="date" value="${editPl ? esc(editPl.birthDate || '') : ''}" title="Fecha de Nacimiento"
+                class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
               <select id="plStatusInput" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
                 <option value="starter" ${editPl?.status === 'starter' ? 'selected' : ''}>Titular</option>
                 <option value="bench" ${editPl?.status === 'bench' ? 'selected' : ''}>Suplente</option>
@@ -1770,7 +2264,9 @@
                             <div class="text-xs sm:text-sm font-extrabold text-white">
                               #${esc(pl.number)} ${esc(pl.name)}
                             </div>
-                            <div class="text-[11px] font-semibold uppercase text-slate-400">${esc(pl.position)}</div>
+                            <div class="text-[11px] font-semibold uppercase text-slate-400">
+                              ${esc(pl.position)}${pl.birthDate ? ` • Nac: ${esc(pl.birthDate)}` : ''}
+                            </div>
                           </div>
 
                           <div class="flex flex-wrap items-center gap-1.5">
@@ -3509,11 +4005,9 @@
     }
 
     /**
-     * Renderiza la barra superior fija con contexto de usuario, plantel activo, torneo activo y pestañas.
+     * Renderiza la barra superior fija con contexto de usuario, torneo activo y pestañas.
      */
     function renderTopBars() {
-      const visibleTeams = getVisibleTeams();
-      const activeTeam = getActiveTeam();
       const activeTor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
       const isAdmin = currentSessionUser?.role === 'admin';
       const pendingResetsCount = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending').length;
@@ -3542,19 +4036,6 @@
                 <span class="text-xs font-bold text-emerald-400">
                   Conectado como ${esc(currentSessionUser.username)} • ${isAdmin ? 'Administrador' : 'Entrenador'}
                 </span>
-                ${
-                  visibleTeams.length
-                    ? `<select onchange="appState.activeTeamId = this.value; persistAll(); renderApp();"
-                        class="rounded-full bg-slate-900 border border-slate-700 px-3 py-1 text-xs font-bold text-white focus:outline-none focus:border-emerald-500">
-                        ${visibleTeams
-                          .map(
-                            (t) =>
-                              `<option value="${esc(t.id)}" ${activeTeam?.id === t.id ? 'selected' : ''}>🏐 ${esc(t.name)} • ${esc(t.category)} (${esc(t.season)})</option>`
-                          )
-                          .join('')}
-                      </select>`
-                    : `<span class="rounded-full bg-slate-900 border border-slate-800 px-3 py-1 text-xs text-slate-400">Sin planteles cargados</span>`
-                }
                 <span class="rounded-full bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-200">
                   🏅 ${esc(formatTournamentLabel(activeTor))}
                 </span>
