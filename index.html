@@ -49,7 +49,7 @@
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.8
+                v1.8.1
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -466,38 +466,62 @@
                     <input id="pre-date-input" type="date" onchange="updateMatchMeta()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
                   </div>
                 </div>
-                <div>
-                  <label class="block text-[11px] text-slate-400 mb-1">Líbero Designado</label>
-                  <select id="pre-libero-select" onchange="updateLineupFromSelectors()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-xs text-amber-200"></select>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] text-amber-300 font-semibold mb-1">Líbero Designado (Recepción)</label>
+                    <select id="pre-libero-select" onchange="updateLineupFromSelectors()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-xs text-amber-200"></select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] text-cyan-300 font-semibold mb-1">2° Líbero (Defensa / Alternativa)</label>
+                    <select id="pre-libero2-select" onchange="updateLineupFromSelectors()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/40 text-xs text-cyan-200"></select>
+                  </div>
                 </div>
               </div>
 
+              <!-- Formación Inicial con Cancha de Vóley de Fondo -->
               <div class="space-y-2">
-                <h4 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Formación Inicial en Cancha (Z1 a Z6)</h4>
-                <div class="grid grid-cols-3 gap-2">
-                  <div>
-                    <span class="text-[10px] font-bold text-slate-400">Z4 (Del. Izq)</span>
-                    <select id="lineup-z4" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] text-white"></select>
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Formación Inicial en Cancha (Z1 a Z6)</h4>
+                  <span class="text-[10px] font-mono text-emerald-300/80">ZONA DELANTERA / ZAGUERA</span>
+                </div>
+                <div class="relative rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-b from-sky-950/85 via-emerald-950/65 to-sky-950/85 p-3 overflow-hidden shadow-inner">
+                  <!-- Línea de Red Superior -->
+                  <div class="text-center text-[10px] font-black tracking-widest text-amber-300 border-b-2 border-dashed border-amber-300/70 pb-1 mb-2.5">
+                    ═══ RED DE VÓLEY ═══
                   </div>
-                  <div>
-                    <span class="text-[10px] font-bold text-slate-400">Z3 (Del. Cen)</span>
-                    <select id="lineup-z3" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] text-white"></select>
+                  <!-- Grilla Z4 - Z3 - Z2 (Delanteros) -->
+                  <div class="grid grid-cols-3 gap-2 pb-2.5 border-b border-white/25 relative z-10">
+                    <div class="bg-slate-950/75 backdrop-blur-xs p-2 rounded-xl border border-white/15">
+                      <span class="block text-[10px] font-bold text-slate-300 mb-1">Z4 (Del. Izq)</span>
+                      <select id="lineup-z4" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-[11px] text-white"></select>
+                    </div>
+                    <div class="bg-slate-950/75 backdrop-blur-xs p-2 rounded-xl border border-white/15">
+                      <span class="block text-[10px] font-bold text-slate-300 mb-1">Z3 (Del. Cen)</span>
+                      <select id="lineup-z3" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-[11px] text-white"></select>
+                    </div>
+                    <div class="bg-slate-950/75 backdrop-blur-xs p-2 rounded-xl border border-white/15">
+                      <span class="block text-[10px] font-bold text-slate-300 mb-1">Z2 (Del. Der)</span>
+                      <select id="lineup-z2" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-[11px] text-white"></select>
+                    </div>
                   </div>
-                  <div>
-                    <span class="text-[10px] font-bold text-slate-400">Z2 (Del. Der)</span>
-                    <select id="lineup-z2" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] text-white"></select>
+                  <!-- Etiqueta Línea de 3m -->
+                  <div class="text-center text-[9px] font-mono uppercase tracking-widest text-white/50 my-1">
+                    línea de ataque (3m)
                   </div>
-                  <div>
-                    <span class="text-[10px] font-bold text-slate-400">Z5 (Zag. Izq)</span>
-                    <select id="lineup-z5" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] text-white"></select>
-                  </div>
-                  <div>
-                    <span class="text-[10px] font-bold text-slate-400">Z6 (Zag. Cen)</span>
-                    <select id="lineup-z6" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] text-white"></select>
-                  </div>
-                  <div>
-                    <span class="text-[10px] font-bold text-emerald-400">Z1 (Saque)</span>
-                    <select id="lineup-z1" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-emerald-500/40 text-[11px] text-white"></select>
+                  <!-- Grilla Z5 - Z6 - Z1 (Zagueros) -->
+                  <div class="grid grid-cols-3 gap-2 relative z-10">
+                    <div class="bg-slate-950/75 backdrop-blur-xs p-2 rounded-xl border border-white/15">
+                      <span class="block text-[10px] font-bold text-slate-300 mb-1">Z5 (Zag. Izq)</span>
+                      <select id="lineup-z5" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-[11px] text-white"></select>
+                    </div>
+                    <div class="bg-slate-950/75 backdrop-blur-xs p-2 rounded-xl border border-white/15">
+                      <span class="block text-[10px] font-bold text-slate-300 mb-1">Z6 (Zag. Cen)</span>
+                      <select id="lineup-z6" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-[11px] text-white"></select>
+                    </div>
+                    <div class="bg-slate-950/80 backdrop-blur-xs p-2 rounded-xl border border-emerald-400/50">
+                      <span class="block text-[10px] font-extrabold text-emerald-300 mb-1">Z1 (Saque)</span>
+                      <select id="lineup-z1" onchange="updateLineupFromSelectors()" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/95 border border-emerald-500/50 text-[11px] text-white"></select>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -575,20 +599,31 @@
             <!-- Cancha Visual Z1–Z6 + Banco / Líbero -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div class="lg:col-span-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-extrabold text-cyan-300">🏟️ Cancha (Rotación Z1–Z6)</span>
-                  <button type="button" onclick="rotateCourt()" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-extrabold text-cyan-200 cursor-pointer">
-                    🔄 Rotar
-                  </button>
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="text-xs font-extrabold text-cyan-300">🏟️ Cancha (Z1–Z6)</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="swapLiberosInLive()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[11px] font-extrabold text-amber-200 cursor-pointer">
+                      🔁 Líbero Rec/Def
+                    </button>
+                    <button type="button" onclick="executeDoubleSwitch()" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-[11px] font-extrabold text-indigo-200 cursor-pointer">
+                      🔀 Doble Cambio
+                    </button>
+                    <button type="button" onclick="rotateCourt()" class="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-extrabold text-cyan-200 cursor-pointer">
+                      🔄 Rotar
+                    </button>
+                  </div>
                 </div>
 
-                <!-- Red superior -->
-                <div class="text-center text-[10px] font-bold uppercase tracking-widest text-amber-300/80 border-b-2 border-dashed border-amber-400/50 pb-1">
-                  ─── RED ───
-                </div>
+                <!-- Piso de cancha de vóley -->
+                <div class="rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-b from-sky-950/85 via-emerald-950/65 to-sky-950/85 p-2.5 space-y-2">
+                  <!-- Red superior -->
+                  <div class="text-center text-[10px] font-black uppercase tracking-widest text-amber-300 border-b-2 border-dashed border-amber-300/70 pb-1">
+                    ═══ RED DE VÓLEY ═══
+                  </div>
 
-                <!-- Grilla 3x2 de zonas en cancha -->
-                <div id="court-zones-grid" class="grid grid-cols-3 gap-2"></div>
+                  <!-- Grilla 3x2 de zonas en cancha -->
+                  <div id="court-zones-grid" class="grid grid-cols-3 gap-2"></div>
+                </div>
 
                 <!-- Líbero y Banco rápido -->
                 <div class="pt-2 border-t border-slate-800">
@@ -924,7 +959,7 @@
     const STORAGE_KEY = 'voley_stats_live_v157_state';
     const USERS_KEY = 'voley_stats_live_v157_users';
     const SUPA_KEY = 'voley_stats_live_v158_supabase';
-    const APP_VERSION = 'v1.7.8';
+    const APP_VERSION = 'v1.8.1';
 
     const DEFAULT_USERS = [
       {
@@ -2412,13 +2447,77 @@
           name: master.name,
           number: master.number,
           position: master.position,
-          birthDate: master.birthDate || ''
+          birthDate: master.birthDate || '',
+          convStatus: 'starter'
         });
-        showToast(`${master.name} asignado a ${t.name}`);
+        showToast(`${master.name} sumado al plantel`);
       }
       ensureValidSelection();
       saveState();
       renderAll();
+    }
+
+    function setPlayerConvStatus(teamId, playerId, status) {
+      const t = state.teams.find(item => item.id === teamId);
+      if (!t) return;
+      const validStatus = ['starter', 'bench', 'not_called'].includes(status) ? status : 'bench';
+
+      let player = (t.players || []).find(p => p.id === playerId);
+      if (!player) {
+        const master = getAllClubPlayers().find(p => p.id === playerId);
+        if (!master) return;
+        player = {
+          id: master.id,
+          name: master.name,
+          number: master.number,
+          position: master.position,
+          birthDate: master.birthDate || '',
+          convStatus: validStatus
+        };
+        t.players.push(player);
+      } else {
+        player.convStatus = validStatus;
+      }
+
+      // Si es el plantel activo, sincronizar formación Z1-Z6 con los titulares asignados
+      if (t.id === state.activeTeamId && state.liveMatch) {
+        if (!state.liveMatch.courtZones) {
+          state.liveMatch.courtZones = { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+        }
+        const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
+        const cz = state.liveMatch.courtZones;
+
+        if (validStatus === 'starter') {
+          const alreadyInZone = zones.some(z => cz[z] === player.id);
+          if (!alreadyInZone) {
+            const emptyZone = zones.find(z => !cz[z]);
+            if (emptyZone) {
+              cz[emptyZone] = player.id;
+            } else {
+              // Reemplazar un jugador no titular o el último en Z1
+              const nonStarterZone = zones.find(z => {
+                const pl = t.players.find(item => item.id === cz[z]);
+                return !pl || pl.convStatus !== 'starter';
+              }) || 'Z1';
+              cz[nonStarterZone] = player.id;
+            }
+          }
+        } else {
+          zones.forEach(z => {
+            if (cz[z] === player.id) cz[z] = null;
+          });
+        }
+      }
+
+      const labelMap = {
+        starter: 'Titular',
+        bench: 'Suplente',
+        not_called: 'No Convocado'
+      };
+      ensureValidSelection();
+      saveState();
+      renderAll();
+      showToast(`${player.name} → ${labelMap[validStatus]}`);
     }
 
     function toggleAllSeasonPassPlayers(checked) {
@@ -2769,7 +2868,69 @@
       });
       const libEl = document.getElementById('pre-libero-select');
       if (libEl) state.liveMatch.liberoId = libEl.value || null;
+      const lib2El = document.getElementById('pre-libero2-select');
+      if (lib2El) state.liveMatch.libero2Id = lib2El.value || null;
       saveState();
+    }
+
+    function swapLiberosInLive() {
+      const l1 = state.liveMatch.liberoId || null;
+      const l2 = state.liveMatch.libero2Id || null;
+      if (!l1 && !l2) {
+        showToast('No hay segundo líbero designado para alternar.');
+        return;
+      }
+      pushLiveSnapshot();
+      state.liveMatch.liberoId = l2;
+      state.liveMatch.libero2Id = l1;
+
+      const cz = state.liveMatch.courtZones || {};
+      Object.keys(cz).forEach(z => {
+        if (l1 && cz[z] === l1 && l2) cz[z] = l2;
+        else if (l2 && cz[z] === l2 && l1) cz[z] = l1;
+      });
+
+      const activeLib = state.liveMatch.liberoId;
+      if (activeLib) state.selectedPlayerId = activeLib;
+      saveState();
+      renderLiveMatch();
+      const team = getActiveTeam();
+      const pName = team?.players.find(p => p.id === activeLib)?.name || 'Líbero';
+      showToast(`🔁 Líbero activo cambiado a ${pName}`);
+    }
+
+    function executeDoubleSwitch() {
+      const team = getActiveTeam();
+      if (!team || !Array.isArray(team.players)) return;
+      const cz = state.liveMatch.courtZones || {};
+      const inCourtIds = new Set(Object.values(cz).filter(Boolean));
+      const benchPlayers = team.players.filter(p => !inCourtIds.has(p.id));
+
+      const setterInCourtZone = Object.keys(cz).find(z => {
+        const pl = team.players.find(p => p.id === cz[z]);
+        return pl && pl.position === 'ARMADOR';
+      });
+      const oppInCourtZone = Object.keys(cz).find(z => {
+        const pl = team.players.find(p => p.id === cz[z]);
+        return pl && pl.position === 'OPUESTO';
+      });
+
+      const setterBench = benchPlayers.find(p => p.position === 'ARMADOR');
+      const oppBench = benchPlayers.find(p => p.position === 'OPUESTO');
+
+      if (!setterInCourtZone || !oppInCourtZone || !setterBench || !oppBench) {
+        showToast('Se requiere Armador y Opuesto en cancha y sus reemplazos en banco para el Doble Cambio.');
+        return;
+      }
+
+      pushLiveSnapshot();
+      cz[setterInCourtZone] = setterBench.id;
+      cz[oppInCourtZone] = oppBench.id;
+      state.liveMatch.courtZones = cz;
+      state.selectedPlayerId = setterBench.id;
+      saveState();
+      renderLiveMatch();
+      showToast(`🔀 Doble Cambio: #${setterBench.number} ${setterBench.name.split(' ')[0]} y #${oppBench.number} ${oppBench.name.split(' ')[0]} ingresaron`);
     }
 
     function startLiveMatchFromPrepartido() {
@@ -2808,13 +2969,26 @@
       });
 
       const libSel = document.getElementById('pre-libero-select');
+      const lib2Sel = document.getElementById('pre-libero2-select');
+      const onlyLiberos = players.filter(p => p.position === 'LÍBERO');
+
       if (libSel) {
-        const defaultLib = players.find(p => p.position === 'LÍBERO');
-        if (!players.some(p => p.id === state.liveMatch.liberoId) && defaultLib) {
-          state.liveMatch.liberoId = defaultLib.id;
+        const defaultLib = onlyLiberos[0] || null;
+        if (!onlyLiberos.some(p => p.id === state.liveMatch.liberoId)) {
+          state.liveMatch.liberoId = defaultLib ? defaultLib.id : null;
         }
-        libSel.innerHTML = `<option value="">-- Sin Líbero --</option>` + players.map(p =>
-          `<option value="${p.id}" ${p.id === state.liveMatch.liberoId ? 'selected' : ''}>#${p.number} ${p.name} (${p.position})</option>`
+        libSel.innerHTML = `<option value="">-- Sin Líbero --</option>` + onlyLiberos.map(p =>
+          `<option value="${p.id}" ${p.id === state.liveMatch.liberoId ? 'selected' : ''}>#${p.number} ${p.name} (LÍBERO)</option>`
+        ).join('');
+      }
+
+      if (lib2Sel) {
+        const defaultLib2 = onlyLiberos.find(p => p.id !== state.liveMatch.liberoId) || null;
+        if (state.liveMatch.libero2Id && !onlyLiberos.some(p => p.id === state.liveMatch.libero2Id)) {
+          state.liveMatch.libero2Id = defaultLib2 ? defaultLib2.id : null;
+        }
+        lib2Sel.innerHTML = `<option value="">-- Sin 2° Líbero --</option>` + onlyLiberos.map(p =>
+          `<option value="${p.id}" ${p.id === state.liveMatch.libero2Id ? 'selected' : ''}>#${p.number} ${p.name} (LÍBERO)</option>`
         ).join('');
       }
 
@@ -3666,48 +3840,48 @@
                 <div class="space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${t.category} • Temp. ${t.year}</span>
-                    ${selected ? '<span class="text-[10px] font-extrabold text-emerald-300">● ACTIVO</span>' : ''}
-                  </div>
-                  <div class="text-sm font-extrabold text-white">${t.name}</div>
-
-                  <div onclick="event.stopPropagation()" class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1.5 rounded-xl border border-slate-800/90">
-                    <span class="text-[11px] font-semibold text-slate-300">📅 Temporada:</span>
-                    <input type="number" min="2020" max="2035" value="${t.year || 2026}" onchange="updateTeamSeasonYear('${t.id}', this.value)" class="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-emerald-300 text-right" />
-                  </div>
-
-                  <div onclick="event.stopPropagation()" class="space-y-1">
-                    <div class="text-[11px] font-semibold text-indigo-300">🏅 Torneos asignados:</div>
-                    <div class="flex flex-wrap gap-1.5">
-                      ${tournaments.map(tor => {
-                        const activeTor = assignedTors.has(tor.id);
-                        return `
-                          <button type="button" onclick="toggleTeamTournament('${t.id}', '${tor.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            activeTor
-                              ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
-                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                          }">
-                            ${activeTor ? '✓ ' : '+ '}${tor.name}
-                          </button>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-
-                  <div onclick="event.stopPropagation()" class="space-y-1">
+                  <div onclick="event.stopPropagation()" class="space-y-1.5">
                     <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-semibold text-cyan-300">🧬 Jugadores del plantel (${t.players.length}):</span>
+                      <span class="text-[11px] font-semibold text-cyan-300">🧬 Convocatoria del plantel (${allClubPlayers.length}):</span>
+                      <span class="text-[10px] text-slate-400">
+                        Tit: ${(t.players || []).filter(p => (p.convStatus || 'starter') === 'starter').length} •
+                        Sup: ${(t.players || []).filter(p => p.convStatus === 'bench').length}
+                      </span>
                     </div>
-                    <div class="max-h-28 overflow-y-auto flex flex-wrap gap-1 bg-slate-950/60 p-2 rounded-xl border border-slate-800/80">
+                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/80 bg-slate-950/75 rounded-xl border border-slate-800/90">
                       ${allClubPlayers.map(mp => {
-                        const inTeam = teamPlayerIds.has(mp.id);
+                        const teamPlayer = (t.players || []).find(p => p.id === mp.id);
+                        const status = teamPlayer ? (teamPlayer.convStatus || 'starter') : 'not_called';
                         return `
-                          <button type="button" onclick="togglePlayerInTeam('${t.id}', '${mp.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            inTeam
-                              ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
-                              : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
-                          }">
-                            ${inTeam ? '✓ ' : '+ '}#${mp.number} ${mp.name.split(' ')[0]}
-                          </button>
+                          <div class="px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-900/60">
+                            <div class="min-w-0 flex-1">
+                              <div class="text-xs font-extrabold text-white truncate">#${mp.number || '-'} ${mp.name}</div>
+                              <div class="text-[10px] text-slate-400">${mp.position || 'JUGADOR'}</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                              <button type="button" onclick="setPlayerConvStatus('${t.id}', '${mp.id}', 'starter')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                                status === 'starter'
+                                  ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-emerald-400/60'
+                              }">
+                                Titular
+                              </button>
+                              <button type="button" onclick="setPlayerConvStatus('${t.id}', '${mp.id}', 'bench')" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                status === 'bench'
+                                  ? 'bg-amber-400 border-amber-300 text-slate-950'
+                                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400/60'
+                              }">
+                                Suplente
+                              </button>
+                              <button type="button" onclick="setPlayerConvStatus('${t.id}', '${mp.id}', 'not_called')" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                status === 'not_called'
+                                  ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-rose-400/60'
+                              }">
+                                No Conv.
+                              </button>
+                            </div>
+                          </div>
                         `;
                       }).join('')}
                     </div>
