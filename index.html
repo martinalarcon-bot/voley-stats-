@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.8.9-publicable" />
-  <meta name="app-version" content="v1.10.0" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.0)</title>
+  <meta name="app-version" content="v1.10.3" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.3)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.0';
+    const APP_VERSION = 'v1.10.3';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.8.9',
       tag: 'v1.8.9-publicable',
@@ -3072,31 +3072,46 @@
       const zoneBox = (zKey, zLabel) => {
         const player = getPlayerById(lm.court?.[zKey]);
         const isServer = zKey === 'Z1' && lm.servingTeam === 'team';
+        const isSelected = Boolean(player && activePlayer && player.id === activePlayer.id);
         return `
-          <div class="rounded-2xl ${isServer ? 'bg-emerald-950/50 border-emerald-400' : 'bg-slate-950/90 border-slate-800'} border p-3.5 flex flex-col justify-between min-h-[96px]">
-            <div class="flex items-center justify-between text-[11px] font-bold">
+          <button type="button" ${player ? `onclick="selectedLivePlayerId='${esc(player.id)}'; renderApp();"` : 'disabled'}
+            class="text-left rounded-2xl ${
+              isSelected
+                ? 'bg-emerald-950/70 border-emerald-400 ring-2 ring-emerald-400/40'
+                : isServer
+                ? 'bg-emerald-950/40 border-emerald-500/60 hover:border-emerald-400'
+                : 'bg-slate-950/90 border-slate-800 hover:border-slate-600'
+            } border p-3.5 flex flex-col justify-between min-h-[96px] transition">
+            <div class="flex items-center justify-between gap-1 text-[11px] font-bold">
               <span class="text-slate-400">${esc(zLabel)}</span>
-              ${isServer ? '<span class="rounded-full bg-emerald-500 text-slate-950 px-2 py-0.5 text-[10px] font-black">SAQUE</span>' : ''}
+              <div class="flex items-center gap-1">
+                ${isSelected ? '<span class="rounded-full bg-emerald-400 text-slate-950 px-2 py-0.5 text-[10px] font-black">SELEC.</span>' : ''}
+                ${isServer ? '<span class="rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2 py-0.5 text-[10px] font-black">SAQUE</span>' : ''}
+              </div>
             </div>
             <div class="mt-2">
               <div class="text-sm font-black text-white">${player ? `#${esc(player.number)} ${esc(player.name)}` : 'Vacante'}</div>
               <div class="text-[11px] text-slate-400">${player ? esc(player.position) : ''}</div>
             </div>
-          </div>
+          </button>
         `;
       };
 
+      const correspondingLiberoId = lm.recLiberoId || lm.defLiberoId || liberos[0]?.id || null;
+      const correspondingLibero = getPlayerById(correspondingLiberoId);
+
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-          <!-- Marcador y Controles Principales -->
-          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <section class="max-w-7xl mx-auto px-4 py-6 space-y-5">
+          <!-- Marcador y controles principales -->
+          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Set ${esc(lm.currentSet || 1)} • Sets: ${esc(lm.setsWon?.team || 0)} - ${esc(lm.setsWon?.opp || 0)} • Bo${esc(lm.bestOf || 5)}
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                ${esc(formatTeamLabel(team))} • Set ${esc(lm.currentSet || 1)} (Bo${esc(lm.bestOf || 5)})
               </div>
-              <h2 class="text-xl sm:text-2xl font-black text-white mt-0.5">
-                ${esc(team?.name || 'Nuestro Equipo')} vs ${esc(lm.opponentName || 'Rival')}
-              </h2>
+              <h2 class="text-xl font-black text-white">vs ${esc(lm.opponentName || 'Rival')}</h2>
+              <div class="text-xs text-slate-400 mt-0.5">
+                Sets ganados: <strong class="text-white">${esc(lm.setsWon?.team ?? 0)}</strong> - <strong class="text-white">${esc(lm.setsWon?.opp ?? 0)}</strong>
+              </div>
             </div>
 
             <div class="flex items-center gap-4 bg-slate-950 border border-slate-800 rounded-2xl px-5 py-3">
@@ -3182,9 +3197,9 @@
 
           <!-- Cancha Z1-Z6 -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-black uppercase tracking-wider text-white">Cancha en Rotación (Z1–Z6)</h3>
-              <span class="text-[11px] text-slate-400">El líbero entra por el central en posición 6; rotación automática tras punto rival</span>
+              <span class="text-[11px] text-slate-400">Tocá un jugador en cancha para seleccionarlo • Líbero entra por central en Z6</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               ${zoneBox('Z4', 'Z4')}
@@ -3193,6 +3208,45 @@
               ${zoneBox('Z5', 'Z5')}
               ${zoneBox('Z6', 'Z6')}
               ${zoneBox('Z1', 'Z1 • Saque')}
+            </div>
+
+            <!-- Líbero correspondiente debajo de la cancha -->
+            <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-extrabold uppercase tracking-wider text-sky-300">Líbero correspondiente:</span>
+                ${
+                  correspondingLibero
+                    ? `<button type="button" onclick="selectedLivePlayerId='${esc(correspondingLibero.id)}'; renderApp();"
+                        class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
+                          activePlayer?.id === correspondingLibero.id
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
+                            : 'bg-slate-950 text-sky-200 border-sky-500/40 hover:border-sky-400'
+                        }">
+                        #${esc(correspondingLibero.number || '-')} ${esc(correspondingLibero.name)} (${esc(correspondingLibero.position)})
+                      </button>`
+                    : `<span class="text-slate-400">Sin líbero asignado</span>`
+                }
+              </div>
+              ${
+                designatedLiberos.length > 1
+                  ? `<div class="flex flex-wrap items-center gap-1.5 text-xs">
+                      ${designatedLiberos
+                        .map(
+                          (lib) => `
+                          <button type="button" onclick="selectedLivePlayerId='${esc(lib.id)}'; renderApp();"
+                            class="rounded-xl px-2.5 py-1 text-[11px] font-bold border ${
+                              activePlayer?.id === lib.id
+                                ? 'bg-sky-400 text-slate-950 border-sky-300'
+                                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                            }">
+                            #${esc(lib.number || '-')} ${esc(lib.name)}
+                          </button>
+                        `
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
             </div>
           </div>
 
@@ -3265,25 +3319,7 @@
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones del Jugador Seleccionado</h3>
-              <span class="text-[11px] text-slate-400">Seleccioná un jugador para ver sus opciones</span>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              ${availablePlayers
-                .map((p) => {
-                  const isSel = activePlayer?.id === p.id;
-                  return `
-                    <button type="button" onclick="selectedLivePlayerId='${esc(p.id)}'; renderApp();"
-                      class="rounded-xl px-3 py-2 text-xs font-extrabold border transition ${
-                        isSel
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
-                          : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                      }">
-                      #${esc(p.number || '-')} ${esc(p.name)} <span class="opacity-75 text-[10px]">(${esc(p.position)})</span>
-                    </button>
-                  `;
-                })
-                .join('')}
+              <span class="text-[11px] text-slate-400">Seleccioná un jugador en la cancha o al líbero debajo</span>
             </div>
 
             ${
@@ -3307,6 +3343,25 @@
                       class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
                       Err. Saque
                     </button>
+
+                    ${
+                      !isLiberoPlayer(activePlayer)
+                        ? `
+                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
+                          class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
+                          Ataque Punto
+                        </button>
+                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'CONTINUE')"
+                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                          Ataque + / Sigue
+                        </button>
+                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                          Err. Ataque
+                        </button>
+                      `
+                        : ''
+                    }
 
                     <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
                       class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
