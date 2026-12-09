@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vóley Stats Live • v1.7.4</title>
+  <title>Vóley Stats Live • v1.7.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -49,7 +49,7 @@
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">Vóley Stats Live</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                v1.7.5
+                v1.7.7
               </span>
             </div>
             <p id="session-status-bar" class="text-[11px] text-slate-400 truncate">
@@ -1029,6 +1029,48 @@
       pendingChanges: false
     };
 
+    function getAllClubPlayers() {
+      const map = new Map();
+      if (Array.isArray(state.masterPlayers)) {
+        state.masterPlayers.forEach(mp => {
+          if (mp && mp.id) {
+            map.set(mp.id, {
+              ...mp,
+              teams: []
+            });
+          }
+        });
+      }
+      (state.teams || []).forEach(t => {
+        (t.players || []).forEach(p => {
+          if (!p || !p.id) return;
+          if (!map.has(p.id)) {
+            map.set(p.id, {
+              ...p,
+              teams: [t.name]
+            });
+          } else {
+            const existing = map.get(p.id);
+            existing.name = p.name || existing.name;
+            existing.number = p.number || existing.number;
+            existing.position = p.position || existing.position;
+            existing.birthDate = p.birthDate || existing.birthDate || '';
+            if (typeof p.age === 'number') existing.age = p.age;
+            if (!existing.teams.includes(t.name)) existing.teams.push(t.name);
+          }
+        });
+      });
+      return Array.from(map.values()).map(item => ({
+        ...item,
+        teams: item.teams.length ? item.teams : ['Padrón General']
+      }));
+    }
+
+    function syncMasterPlayersFromTeams() {
+      const all = getAllClubPlayers();
+      state.masterPlayers = all.map(({ teams, ...cleanPlayer }) => cleanPlayer);
+    }
+
     function showToast(msg) {
       const box = document.getElementById('toast-box');
       if (!box) return;
@@ -1370,6 +1412,7 @@
             target.players = [...(target.players || []), ...addedPlayers];
           }
         }
+        syncMasterPlayersFromTeams();
         showToast(`Plantel "${fullName}" actualizado`);
       } else {
         const newTeamId = 't_' + Date.now();
@@ -1390,6 +1433,7 @@
           saveUsers();
         }
         state.activeTeamId = newTeamId;
+        syncMasterPlayersFromTeams();
         showToast(
           initialPlayers.length
             ? `Plantel "${fullName}" creado con ${initialPlayers.length} jugadores`
@@ -1415,22 +1459,27 @@
         return;
       }
       const activeTeam = getActiveTeam();
-      if (!activeTeam) {
-        showToast('Seleccioná o creá un plantel activo primero.');
-        return;
-      }
-      const parsed = parseBulkPlayersText(rawText, (activeTeam.players?.length || 0) + 1);
+      const parsed = parseBulkPlayersText(rawText, ((activeTeam?.players?.length) || getAllClubPlayers().length) + 1);
       if (!parsed.length) {
         showToast('No se pudieron reconocer jugadores en el texto ingresado.');
         return;
       }
-      activeTeam.players = [...(activeTeam.players || []), ...parsed];
+      if (activeTeam) {
+        activeTeam.players = [...(activeTeam.players || []), ...parsed];
+      }
+      if (!Array.isArray(state.masterPlayers)) state.masterPlayers = [];
+      state.masterPlayers = [...state.masterPlayers, ...parsed];
+      syncMasterPlayersFromTeams();
       if (bulkEl) bulkEl.value = '';
       renderBulkPastePreview('padron-bulk-input', 'padron-bulk-preview');
       ensureValidSelection();
       saveState();
       renderAll();
-      showToast(`${parsed.length} jugadores cargados en "${activeTeam.name}" y en el padrón`);
+      showToast(
+        activeTeam
+          ? `${parsed.length} jugadores impactados en la DB y en "${activeTeam.name}"`
+          : `${parsed.length} jugadores impactados en la DB de Jugadores`
+      );
     }
 
     function editTeam(teamId, ev) {
