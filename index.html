@@ -71,30 +71,129 @@
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
-    /**
-     * Voley Stats Live v1.8.4
-     * Aplicación integral para gestión de planteles, convocatorias, prepartido,
-     * planilla en vivo con reglas de rotación/saque/sets, rankings históricos y en vivo,
-     * biblioteca con borrado confirmado, administración de usuarios y sincronización Supabase.
-     */
-
-    const STORAGE_KEY = 'voley_stats_live_v184_state';
-    const USERS_KEY = 'voley_stats_live_v184_users';
-    const SESSION_KEY = 'voley_stats_live_v184_session';
-    const SUPABASE_CFG_KEY = 'voley_stats_live_v184_supabase';
+    const STORAGE_KEY = 'voley_stats_live_v1_8_4_state';
+    const USERS_KEY = 'voley_stats_live_v1_8_4_users';
+    const SESSION_KEY = 'voley_stats_live_v1_8_4_session';
+    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_4_supabase';
 
     const CATEGORIES = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera'];
     const POSITIONS = ['ARMADOR', 'OPUESTO', 'PUNTA', 'CENTRAL', 'LÍBERO'];
 
     /**
-     * Conserva los usuarios existentes si ya hay alguno cargado o guardado;
-     * nunca pisa accesos ni contraseñas ya configuradas.
+     * Construye una estructura inicial limpia sin jugadores, planteles ni partidos de ejemplo.
+     * Solo incluye la cuenta raíz del administrador (defeadmin) si aún no existe en storage.
      */
-    function preserveExistingUsers(candidateUsers, fallbackUsers) {
-      if (Array.isArray(candidateUsers) && candidateUsers.length > 0) {
-        return candidateUsers;
+    function buildDefaultSeed() {
+      const state = {
+        activeTab: 'inicio',
+        activeTeamId: '',
+        activeTournamentId: '',
+        lines: [],
+        archivedLines: [],
+        tournaments: [],
+        filterYear: 'ALL',
+        filterTournament: 'ALL',
+        teams: [],
+        savedMatches: [],
+        liveMatch: {
+          active: false,
+          opponent: '',
+          date: new Date().toISOString().slice(0, 10),
+          bestOf: 3,
+          currentSet: 1,
+          setsWonUs: 0,
+          setsWonOpp: 0,
+          scoreUs: 0,
+          scoreOpp: 0,
+          setsHistory: [],
+          servingTeam: 'us',
+          lastPointWinner: 'us',
+          consecutiveServes: 0,
+          serverPlayerId: '',
+          selectedCourtZone: 'z1',
+          doubleChangeAppliedThisSet: false,
+          court: { z4: '', z3: '', z2: '', z5: '', z6: '', z1: '' },
+          activeLiberoZone: null,
+          activeLiberoId: null,
+          activeLiberoRole: 'rec',
+          playerStats: {},
+          undoStack: [],
+        },
+        rankingMode: 'historical',
+        rankingFilters: {
+          matchId: 'ALL',
+          tournamentId: 'ALL',
+          teamId: 'ALL',
+          season: 'ALL',
+        },
+        profilePrefs: {
+          previewMode: 'full',
+          compactCards: false,
+        },
+        adminForm: {
+          editUserId: null,
+          username: '',
+          password: '',
+          role: 'coach',
+          assignedTeamIds: [],
+        },
+        auditLogs: [],
+        modal: {
+          type: null,
+          payload: null,
+        },
+        toast: null,
+      };
+
+      const users = [
+        {
+          id: 'u_admin',
+          username: 'defeadmin',
+          password: '123',
+          role: 'admin',
+          assignedTeamIds: [],
+        },
+      ];
+
+      return { state, users };
+    }
+
+    // Estado global en memoria
+    let appState = null;
+    let appUsers = [];
+    let currentSessionUser = null;
+    let supabaseConfig = { url: '', anonKey: '', lastSync: null };
+
+    /**
+     * Busca datos reales guardados en la clave actual o en claves previas de localStorage
+     * para recuperar automáticamente todo lo cargado sin pisar nada.
+     */
+    function findStoredJsonByPrefixes(primaryKey, prefixes) {
+      const direct = localStorage.getItem(primaryKey);
+      if (direct) return direct;
+      const keys = Object.keys(localStorage).sort().reverse();
+      for (const k of keys) {
+        if (prefixes.some((p) => k.startsWith(p))) {
+          const val = localStorage.getItem(k);
+          if (val) return val;
+        }
       }
-      return fallbackUsers;
+      return null;
+    }
+
+    /**
+     * Conserva siempre los usuarios existentes (especialmente defeadmin y su contraseña actual)
+     * sin pisarlos ni sobrescribirlos.
+     */
+    function preserveExistingUsers(loadedUsers, fallbackUsers) {
+      const list = Array.isArray(loadedUsers) ? [...loadedUsers] : [];
+      (fallbackUsers || []).forEach((fb) => {
+        const exists = list.some((u) => (u.username || '').toLowerCase() === (fb.username || '').toLowerCase());
+        if (!exists) {
+          list.push(fb);
+        }
+      });
+      return list;
     }
 
     /**
@@ -192,231 +291,47 @@
     }
 
     /**
-     * Construye los datos iniciales por defecto del club y los usuarios.
+     * Devuelve los planteles accesibles para el usuario autenticado.
      */
-    function buildDefaultSeed() {
-      const p1 = { id: 'pl_1', number: '1', name: 'Benicio Rodriguez', position: 'PUNTA', status: 'starter' };
-      const p2 = { id: 'pl_2', number: '2', name: 'Facundo Rigoberto Herrero Barbieri', position: 'LÍBERO', status: 'bench' };
-      const p3 = { id: 'pl_3', number: '3', name: 'Santiago Facundo Marcial', position: 'PUNTA', status: 'starter' };
-      const p4 = { id: 'pl_4', number: '4', name: 'Bruno Ezequiel Castro', position: 'ARMADOR', status: 'bench' };
-      const p5 = { id: 'pl_5', number: '5', name: 'Fernandez Lautaro', position: 'CENTRAL', status: 'bench' };
-      const p7 = { id: 'pl_7', number: '7', name: 'Neron Miranda', position: 'PUNTA', status: 'bench' };
-      const p9 = { id: 'pl_9', number: '9', name: 'Agustin Dante Lopez', position: 'OPUESTO', status: 'starter' };
-      const p10 = { id: 'pl_10', number: '10', name: 'Fidel Gimenez', position: 'ARMADOR', status: 'starter' };
-      const p11 = { id: 'pl_11', number: '11', name: 'Valentin Rao', position: 'CENTRAL', status: 'starter' };
-      const p12 = { id: 'pl_12', number: '12', name: 'Matias Joaquin Perez', position: 'LÍBERO', status: 'bench' };
-      const p13 = { id: 'pl_13', number: '13', name: 'Jonatan Silva', position: 'PUNTA', status: 'starter' };
-      const p16 = { id: 'pl_16', number: '16', name: 'Rossi Mateo', position: 'OPUESTO', status: 'bench' };
-      const p17 = { id: 'pl_17', number: '17', name: 'Thiago Valentin Cabrera', position: 'CENTRAL', status: 'none' };
-
-      const teamMain = {
-        id: 'tm_dbanf_verde_s14_2026',
-        name: 'DBANF VERDE',
-        season: '2026',
-        category: 'Sub-14',
-        line: 'Tira VERDE',
-        tournamentIds: ['trn_fmv_2026', 'trn_copa_2026'],
-        players: [p1, p2, p3, p4, p5, p7, p9, p10, p11, p12, p13, p16, p17],
-        lineup: {
-          z4: p13.id,
-          z3: p11.id,
-          z2: p9.id,
-          z5: p3.id,
-          z6: p1.id,
-          z1: p10.id,
-          liberoRecId: p2.id,
-          liberoDefId: p12.id,
-          activeLiberoRole: 'rec',
-          doubleChangeStarterSetterId: p10.id,
-          doubleChangeStarterOppositeId: p9.id,
-          doubleChangeBackupSetterId: p4.id,
-          doubleChangeBackupOppositeId: p16.id,
-          bestOf: 3,
-        },
-      };
-
-      const p21 = { id: 'pl_21', number: '6', name: 'Lucas Martinez', position: 'ARMADOR', status: 'starter' };
-      const p22 = { id: 'pl_22', number: '8', name: 'Tomas Herrera', position: 'OPUESTO', status: 'starter' };
-      const p23 = { id: 'pl_23', number: '14', name: 'Franco Sosa', position: 'PUNTA', status: 'starter' };
-      const p24 = { id: 'pl_24', number: '15', name: 'Julian Diaz', position: 'PUNTA', status: 'starter' };
-      const p25 = { id: 'pl_25', number: '18', name: 'Joaquin Alvarez', position: 'CENTRAL', status: 'starter' };
-      const p26 = { id: 'pl_26', number: '19', name: 'Ignacio Romero', position: 'CENTRAL', status: 'starter' };
-      const p27 = { id: 'pl_27', number: '20', name: 'Bautista Ruiz', position: 'LÍBERO', status: 'bench' };
-      const p28 = { id: 'pl_28', number: '22', name: 'Maximo Torres', position: 'ARMADOR', status: 'bench' };
-      const p29 = { id: 'pl_29', number: '24', name: 'Gael Benitez', position: 'OPUESTO', status: 'bench' };
-
-      const teamBlanca = {
-        id: 'tm_dbanf_blanca_s18_2026',
-        name: 'DBANF BLANCA',
-        season: '2026',
-        category: 'Sub-18',
-        line: 'Tira BLANCA',
-        tournamentIds: ['trn_fmv_2026'],
-        players: [p21, p22, p23, p24, p25, p26, p27, p28, p29],
-        lineup: {
-          z4: p23.id,
-          z3: p25.id,
-          z2: p22.id,
-          z5: p24.id,
-          z6: p26.id,
-          z1: p21.id,
-          liberoRecId: p27.id,
-          liberoDefId: '',
-          activeLiberoRole: 'rec',
-          doubleChangeStarterSetterId: p21.id,
-          doubleChangeStarterOppositeId: p22.id,
-          doubleChangeBackupSetterId: p28.id,
-          doubleChangeBackupOppositeId: p29.id,
-          bestOf: 5,
-        },
-      };
-
-      const seedStats1 = emptyPlayerStats();
-      seedStats1.ace = 4;
-      seedStats1.servePlus = 9;
-      seedStats1.atkKill = 11;
-      seedStats1.atkErr = 3;
-      seedStats1.recPlus = 12;
-      seedStats1.recErr = 2;
-
-      const seedStats2 = emptyPlayerStats();
-      seedStats2.recPlus = 16;
-      seedStats2.recErr = 1;
-      seedStats2.blkTouch = 4;
-
-      const seedStats3 = emptyPlayerStats();
-      seedStats3.ace = 2;
-      seedStats3.atkKill = 8;
-      seedStats3.atkErr = 2;
-      seedStats3.blkKill = 3;
-
-      const savedMatch1 = {
-        id: 'm_hist_1',
-        date: '2026-03-14',
-        opponent: 'Club Atlético Lanús',
-        teamId: teamMain.id,
-        teamName: `${teamMain.name} • ${teamMain.category} (${teamMain.season})`,
-        season: teamMain.season,
-        tournamentId: 'trn_fmv_2026',
-        tournamentName: 'Torneo Anual FMV 2026',
-        bestOf: 3,
-        setsWonUs: 2,
-        setsWonOpp: 0,
-        setsHistory: [
-          { setNumber: 1, us: 25, opp: 18 },
-          { setNumber: 2, us: 25, opp: 21 },
-        ],
-        playerStats: {
-          [p1.id]: seedStats1,
-          [p2.id]: seedStats2,
-          [p3.id]: seedStats3,
-        },
-      };
-
-      const state = {
-        activeTab: 'inicio',
-        activeTeamId: teamMain.id,
-        activeTournamentId: 'trn_fmv_2026',
-        lines: ['Tira VERDE', 'Tira BLANCA'],
-        archivedLines: [],
-        tournaments: [
-          { id: 'trn_fmv_2026', name: 'Torneo Anual FMV', year: '2026' },
-          { id: 'trn_copa_2026', name: 'Copa Abierta Metropolitana', year: '2026' },
-          { id: 'trn_fmv_2025', name: 'Torneo Anual FMV', year: '2025' },
-        ],
-        filterYear: 'ALL',
-        filterTournament: 'ALL',
-        teams: [teamMain, teamBlanca],
-        savedMatches: [savedMatch1],
-        liveMatch: {
-          active: false,
-          opponent: 'Club Banfield Azul',
-          date: new Date().toISOString().slice(0, 10),
-          bestOf: 3,
-          currentSet: 1,
-          setsWonUs: 0,
-          setsWonOpp: 0,
-          scoreUs: 0,
-          scoreOpp: 0,
-          setsHistory: [],
-          servingTeam: 'us',
-          lastPointWinner: 'us',
-          consecutiveServes: 0,
-          serverPlayerId: p10.id,
-          selectedCourtZone: 'z1',
-          doubleChangeAppliedThisSet: false,
-          court: {
-            z4: p13.id,
-            z3: p11.id,
-            z2: p9.id,
-            z5: p3.id,
-            z6: p1.id,
-            z1: p10.id,
-          },
-          activeLiberoZone: null,
-          activeLiberoId: null,
-          activeLiberoRole: 'rec',
-          playerStats: {},
-          undoStack: [],
-        },
-        rankingMode: 'historical', // 'historical' | 'live'
-        rankingFilters: {
-          matchId: 'ALL',
-          tournamentId: 'ALL',
-          teamId: 'ALL',
-          season: 'ALL',
-        },
-        profilePrefs: {
-          previewMode: 'full', // 'mobile' | 'tablet-v' | 'tablet-h' | 'full'
-          compactCards: false,
-        },
-        adminForm: {
-          editUserId: null,
-          username: '',
-          password: '',
-          role: 'coach',
-          assignedTeamIds: [teamMain.id],
-        },
-        auditLogs: [
-          {
-            id: uid('log'),
-            at: new Date().toISOString(),
-            actor: 'defeadmin',
-            msg: 'Inicialización de base v1.8.4 con planteles y torneos base.',
-          },
-        ],
-        modal: {
-          type: null, // 'confirm_delete_match' | 'confirm_reset_db'
-          payload: null,
-        },
-        toast: null,
-      };
-
-      const users = [
-        {
-          id: 'u_admin',
-          username: 'defeadmin',
-          password: '123',
-          role: 'admin',
-          assignedTeamIds: [teamMain.id, teamBlanca.id],
-        },
-        {
-          id: 'u_coach1',
-          username: 'profe_verde',
-          password: '123',
-          role: 'coach',
-          assignedTeamIds: [teamMain.id],
-        },
-      ];
-
-      return { state, users };
+    function getAccessibleTeams() {
+      const all = appState?.teams || [];
+      if (!currentSessionUser || currentSessionUser.role === 'admin') return all;
+      const allowed = new Set(currentSessionUser.assignedTeamIds || []);
+      return all.filter((t) => allowed.has(t.id));
     }
 
-    // Estado global en memoria
-    let appState = null;
-    let appUsers = [];
-    let currentSessionUser = null;
-    let supabaseConfig = { url: '', anonKey: '', lastSync: null };
+    /**
+     * Devuelve el plantel activo actual (o el primero accesible).
+     */
+    function getActiveTeam() {
+      const accessible = getAccessibleTeams();
+      if (!accessible.length) return null;
+      let found = accessible.find((t) => t.id === appState.activeTeamId);
+      if (!found) {
+        found = accessible[0];
+        appState.activeTeamId = found.id;
+      }
+      return found;
+    }
+
+    /**
+     * Formatea la etiqueta de un torneo con su año.
+     */
+    function formatTournamentLabel(tor) {
+      if (!tor) return 'Sin torneo activo';
+      return tor.year ? `${tor.name} (${tor.year})` : tor.name;
+    }
+
+    /**
+     * Sincroniza el formato bestOf del partido en vivo según torneo y categoría.
+     */
+    function syncLiveBestOf() {
+      const team = getActiveTeam();
+      const tor = (appState.tournaments || []).find((t) => t.id === appState.activeTournamentId);
+      const bestOf = resolveBestOf(team, tor, team?.lineup?.bestOf || appState.liveMatch.bestOf || 3);
+      appState.liveMatch.bestOf = bestOf;
+      return bestOf;
+    }
 
     /**
      * Muestra un aviso no bloqueante en pantalla (sin usar alert).
@@ -435,38 +350,124 @@
     }
 
     /**
+     * Sincroniza el estado y usuarios hacia Supabase si está configurado.
+     */
+    async function pushToSupabaseSilently() {
+      if (!supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+      try {
+        await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main`, {
+          method: 'PATCH',
+          headers: {
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            updated_at: new Date().toISOString(),
+            state_json: appState,
+            users_json: appUsers,
+          }),
+        });
+        supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
+        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
+      } catch (err) {
+        console.warn('No se pudo sincronizar automáticamente con Supabase:', err);
+      }
+    }
+
+    /**
+     * Recupera datos desde Supabase si hay URL y Anon Key guardadas y el estado local está vacío.
+     */
+    async function pullFromSupabaseIfConfigured() {
+      if (!supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+      try {
+        const res = await fetch(`${supabaseConfig.url}/rest/v1/voley_stats_db?id=eq.club_db_main&select=state_json,users_json`, {
+          headers: {
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`,
+          },
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) return;
+
+        if (row.users_json && Array.isArray(row.users_json) && row.users_json.length > 0) {
+          appUsers = preserveExistingUsers(row.users_json, buildDefaultSeed().users);
+          localStorage.setItem(USERS_KEY, JSON.stringify(appUsers));
+        }
+
+        if (row.state_json && Array.isArray(row.state_json.teams) && row.state_json.teams.length > 0) {
+          appState = { ...buildDefaultSeed().state, ...row.state_json };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        }
+
+        supabaseConfig.lastSync = new Date().toLocaleTimeString('es-AR');
+        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
+        renderApp();
+      } catch (err) {
+        console.warn('Error leyendo desde Supabase:', err);
+      }
+    }
+
+    /**
      * Persiste el estado, usuarios y configuración Supabase en localStorage.
      */
     function persistAll() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        // Conserva siempre los usuarios actuales sin pisar contraseñas ni accesos
         appUsers = preserveExistingUsers(appUsers, buildDefaultSeed().users);
         localStorage.setItem(USERS_KEY, JSON.stringify(appUsers));
         localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
+        pushToSupabaseSilently();
       } catch (err) {
         console.error('Error guardando en localStorage:', err);
       }
     }
 
     /**
-     * Carga la información desde localStorage o crea la semilla inicial
-     * respetando siempre los usuarios y contraseñas guardados.
+     * Carga la información desde localStorage (migrando claves previas si existen)
+     * sin inyectar nunca jugadores ni datos de ejemplo.
      */
     function loadAll() {
       const seed = buildDefaultSeed();
       try {
-        const rawState = localStorage.getItem(STORAGE_KEY);
-        const rawUsers = localStorage.getItem(USERS_KEY);
-        const rawSession = localStorage.getItem(SESSION_KEY);
-        const rawSb = localStorage.getItem(SUPABASE_CFG_KEY);
+        const rawState = findStoredJsonByPrefixes(STORAGE_KEY, ['voley_stats_live_v', 'voley_stats_state']);
+        const rawSession = findStoredJsonByPrefixes(SESSION_KEY, ['voley_stats_session']);
+
+        let recoveredUsersRaw = localStorage.getItem(USERS_KEY);
+        if (!recoveredUsersRaw) {
+          for (const k of Object.keys(localStorage).sort().reverse()) {
+            if (k.includes('users')) {
+              const candidate = localStorage.getItem(k);
+              if (candidate) {
+                recoveredUsersRaw = candidate;
+                break;
+              }
+            }
+          }
+        }
+
+        let recoveredSbRaw = localStorage.getItem(SUPABASE_CFG_KEY);
+        if (!recoveredSbRaw) {
+          for (const k of Object.keys(localStorage).sort().reverse()) {
+            if (k.includes('supabase')) {
+              const candidate = localStorage.getItem(k);
+              if (candidate) {
+                recoveredSbRaw = candidate;
+                break;
+              }
+            }
+          }
+        }
 
         appState = rawState ? { ...seed.state, ...JSON.parse(rawState) } : seed.state;
-        const parsedUsers = rawUsers ? JSON.parse(rawUsers) : null;
+        const parsedUsers = recoveredUsersRaw ? JSON.parse(recoveredUsersRaw) : [];
         appUsers = preserveExistingUsers(parsedUsers, seed.users);
         currentSessionUser = rawSession ? JSON.parse(rawSession) : null;
-        if (rawSb) {
-          supabaseConfig = { ...supabaseConfig, ...JSON.parse(rawSb) };
+        if (recoveredSbRaw) {
+          supabaseConfig = { ...supabaseConfig, ...JSON.parse(recoveredSbRaw) };
         }
       } catch (err) {
         console.error('Error cargando datos:', err);
@@ -2238,6 +2239,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadAll();
       renderApp();
+      pullFromSupabaseIfConfigured();
     });
   </script>
 </body>
