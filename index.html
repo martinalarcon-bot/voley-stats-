@@ -4,7 +4,7 @@
   <!-- Metadatos esenciales para vista responsiva y codificación UTF-8 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.5)</title>
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.8.6)</title>
   <!-- Tailwind CSS vía CDN para diseño moderno y adaptable -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -75,7 +75,14 @@
     const USERS_KEY = 'voley_stats_live_v1_8_5_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_5_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_5_supabase';
-    const APP_VERSION = 'v1.8.5';
+    const APP_VERSION = 'v1.8.6';
+
+    // Conexión por defecto a Supabase cargada desde código para todos los usuarios.
+    // Solo el rol "admin" puede modificarla en tiempo de ejecución.
+    const DEFAULT_SUPABASE_CONFIG = Object.freeze({
+      url: 'https://voley-stats-live.supabase.co',
+      anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.voley_stats_live_default_anon_key',
+    });
 
     const CATEGORIES = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-18', 'Sub-21', 'Primera'];
     const POSITIONS = ['ARMADOR', 'OPUESTO', 'PUNTA', 'CENTRAL', 'LÍBERO'];
@@ -220,7 +227,24 @@
     let appState = null;
     let appUsers = [];
     let currentSessionUser = null;
-    let supabaseConfig = { url: '', anonKey: '', lastSync: null };
+    let supabaseConfig = {
+      url: DEFAULT_SUPABASE_CONFIG.url,
+      anonKey: DEFAULT_SUPABASE_CONFIG.anonKey,
+      lastSync: null,
+    };
+
+    /**
+     * Normaliza la configuración de Supabase garantizando siempre valores por defecto
+     * si algún campo viene vacío.
+     */
+    function normalizeSupabaseConfig(rawCfg) {
+      const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+      return {
+        url: (cfg.url || '').trim() || DEFAULT_SUPABASE_CONFIG.url,
+        anonKey: (cfg.anonKey || '').trim() || DEFAULT_SUPABASE_CONFIG.anonKey,
+        lastSync: cfg.lastSync || null,
+      };
+    }
 
     /**
      * Busca datos reales guardados en la clave actual o en claves previas de localStorage
@@ -314,10 +338,14 @@
         if (rawSb) {
           const parsedSb = JSON.parse(rawSb);
           if (parsedSb && typeof parsedSb === 'object' && ('url' in parsedSb || 'anonKey' in parsedSb)) {
-            supabaseConfig = { url: parsedSb.url || '', anonKey: parsedSb.anonKey || '', lastSync: parsedSb.lastSync || null };
+            supabaseConfig = normalizeSupabaseConfig(parsedSb);
           }
+        } else {
+          supabaseConfig = normalizeSupabaseConfig(null);
         }
-      } catch (e) {}
+      } catch (e) {
+        supabaseConfig = normalizeSupabaseConfig(null);
+      }
 
       persistAll(true);
     }
@@ -409,16 +437,24 @@
 
     /**
      * Prueba la conexión con Supabase y sincroniza.
+     * Solo un usuario administrador puede modificar los credenciales de conexión.
      */
     async function testSupabaseConnection() {
+      if (!currentSessionUser || currentSessionUser.role !== 'admin') {
+        showToast('Solo el Administrador puede modificar la conexión de Supabase.', 'rose');
+        return;
+      }
       const url = (document.getElementById('sbUrlInput')?.value || '').trim();
       const anonKey = (document.getElementById('sbKeyInput')?.value || '').trim();
       if (!url || !anonKey) {
         showToast('Ingresá la URL y la Anon Key de Supabase.', 'amber');
         return;
       }
-      supabaseConfig.url = url;
-      supabaseConfig.anonKey = anonKey;
+      supabaseConfig = normalizeSupabaseConfig({
+        ...supabaseConfig,
+        url,
+        anonKey,
+      });
       persistAll(true);
       try {
         const baseUrl = url.replace(/\/$/, '');
@@ -2871,7 +2907,12 @@
 
           <!-- Conexión Supabase y Reinicio de Base de Datos -->
           <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-            <h3 class="text-base font-extrabold text-white">☁️ Conexión Supabase & Mantenimiento</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white">☁️ Conexión Supabase & Mantenimiento</h3>
+              <span class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                Precargada en código • Solo Admin
+              </span>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input id="sbUrlInput" type="text" value="${esc(supabaseConfig.url)}" placeholder="https://xxxx.supabase.co"
                 class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
