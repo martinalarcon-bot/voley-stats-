@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.19" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.19)</title>
+  <meta name="app-version" content="v1.10.20" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.20)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -81,6 +81,7 @@
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
     let lastSupabaseSyncTime = '';
+    let supabasePollTimer = null;
     let selectedLivePlayerId = null;
     let selectedCourtRotationZone = null;
     let pendingFinishMatchModal = false;
@@ -1186,6 +1187,8 @@
           } else if (appState) {
             appState.passwordResetRequests = mergedResetRequests;
           }
+        } else if (appState) {
+          appState.passwordResetRequests = mergedResetRequests;
         }
         if (Array.isArray(row.users_json) && row.users_json.length > 0) {
           usersList = ensureAdminUser(row.users_json);
@@ -1194,6 +1197,17 @@
         persistAll(true);
         renderApp();
       } catch (_err) {}
+    }
+
+    function startSupabaseLivePolling() {
+      if (supabasePollTimer) {
+        clearInterval(supabasePollTimer);
+      }
+      supabasePollTimer = setInterval(() => {
+        if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
+        if (document.hidden) return;
+        pullFromSupabaseIfConfigured();
+      }, 6000);
     }
 
     async function pushToSupabaseSilently(forceManual = false) {
@@ -5541,6 +5555,13 @@
       loadAll();
       renderApp();
       pullFromSupabaseIfConfigured();
+      startSupabaseLivePolling();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && supabaseConfig.url && supabaseConfig.anonKey) {
+        pullFromSupabaseIfConfigured();
+      }
     });
   </script>
 </body>
