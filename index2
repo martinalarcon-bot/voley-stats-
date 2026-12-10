@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="app-release-baseline" content="v1.10.4-estable" />
+  <meta name="app-version" content="v1.10.16" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #060b14;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1220;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#060b14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script>
+    // Claves de almacenamiento y configuración base del club
+    const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
+    const USERS_KEY = 'voley_stats_live_v1_8_9_users';
+    const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
+    const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
+    const APP_VERSION = 'v1.10.16';
+
+    const DEFAULT_SUPABASE_CONFIG = Object.freeze({
+      url: '',
+      anonKey: '',
+      table: 'voley_stats_db',
+      rowId: 'club_db_main',
+      autoSync: true
+    });
+
+    const DEFAULT_LINES = ['VERDE', 'BLANCA', 'NEGRA', 'ÚNICA'];
+
+    let appState = null;
+    let usersList = [];
+    let currentSession = null;
+    let supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG };
+    let statusBanner = { message: '', type: 'info' };
+    let selectedLivePlayerId = null;
+    let selectedCourtRotationZone = null;
+    let lastPushTimestamp = 0;
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function esc(str = '') {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setBanner(message, type = 'info') {
+      statusBanner = { message, type };
+      const el = document.getElementById('status-banner');
+      if (el) el.innerHTML = renderBannerHtml();
+    }
+
+    function renderBannerHtml() {
+      if (!statusBanner?.message) return '';
+      const palette = {
+        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/40 text-rose-200',
+        info: 'bg-sky-950/90 border-sky-500/40 text-sky-200'
+      };
+      const cls = palette[statusBanner.type] || palette.info;
+      return `
+        <div class="max-w-7xl mx-auto px-4 pt-3">
+          <div class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs font-medium ${cls}">
+            <span>${esc(statusBanner.message)}</span>
+            <button type="button" onclick="statusBanner={message:'',type:'info'};renderApp();" class="opacity-70 hover:opacity-100 font-bold">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function logAudit(action, detail = '') {
+      if (!appState) return;
+      appState.auditLog = appState.auditLog || [];
+      appState.auditLog.unshift({
+        id: uid('aud'),
+        at: new Date().toISOString(),
+        actor: currentSession?.username || 'sistema',
+        role: currentSession?.role || 'sistema',
+        action,
+        detail
+      });
+      if (appState.auditLog.length > 300) {
+        appState.auditLog.length = 300;
+      }
+    }
+
+    function createDefaultLiveMatch(teamId = null, tournamentId = null) {
+      return {
+        teamId,
+        tournamentId,
+        bestOf: 5,
+        currentSet: 1,
+        setsWon: { team: 0, opp: 0 },
+        score: { team: 0, opp: 0 },
+        setsHistory: [],
+        opponentName: 'Rival',
+        servingTeam: 'team',
+        lastPointWinner: null,
+        rosterIds: [],
+        court: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
+        benchIds: [],
+        defLiberoId: null,
+        recLiberoId: null,
+        activeLiberoId: null,
+        replacedByLiberoId: null,
+        activeLiberoSwap: null,
+        statsByPlayer: {},
+        plays: [],
+        history: []
+      };
+    }
+
+    function buildDefaultSeed() {
+      const currentYear = new Date().getFullYear();
+      const defaultTournamentId = 'trn_fmv_anual';
+      return {
+        activeTab: 'partido',
+        activeTeamId: null,
+        activeTournamentId: defaultTournamentId,
+        clubConfig: {
+          clubName: 'Mi Club',
+          lines: [...DEFAULT_LINES]
+        },
+        tournaments: [
+          {
+            id: defaultTournamentId,
+            name: 'Torneo Anual Metro FMV',
+            year: currentYear,
+            isFmvAnnual: true,
+            bestOf: 5
+          }
+        ],
+        teams: [],
+        playersDb: [],
+        matches: [],
+        passwordResetRequests: [],
+        auditLog: [],
+        preMatch: {
+          teamId: null,
+          tournamentId: defaultTournamentId,
+          opponentName: '',
+          bestOf: 5,
+          rosterIds: [],
+          court: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
+          defLiberoId: null,
+          recLiberoId: null
+        },
+        liveMatch: createDefaultLiveMatch(null, defaultTournamentId)
+      };
+    }
+
+    // Preserva usuarios existentes sin pisar contraseñas ya configuradas
+    function ensureAdminUser(users) {
+      const list = Array.isArray(users) ? [...users] : [];
+      const existingAdmin = list.find((u) => String(u.username || '').toLowerCase() === 'defeadmin');
+      if (!existingAdmin) {
+        list.unshift({
+          id: 'usr_defeadmin',
+          username: 'defeadmin',
+          password: '1234',
+          fullName: 'Administrador General',
+          role: 'admin',
+          assignedTeamIds: [],
+          active: true
+        });
+      } else {
+        if (!existingAdmin.password) {
+          existingAdmin.password = '1234';
+        }
+        existingAdmin.role = 'admin';
+        existingAdmin.active = existingAdmin.active !== false;
+        if (!existingAdmin.fullName) existingAdmin.fullName = 'Administrador General';
+      }
+      return list;
+    }
+
+    function loadSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG, ...(parsed || {}) };
+        }
+      } catch (_err) {}
+    }
+
+    function loadAll() {
+      loadSupabaseConfig();
+      const seed = buildDefaultSeed();
+      try {
+        const rawState = localStorage.getItem(STORAGE_KEY);
+        if (rawState) {
+          const parsedState = JSON.parse(rawState);
+          appState = {
+            ...seed,
+            ...(parsedState || {}),
+            clubConfig: {
+              ...seed.clubConfig,
+              ...(parsedState?.clubConfig || {})
+            },
+            preMatch: {
+              ...seed.preMatch,
+              ...(parsedState?.preMatch || {})
+            },
+            liveMatch: {
+              ...seed.liveMatch,
+              ...(parsedState?.liveMatch || {})
+            }
+          };
+        } else {
+          appState = seed;
+        }
+      } catch (_err) {
+        appState = seed;
+      }
+
+      appState.teams = Array.isArray(appState.teams) ? appState.teams : [];
+      appState.playersDb = Array.isArray(appState.playersDb) ? appState.playersDb : [];
+      appState.tournaments = Array.isArray(appState.tournaments) && appState.tournaments.length
+        ? appState.tournaments
+        : seed.tournaments;
+      appState.auditLog = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+
+      try {
+        const rawUsers = localStorage.getItem(USERS_KEY);
+        usersList = ensureAdminUser(rawUsers ? JSON.parse(rawUsers) : []);
+      } catch (_err) {
+        usersList = ensureAdminUser([]);
+      }
+
+      try {
+        const rawSession = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+        if (rawSession) {
+          const parsedSession = JSON.parse(rawSession);
+          const matchUser = usersList.find((u) => u.id === parsedSession?.userId || u.username === parsedSession?.username);
+          if (matchUser && matchUser.active !== false) {
+            currentSession = {
+              userId: matchUser.id,
+              username: matchUser.username,
+              fullName: matchUser.fullName || matchUser.username,
+              role: matchUser.role
+            };
+          }
+        }
+      } catch (_err) {}
+
+      if (!currentSession) {
+        const adminUser = usersList[0];
+        if (adminUser) {
+          currentSession = {
+            userId: adminUser.id,
+            username: adminUser.username,
+            fullName: adminUser.fullName || adminUser.username,
+            role: adminUser.role
+          };
+        }
+      }
+    }
+
+    function persistAll(skipCloud = false) {
+      if (!appState) return;
+      usersList = ensureAdminUser(usersList);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        localStorage.setItem(USERS_KEY, JSON.stringify(usersList));
+      } catch (_err) {}
+      if (!skipCloud && supabaseConfig.autoSync && supabaseConfig.url && supabaseConfig.anonKey) {
+        pushToSupabaseSilently();
+      }
+    }
+
+    async function pullFromSupabaseIfConfigured() {
+      if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
+      const table = supabaseConfig.table || 'voley_stats_db';
+      const rowId = supabaseConfig.rowId || 'club_db_main';
+      try {
+        const endpoint = `${supabaseConfig.url}/rest/v1/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(rowId)}&select=id,updated_at,state_json,users_json`;
+        const res = await fetch(endpoint, {
+          headers: {
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`
+          }
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) return;
+        if (row.state_json && typeof row.state_json === 'object' && Object.keys(row.state_json).length > 0) {
+          appState = {
+            ...buildDefaultSeed(),
+            ...row.state_json
+          };
+        }
+        if (Array.isArray(row.users_json) && row.users_json.length > 0) {
+          usersList = ensureAdminUser(row.users_json);
+        }
+        persistAll(true);
+        renderApp();
+      } catch (_err) {}
+    }
+
+    async function pushToSupabaseSilently() {
+      if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
+      const now = Date.now();
+      if (now - lastPushTimestamp < 1200) return;
+      lastPushTimestamp = now;
+      const table = supabaseConfig.table || 'voley_stats_db';
+      const rowId = supabaseConfig.rowId || 'club_db_main';
+      try {
+        const endpoint = `${supabaseConfig.url}/rest/v1/${encodeURIComponent(table)}?on_conflict=id`;
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: supabaseConfig.anonKey,
+            Authorization: `Bearer ${supabaseConfig.anonKey}`,
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            id: rowId,
+            updated_at: new Date().toISOString(),
+            state_json: appState,
+            users_json: usersList
+          }])
+        });
+      } catch (_err) {}
+    }
+
+    function getPlayerById(playerId) {
+      if (!playerId || !appState) return null;
+      return (appState.playersDb || []).find((p) => p.id === playerId) || null;
+    }
+
+    // Obtiene el jugador seleccionado en "Cancha en Rotación"
+    function getSelectedCourtRotationPlayer(lm) {
+      if (!lm || !lm.court) return null;
+      if (selectedCourtRotationZone && lm.court[selectedCourtRotationZone]) {
+        const p = getPlayerById(lm.court[selectedCourtRotationZone]);
+        if (p) return { zone: selectedCourtRotationZone, player: p };
+      }
+      if (selectedLivePlayerId) {
+        const entry = Object.entries(lm.court).find(([, pid]) => pid === selectedLivePlayerId);
+        if (entry && entry[1]) {
+          const p = getPlayerById(entry[1]);
+          if (p) return { zone: entry[0], player: p };
+        }
+      }
+      return null;
+    }
+
+    // Alterna el ingreso del líbero de defensa desde la selección de "Cancha en Rotación"
+    // y revierte automáticamente devolviendo al jugador saliente al volver a pulsar.
+    function toggleLiberoSwapInLiveMatch() {
+      if (!appState) return;
+      appState.liveMatch = appState.liveMatch || createDefaultLiveMatch(appState.activeTeamId, appState.activeTournamentId);
+      const lm = appState.liveMatch;
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      lm.benchIds = Array.isArray(lm.benchIds) ? lm.benchIds : [];
+
+      const activeSwap = lm.activeLiberoSwap;
+      if (activeSwap && activeSwap.zone && activeSwap.liberoId && activeSwap.outgoingPlayerId) {
+        const currentInZone = lm.court[activeSwap.zone];
+        if (currentInZone === activeSwap.liberoId) {
+          lm.court[activeSwap.zone] = activeSwap.outgoingPlayerId;
+          lm.benchIds = Array.from(
+            new Set([...lm.benchIds.filter((id) => id !== activeSwap.outgoingPlayerId), activeSwap.liberoId])
+          );
+          selectedLivePlayerId = activeSwap.outgoingPlayerId;
+          selectedCourtRotationZone = activeSwap.zone;
+        }
+        const outgoingPlayer = getPlayerById(activeSwap.outgoingPlayerId);
+        const liberoPlayer = getPlayerById(activeSwap.liberoId);
+        lm.activeLiberoSwap = null;
+        lm.activeLiberoId = null;
+        lm.replacedByLiberoId = null;
+        logAudit(
+          'LIBERO_SWAP_UNDO',
+          `Retornó #${outgoingPlayer?.number || ''} ${outgoingPlayer?.name || activeSwap.outgoingPlayerId} por líbero #${liberoPlayer?.number || ''} ${liberoPlayer?.name || activeSwap.liberoId} en ${activeSwap.zone}`
+        );
+        persistAll();
+        setBanner(`Cambio de líbero deshecho: volvió ${outgoingPlayer?.name || 'el jugador'} en ${activeSwap.zone}.`, 'info');
+        renderApp();
+        return;
+      }
+
+      const defLiberoId = lm.defLiberoId || appState.preMatch?.defLiberoId || null;
+      const liberoPlayer = getPlayerById(defLiberoId);
+      if (!liberoPlayer) {
+        setBanner('No hay un líbero seleccionado como defensa para el partido.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const selectedEntry = getSelectedCourtRotationPlayer(lm);
+      if (!selectedEntry) {
+        setBanner('Seleccioná primero un jugador en "Cancha en Rotación" para ejecutar el cambio por líbero.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const { zone, player: outgoingPlayer } = selectedEntry;
+      if (outgoingPlayer.id === liberoPlayer.id) {
+        setBanner('El jugador seleccionado en cancha ya es el líbero de defensa.', 'info');
+        renderApp();
+        return;
+      }
+
+      lm.court[zone] = liberoPlayer.id;
+      lm.benchIds = Array.from(
+        new Set([...lm.benchIds.filter((id) => id !== liberoPlayer.id), outgoingPlayer.id])
+      );
+      lm.activeLiberoSwap = {
+        zone,
+        liberoId: liberoPlayer.id,
+        outgoingPlayerId: outgoingPlayer.id
+      };
+      lm.activeLiberoId = liberoPlayer.id;
+      lm.replacedByLiberoId = outgoingPlayer.id;
+      selectedLivePlayerId = liberoPlayer.id;
+      selectedCourtRotationZone = zone;
+
+      logAudit(
+        'LIBERO_SWAP_IN',
+        `Ingresó líbero defensa #${liberoPlayer.number || ''} ${liberoPlayer.name} por #${outgoingPlayer.number || ''} ${outgoingPlayer.name} en ${zone}`
+      );
+      persistAll();
+      setBanner(`Ingresó ${liberoPlayer.name} (Líbero Defensa) por ${outgoingPlayer.name} en ${zone}.`, 'success');
+      renderApp();
+    }
+
+    function setDefLiberoInLiveMatch(playerId) {
+      if (!appState) return;
+      appState.liveMatch = appState.liveMatch || createDefaultLiveMatch();
+      appState.liveMatch.defLiberoId = playerId || null;
+      appState.preMatch.defLiberoId = playerId || null;
+      persistAll();
+      renderApp();
+    }
+
+    function renderApp() {
+      const root = document.getElementById('app');
+      if (!root) return;
+
+      const lm = appState.liveMatch || createDefaultLiveMatch();
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      const roster = Array.isArray(appState.playersDb) ? appState.playersDb : [];
+      const defLiberoId = lm.defLiberoId || appState.preMatch?.defLiberoId || '';
+      const defLibero = getPlayerById(defLiberoId);
+      const activeSwap = lm.activeLiberoSwap;
+      const outgoingFromSwap = activeSwap ? getPlayerById(activeSwap.outgoingPlayerId) : null;
+      const selectedEntry = getSelectedCourtRotationPlayer(lm);
+      const zones = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'];
+
+      root.innerHTML = `
+        <header class="border-b border-slate-800/90 bg-[#0b1220]/95 sticky top-0 z-20 backdrop-blur">
+          <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
+                ${esc(appState.clubConfig?.clubName || 'Mi Club')} · ${esc(APP_VERSION)}
+              </div>
+              <h1 class="text-base sm:text-lg font-black text-white">Voley Stats Live — Partido en Vivo</h1>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5 text-slate-300">
+                Usuario: <strong class="text-white">${esc(currentSession?.username || 'admin')}</strong>
+              </span>
+              <span class="rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3 py-1.5 font-bold text-emerald-300">
+                Supabase: ${supabaseConfig.url ? 'Configurado' : 'Pendiente'}
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div id="status-banner">${renderBannerHtml()}</div>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+          <div class="rounded-3xl bg-[#0b1220] border border-slate-800/90 p-5 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">Planilla</span>
+                <h2 class="text-lg font-extrabold text-white">Partido en Vivo — ${esc(lm.opponentName || 'Rival')}</h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Líbero Defensa: <span class="font-bold text-white">${defLibero ? `#${esc(defLibero.number)} ${esc(defLibero.name)}` : 'Sin asignar'}</span>
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-xs text-slate-400" for="def-libero-select">Líbero Defensa:</label>
+                <select
+                  id="def-libero-select"
+                  onchange="setDefLiberoInLiveMatch(this.value)"
+                  class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400"
+                >
+                  <option value="">Seleccionar...</option>
+                  ${roster.map((p) => `
+                    <option value="${esc(p.id)}" ${p.id === defLiberoId ? 'selected' : ''}>
+                      #${esc(p.number)} ${esc(p.name)} (${esc(p.position || 'LÍBERO')})
+                    </option>
+                  `).join('')}
+                </select>
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 px-4 py-2 text-sm font-black text-emerald-300 tabular-nums">
+                  Set ${esc(lm.currentSet || 1)} · ${esc(lm.score?.team ?? 0)} - ${esc(lm.score?.opp ?? 0)}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+              <div class="lg:col-span-2 rounded-2xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Cancha en Rotación</span>
+                  <span class="text-[11px] text-slate-400">
+                    ${
+                      selectedEntry
+                        ? `Seleccionado: <strong class="text-white">${esc(selectedEntry.zone)} · #${esc(selectedEntry.player.number)} ${esc(selectedEntry.player.name)}</strong>`
+                        : 'Tocá un jugador en cancha para seleccionarlo'
+                    }
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5">
+                  ${zones.map((z) => {
+                    const pid = lm.court[z];
+                    const p = getPlayerById(pid);
+                    const isSelected = selectedEntry?.zone === z;
+                    return `
+                      <button
+                        type="button"
+                        onclick="selectedCourtRotationZone='${z}';selectedLivePlayerId=${p ? `'${p.id}'` : 'null'};renderApp();"
+                        class="rounded-2xl border p-3 text-left transition ${
+                          isSelected
+                            ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-sm'
+                            : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-200'
+                        }"
+                      >
+                        <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-400">
+                          <span>${esc(z)}</span>
+                          ${activeSwap?.zone === z ? '<span class="text-amber-300">LÍBERO</span>' : ''}
+                        </div>
+                        <div class="mt-1 text-sm font-black text-white truncate">
+                          ${p ? `#${esc(p.number)} ${esc(p.name)}` : '<span class="text-slate-500 font-semibold text-xs">Vacante</span>'}
+                        </div>
+                        <div class="text-[11px] text-slate-400 truncate">${p ? esc(p.position || '') : '—'}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Control de Líbero</span>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  ${
+                    activeSwap
+                      ? `Actualmente <strong class="text-white">${esc(defLibero?.name || 'Líbero')}</strong> está en <strong class="text-amber-200">${esc(activeSwap.zone)}</strong> por <strong class="text-white">${esc(outgoingFromSwap?.name || 'jugador saliente')}</strong>.`
+                      : 'Toma al jugador seleccionado en "Cancha en Rotación" e ingresa el líbero de defensa sin pedir selección adicional.'
+                  }
+                </p>
+                <button
+                  type="button"
+                  onclick="toggleLiberoSwapInLiveMatch()"
+                  class="w-full rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-wide transition ${
+                    activeSwap
+                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  }"
+                >
+                  ${
+                    activeSwap
+                      ? `Volver a ${esc(outgoingFromSwap?.name || 'Jugador Saliente')} (Deshacer Líbero)`
+                      : 'Cambio por Líbero'
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAll();
+      renderApp();
+      pullFromSupabaseIfConfigured();
+    });
+  </script>
+</body>
+</html>
