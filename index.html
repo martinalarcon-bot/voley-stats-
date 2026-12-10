@@ -83,6 +83,8 @@
     let lastSupabaseSyncTime = '';
     let selectedLivePlayerId = null;
     let selectedCourtRotationZone = null;
+    let pendingFinishMatchModal = false;
+    let selectedLibraryMatchIds = [];
     let viewportPreviewMode = 'desktop';
     let auditFilterCategory = 'ALL';
     let auditFilterActor = 'ALL';
@@ -2859,37 +2861,112 @@
       renderApp();
     }
 
-    function saveLiveMatchToLibrary() {
+    function openFinishMatchPrompt() {
+      if (!appState?.liveMatch) return;
+      pendingFinishMatchModal = true;
+      renderApp();
+    }
+
+    function cancelFinishMatchPrompt() {
+      pendingFinishMatchModal = false;
+      renderApp();
+    }
+
+    function finalizeLiveMatch(saveToLibrary) {
       const lm = appState.liveMatch;
+      pendingFinishMatchModal = false;
       if (!lm) return;
+
       const team = getTeamById(lm.teamId);
       const tournament = getTournamentById(lm.tournamentId);
+      const oppName = lm.opponentName || 'Rival';
 
-      const record = {
-        id: uid('mch'),
-        savedAt: new Date().toISOString(),
-        dateLabel: new Date().toLocaleDateString('es-AR'),
-        teamId: lm.teamId,
-        teamName: team?.name || 'Plantel',
-        teamCategory: team?.category || '',
-        teamLine: team?.line || '',
-        season: team?.season || tournament?.year || new Date().getFullYear(),
-        tournamentId: lm.tournamentId,
-        tournamentName: tournament?.name || 'Torneo',
-        isFmvAnnual: isFmvAnnualTournament(lm.tournamentId),
-        opponentName: lm.opponentName || 'Rival',
-        setsWon: { ...(lm.setsWon || { team: 0, opp: 0 }) },
-        setsHistory: JSON.parse(JSON.stringify(lm.setsHistory || [])),
-        statsByPlayer: JSON.parse(JSON.stringify(lm.statsByPlayer || {})),
-        plays: JSON.parse(JSON.stringify(lm.plays || []))
-      };
+      if (saveToLibrary) {
+        const record = {
+          id: uid('mch'),
+          savedAt: new Date().toISOString(),
+          dateLabel: new Date().toLocaleDateString('es-AR'),
+          teamId: lm.teamId,
+          teamName: team?.name || 'Plantel',
+          teamCategory: team?.category || '',
+          teamLine: team?.line || '',
+          season: team?.season || tournament?.year || new Date().getFullYear(),
+          tournamentId: lm.tournamentId,
+          tournamentName: tournament?.name || 'Torneo',
+          isFmvAnnual: isFmvAnnualTournament(lm.tournamentId),
+          opponentName: oppName,
+          setsWon: { ...(lm.setsWon || { team: 0, opp: 0 }) },
+          setsHistory: JSON.parse(JSON.stringify(lm.setsHistory || [])),
+          statsByPlayer: JSON.parse(JSON.stringify(lm.statsByPlayer || {})),
+          plays: JSON.parse(JSON.stringify(lm.plays || []))
+        };
 
-      appState.matches = appState.matches || [];
-      appState.matches.unshift(record);
-      logAudit('SAVE_MATCH', `Guardó partido vs ${record.opponentName}`);
+        appState.matches = appState.matches || [];
+        appState.matches.unshift(record);
+        logAudit('SAVE_MATCH', `Finalizó y guardó partido vs ${record.opponentName}`);
+      } else {
+        logAudit('FINISH_MATCH_NO_SAVE', `Finalizó partido vs ${oppName} sin guardar en biblioteca`);
+      }
+
+      const nextTeamId = lm.teamId || appState.activeTeamId || null;
+      const nextTournamentId = lm.tournamentId || appState.activeTournamentId || null;
+      appState.liveMatch = createDefaultLiveMatch(nextTeamId, nextTournamentId);
+      selectedLivePlayerId = null;
+      selectedCourtRotationZone = null;
+
       persistAll();
-      setBanner('Partido guardado en la Biblioteca y sumado a Rendimiento y Rankings.', 'success');
-      appState.activeTab = 'biblioteca';
+      if (saveToLibrary) {
+        setBanner(`Partido vs ${oppName} guardado en Biblioteca y módulo En Vivo reiniciado.`, 'success');
+        appState.activeTab = 'biblioteca';
+      } else {
+        setBanner(`Partido vs ${oppName} finalizado sin guardar y módulo En Vivo reiniciado.`, 'info');
+      }
+      renderApp();
+    }
+
+    function toggleSelectLibraryMatch(matchId) {
+      if (!matchId) return;
+      const idx = selectedLibraryMatchIds.indexOf(matchId);
+      if (idx >= 0) {
+        selectedLibraryMatchIds.splice(idx, 1);
+      } else {
+        selectedLibraryMatchIds.push(matchId);
+      }
+      renderApp();
+    }
+
+    function toggleSelectAllLibraryMatches() {
+      const allIds = (appState.matches || []).map((m) => m.id);
+      if (!allIds.length) {
+        selectedLibraryMatchIds = [];
+        renderApp();
+        return;
+      }
+      const allSelected = allIds.every((id) => selectedLibraryMatchIds.includes(id));
+      selectedLibraryMatchIds = allSelected ? [] : allIds;
+      renderApp();
+    }
+
+    function deleteSingleLibraryMatch(matchId) {
+      if (!matchId || !appState) return;
+      const target = (appState.matches || []).find((m) => m.id === matchId);
+      appState.matches = (appState.matches || []).filter((m) => m.id !== matchId);
+      selectedLibraryMatchIds = selectedLibraryMatchIds.filter((id) => id !== matchId);
+      logAudit('DELETE_MATCH', `Eliminó partido vs ${target?.opponentName || matchId} de Biblioteca`);
+      persistAll();
+      setBanner('Partido eliminado de la Biblioteca.', 'info');
+      renderApp();
+    }
+
+    function deleteSelectedLibraryMatches() {
+      if (!selectedLibraryMatchIds.length || !appState) return;
+      const count = selectedLibraryMatchIds.length;
+      const idSet = new Set(selectedLibraryMatchIds);
+      appState.matches = (appState.matches || []).filter((m) => !idSet.has(m.id));
+      selectedLibraryMatchIds = [];
+      logAudit('BULK_DELETE_MATCHES', `Eliminó ${count} partido(s) seleccionados de Biblioteca`);
+      persistAll();
+      setBanner(`Se eliminaron ${count} partido${count === 1 ? '' : 's'} de la Biblioteca.`, 'success');
       renderApp();
     }
 
@@ -4320,12 +4397,38 @@
                 class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
                 ↩️ Deshacer
               </button>
-              <button type="button" onclick="saveLiveMatchToLibrary()"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-2 text-xs">
-                💾 Guardar Partido
+              <button type="button" onclick="openFinishMatchPrompt()"
+                class="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold px-3.5 py-2 text-xs">
+                🏁 Finalizar Partido
               </button>
             </div>
           </div>
+
+          ${
+            pendingFinishMatchModal
+              ? `<div class="rounded-3xl bg-amber-950/45 border border-amber-400/60 p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+                  <div class="space-y-1">
+                    <div class="text-xs font-black uppercase tracking-wider text-amber-300">🏁 Finalizar Partido en Vivo</div>
+                    <div class="text-sm font-bold text-white">¿Querés guardar este partido en la Biblioteca antes de reiniciar el módulo En Vivo?</div>
+                    <div class="text-xs text-slate-300">En ambos casos se reiniciará el partido en vivo para comenzar uno nuevo cuando lo desees.</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="finalizeLiveMatch(true)"
+                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                      💾 Sí, guardar y reiniciar
+                    </button>
+                    <button type="button" onclick="finalizeLiveMatch(false)"
+                      class="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold px-4 py-2 text-xs">
+                      🗑️ No guardar y reiniciar
+                    </button>
+                    <button type="button" onclick="cancelFinishMatchPrompt()"
+                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>`
+              : ''
+          }
 
           <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
@@ -4831,39 +4934,75 @@
 
     function renderBibliotecaTab() {
       const matches = appState.matches || [];
+      const validIds = new Set(matches.map((m) => m.id));
+      selectedLibraryMatchIds = selectedLibraryMatchIds.filter((id) => validIds.has(id));
+      const allSelected = matches.length > 0 && matches.every((m) => selectedLibraryMatchIds.includes(m.id));
+
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca de Partidos</h2>
-              <p class="text-xs text-slate-400">Partidos guardados y exportación en formato CSV.</p>
+              <p class="text-xs text-slate-400">Seleccioná partidos para borrarlos, exportá en CSV o eliminá uno en particular.</p>
             </div>
-            <button type="button" onclick="goToMainMenu()"
-              class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Volver al menú principal
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              ${
+                matches.length
+                  ? `<button type="button" onclick="toggleSelectAllLibraryMatches()"
+                      class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                      ${allSelected ? '☐ Desmarcar todos' : '☑️ Seleccionar todos'}
+                    </button>`
+                  : ''
+              }
+              ${
+                selectedLibraryMatchIds.length > 0
+                  ? `<button type="button" onclick="deleteSelectedLibraryMatches()"
+                      class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
+                      🗑️ Borrar seleccionados (${selectedLibraryMatchIds.length})
+                    </button>`
+                  : ''
+              }
+              <button type="button" onclick="goToMainMenu()"
+                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                🏠 Volver al menú principal
+              </button>
+            </div>
           </div>
 
           <div class="space-y-3">
             ${
               matches.length
                 ? matches
-                    .map(
-                      (m) => `
-                      <div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div class="text-sm font-black text-white">${esc(m.teamName)} vs ${esc(m.opponentName)}</div>
-                          <div class="text-xs text-slate-400">
-                            ${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')} (${esc(m.season || '')}) • Sets: ${esc(m.setsWon?.team ?? 0)}-${esc(m.setsWon?.opp ?? 0)}
+                    .map((m) => {
+                      const isChecked = selectedLibraryMatchIds.includes(m.id);
+                      return `
+                        <div class="rounded-2xl border ${
+                          isChecked ? 'bg-rose-950/20 border-rose-400/50' : 'bg-slate-900/85 border-slate-800'
+                        } p-4 flex flex-wrap items-center justify-between gap-3 transition">
+                          <div class="flex items-center gap-3">
+                            <input type="checkbox" ${isChecked ? 'checked' : ''}
+                              onchange="toggleSelectLibraryMatch('${esc(m.id)}')"
+                              class="h-4 w-4 rounded border-slate-700 bg-slate-950 text-rose-500 focus:ring-rose-500 cursor-pointer" />
+                            <div>
+                              <div class="text-sm font-black text-white">${esc(m.teamName)} vs ${esc(m.opponentName)}</div>
+                              <div class="text-xs text-slate-400">
+                                ${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')} (${esc(m.season || '')}) • Sets: ${esc(m.setsWon?.team ?? 0)}-${esc(m.setsWon?.opp ?? 0)}
+                              </div>
+                            </div>
+                          </div>
+                          <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="exportMatchCsv('${esc(m.id)}')"
+                              class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3.5 py-2 text-xs">
+                              ⬇️ Exportar CSV
+                            </button>
+                            <button type="button" onclick="deleteSingleLibraryMatch('${esc(m.id)}')"
+                              class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                              🗑️ Borrar
+                            </button>
                           </div>
                         </div>
-                        <button type="button" onclick="exportMatchCsv('${esc(m.id)}')"
-                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3.5 py-2 text-xs">
-                          ⬇️ Exportar CSV
-                        </button>
-                      </div>
-                    `
-                    )
+                      `;
+                    })
                     .join('')
                 : `<div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">
                     Todavía no hay partidos guardados en la biblioteca.
