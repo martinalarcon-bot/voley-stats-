@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.20" />
+  <meta name="app-version" content="v1.10.19" />
   <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.20)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -82,6 +82,7 @@
     let lastPushTimestamp = 0;
     let lastSupabaseSyncTime = '';
     let supabasePollTimer = null;
+    let isTypingInForm = false;
     let selectedLivePlayerId = null;
     let selectedCourtRotationZone = null;
     let pendingFinishMatchModal = false;
@@ -1105,28 +1106,39 @@
         anonKey,
         table,
         rowId,
-        autoSync: Boolean(document.getElementById('sb-autosync')?.checked ?? true)
+        autoSync: Boolean(document.getElementById('sb-autosync')?.checked ?? supabaseConfig.autoSync)
       });
-
-      try {
-        const endpoint = `${url}/rest/v1/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(rowId)}&select=id,updated_at`;
-        const res = await fetch(endpoint, {
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`
-          }
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        setBanner('Conexión con Supabase verificada correctamente.', 'success');
-      } catch (err) {
-        setBanner(`Error al conectar con Supabase: ${err.message}`, 'error');
-      }
+      await pushToSupabaseSilently(true);
+      setBanner(
+        lastSupabaseSyncTime
+          ? `Conexión con Supabase verificada (${lastSupabaseSyncTime}).`
+          : 'Conexión con Supabase enviada.',
+        'success'
+      );
     }
 
-    async function pullFromSupabaseIfConfigured() {
+    function isUserCurrentlyTyping() {
+      if (isTypingInForm) return true;
+      const activeEl = document.activeElement;
+      if (!activeEl) return false;
+      const tag = String(activeEl.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
+    function shouldAllowBackgroundSync() {
+      if (!supabaseConfig.url || !supabaseConfig.anonKey) return false;
+      if (document.hidden || isUserCurrentlyTyping()) return false;
+      // En pantalla de login, solo sincronizar si se presionó "Me olvidé la contraseña"
+      if (!currentSession) {
+        return Boolean(showForgotPasswordForm);
+      }
+      return true;
+    }
+
+    async function pullFromSupabaseIfConfigured(options = {}) {
+      const force = Boolean(options?.force);
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
+      if (!force && (document.hidden || isUserCurrentlyTyping())) return;
       const table = supabaseConfig.table || 'voley_stats_db';
       const rowId = supabaseConfig.rowId || 'club_db_main';
       try {
@@ -1195,7 +1207,9 @@
         }
         lastSupabaseSyncTime = formatSupabaseSyncClock(row.updated_at ? new Date(row.updated_at) : new Date());
         persistAll(true);
-        renderApp();
+        if (!isUserCurrentlyTyping()) {
+          renderApp();
+        }
       } catch (_err) {}
     }
 
@@ -1204,8 +1218,7 @@
         clearInterval(supabasePollTimer);
       }
       supabasePollTimer = setInterval(() => {
-        if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
-        if (document.hidden) return;
+        if (!shouldAllowBackgroundSync()) return;
         pullFromSupabaseIfConfigured();
       }, 6000);
     }
@@ -3248,12 +3261,14 @@
               <div>
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
                 <input id="login-username" type="text" required autocomplete="username"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   placeholder="Ingresá tu usuario"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Contraseña</label>
                 <input id="login-password" type="password" required autocomplete="current-password"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   placeholder="••••••••"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
               </div>
@@ -3265,7 +3280,7 @@
 
             <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
               <button type="button"
-                onclick="showForgotPasswordForm = !showForgotPasswordForm; renderApp();"
+                onclick="showForgotPasswordForm = !showForgotPasswordForm; renderApp(); if (showForgotPasswordForm && supabaseConfig.url && supabaseConfig.anonKey) { pullFromSupabaseIfConfigured({ force: true }); }"
                 class="text-xs font-semibold text-sky-400 hover:text-sky-300">
                 🔑 Me olvidé la contraseña
               </button>
@@ -3276,10 +3291,20 @@
               showForgotPasswordForm
                 ? `
                 <form onsubmit="handleForgotPasswordRequest(event)" class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
-                  <div class="text-xs font-extrabold text-sky-300">Solicitar reseteo al Administrador</div>
-                  <input id="forgot-username" type="text" required placeholder="Tu nombre de usuario"
-                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
-                  <input id="forgot-note" type="text" placeholder="Detalle opcional (ej. soy entrenador de Sub-14)"
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold text-sky-300">Solicitar reseteo al Administrador</div>
+                    <span class="rounded-full bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200">Sincro activa</span>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">¿A qué usuario corresponde el pedido?</label>
+                    <input id="forgot-username" type="text" required
+                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                      placeholder="Escribí el nombre de usuario a resetear"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  </div>
+                  <input id="forgot-note" type="text"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    placeholder="Detalle opcional (ej. soy entrenador de Sub-14)"
                     class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   <button type="submit"
                     class="w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2 text-xs">
@@ -5554,12 +5579,14 @@
     document.addEventListener('DOMContentLoaded', () => {
       loadAll();
       renderApp();
-      pullFromSupabaseIfConfigured();
+      if (currentSession && supabaseConfig.url && supabaseConfig.anonKey) {
+        pullFromSupabaseIfConfigured();
+      }
       startSupabaseLivePolling();
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && supabaseConfig.url && supabaseConfig.anonKey) {
+      if (!document.hidden && shouldAllowBackgroundSync()) {
         pullFromSupabaseIfConfigured();
       }
     });
