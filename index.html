@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.5" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.5)</title>
+  <meta name="app-version" content="v1.10.6" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.6)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.5';
+    const APP_VERSION = 'v1.10.6';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -1330,34 +1330,51 @@
 
     // ==================== PASE DE TEMPORADA ====================
     function suggestCategoryForPlayer(player, originTeam, targetYear) {
-      const currentIdx = CATEGORIES.indexOf(originTeam?.category || 'Sub-14');
-      let suggestedCat = currentIdx >= 0 && currentIdx < CATEGORIES.length - 1
-        ? CATEGORIES[currentIdx + 1]
-        : (originTeam?.category || 'Sub-15');
+      const originCatIdx = CATEGORIES.indexOf(originTeam?.category || 'Sub-14');
+      let minAllowedCatIdx = originCatIdx >= 0
+        ? Math.min(originCatIdx + 1, CATEGORIES.length - 1)
+        : 0;
 
       if (player?.birthDate) {
         const birthYear = Number(String(player.birthDate).slice(0, 4));
         if (!Number.isNaN(birthYear) && birthYear > 1950) {
           const ageInTargetSeason = targetYear - birthYear;
-          if (ageInTargetSeason <= 12) suggestedCat = 'Sub-12';
-          else if (ageInTargetSeason === 13) suggestedCat = 'Sub-13';
-          else if (ageInTargetSeason === 14) suggestedCat = 'Sub-14';
-          else if (ageInTargetSeason === 15) suggestedCat = 'Sub-15';
-          else if (ageInTargetSeason === 16) suggestedCat = 'Sub-16';
-          else if (ageInTargetSeason <= 18) suggestedCat = 'Sub-18';
-          else if (ageInTargetSeason <= 21) suggestedCat = 'Sub-21';
-          else suggestedCat = 'Primera';
+          let ageCat = 'Sub-12';
+          if (ageInTargetSeason <= 12) ageCat = 'Sub-12';
+          else if (ageInTargetSeason === 13) ageCat = 'Sub-13';
+          else if (ageInTargetSeason === 14) ageCat = 'Sub-14';
+          else if (ageInTargetSeason === 15) ageCat = 'Sub-15';
+          else if (ageInTargetSeason === 16) ageCat = 'Sub-16';
+          else if (ageInTargetSeason === 17) ageCat = 'Sub-17';
+          else if (ageInTargetSeason === 18) ageCat = 'Sub-18';
+          else if (ageInTargetSeason <= 21) ageCat = 'Sub-21';
+          else ageCat = 'Primera';
+
+          const ageCatIdx = CATEGORIES.indexOf(ageCat);
+          if (ageCatIdx >= 0) {
+            minAllowedCatIdx = ageCatIdx;
+          }
         }
       }
+
+      const suggestedCat = CATEGORIES[minAllowedCatIdx] || originTeam?.category || 'Sub-15';
+      const allowedCategories = CATEGORIES.slice(minAllowedCatIdx);
+      const originLine = String(originTeam?.line || 'ÚNICA').toUpperCase();
+      const clubLines = Array.from(
+        new Set([originLine, ...(appState.clubConfig?.lines || DEFAULT_LINES).map((l) => String(l || '').toUpperCase())].filter(Boolean))
+      );
 
       const sameLineTeams = (appState.teams || []).filter(
         (t) =>
           Number(t.season) === Number(targetYear) &&
-          String(t.line || 'ÚNICA').toUpperCase() === String(originTeam?.line || 'ÚNICA').toUpperCase()
+          String(t.line || 'ÚNICA').toUpperCase() === originLine
       );
       const exactMatch = sameLineTeams.find((t) => t.category === suggestedCat);
       return {
         suggestedCat,
+        allowedCategories,
+        clubLines,
+        originLine,
         matchingTeam: exactMatch || null,
         sameLineTeams
       };
@@ -1378,16 +1395,18 @@
 
       const sourcePlayers = getTeamPlayers(sourceTeam.id);
       const createdOrTargetTeams = new Map();
+      const defaultLine = String(sourceTeam.line || 'ÚNICA').toUpperCase();
 
-      const getOrCreateDestinationTeam = (categoryName) => {
-        const key = `${categoryName}__${targetYear}`;
+      const getOrCreateDestinationTeam = (categoryName, lineName = defaultLine) => {
+        const cleanLine = String(lineName || defaultLine || 'ÚNICA').toUpperCase();
+        const key = `${categoryName}__${cleanLine}__${targetYear}`;
         if (createdOrTargetTeams.has(key)) return createdOrTargetTeams.get(key);
 
         let dest = (appState.teams || []).find(
           (t) =>
             Number(t.season) === Number(targetYear) &&
             t.category === categoryName &&
-            String(t.line || 'ÚNICA').toUpperCase() === String(sourceTeam.line || 'ÚNICA').toUpperCase()
+            String(t.line || 'ÚNICA').toUpperCase() === cleanLine
         );
 
         if (!dest) {
@@ -1395,7 +1414,7 @@
             id: uid('tm'),
             name: customName || sourceTeam.name,
             category: categoryName,
-            line: sourceTeam.line || 'ÚNICA',
+            line: cleanLine,
             season: targetYear
           };
           appState.teams.push(dest);
@@ -1419,14 +1438,21 @@
           return;
         }
 
-        let targetCategory = defaultTargetCat;
-        if (decision === 'SUGGESTED') {
-          targetCategory = suggestCategoryForPlayer(player, sourceTeam, targetYear).suggestedCat;
-        } else if (decision && decision !== 'SUGGESTED') {
-          targetCategory = decision;
+        const sug = suggestCategoryForPlayer(player, sourceTeam, targetYear);
+        let targetCategory = sug.suggestedCat || defaultTargetCat;
+        let targetLine = sug.originLine;
+
+        if (decision && decision !== 'SUGGESTED') {
+          const [parsedCat, parsedLine] = String(decision).split('::');
+          if (parsedCat && sug.allowedCategories.includes(parsedCat)) {
+            targetCategory = parsedCat;
+          }
+          if (parsedLine) {
+            targetLine = parsedLine;
+          }
         }
 
-        const destTeam = getOrCreateDestinationTeam(targetCategory);
+        const destTeam = getOrCreateDestinationTeam(targetCategory, targetLine);
         player.teamIds = Array.from(new Set([...(player.teamIds || []), destTeam.id]));
         player.line = destTeam.line || player.line || 'ÚNICA';
         promotedCount++;
@@ -2723,15 +2749,19 @@
       } else if (activeEquiposSubmenu === 'pase') {
         const teams = getVisibleTeams();
         const passSource = getTeamById(appState.activeTeamId) || teams[0] || null;
-        const targetYear = new Date().getFullYear() + 1;
+        const targetYear = (Number(passSource?.season) || new Date().getFullYear()) + 1;
         const sourcePlayers = passSource ? getTeamPlayers(passSource.id) : [];
+        const originCatIdx = CATEGORIES.indexOf(passSource?.category || 'Sub-14');
+        const defaultPassCategories = originCatIdx >= 0
+          ? CATEGORIES.slice(Math.min(originCatIdx + 1, CATEGORIES.length - 1))
+          : CATEGORIES;
 
         submenuBody = `
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
             ${subHeader('3 • Pase de temporada')}
 
             <p class="text-xs text-slate-400">
-              Promové jugadores a la nueva temporada conservando su ID histórico. Podés asignar un jugador a más de un plantel dentro de su misma tira, o marcarlo para dejar el club.
+              Promové jugadores a la nueva temporada conservando su ID histórico. Las opciones de cada jugador se ajustan automáticamente a su edad en el año destino (su categoría correspondiente en distintas tiras, categorías superiores o dejar el club).
             </p>
 
             <form onsubmit="executeSeasonPass(event)" class="space-y-4">
@@ -2757,7 +2787,7 @@
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría por Defecto</label>
                   <select id="pass-default-category" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                    ${CATEGORIES.map((cat) => `<option value="${cat}">${cat}</option>`).join('')}
+                    ${defaultPassCategories.map((cat) => `<option value="${cat}">${cat}</option>`).join('')}
                   </select>
                 </div>
 
@@ -2770,27 +2800,35 @@
               </div>
 
               <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-2.5">
-                <div class="text-xs font-extrabold text-sky-300">Sugerencia por jugador (según fecha de nacimiento y tira)</div>
+                <div class="text-xs font-extrabold text-sky-300">Sugerencia por jugador (ajustada por edad y tira en ${targetYear})</div>
                 ${
                   sourcePlayers.length
                     ? sourcePlayers
                         .map((pl) => {
                           const sug = suggestCategoryForPlayer(pl, passSource, targetYear);
-                          const sameLineOptions = sug.sameLineTeams.map((t) => t.category);
-                          const catOptions = Array.from(new Set([sug.suggestedCat, ...sameLineOptions, ...CATEGORIES]));
+                          const playerOptionItems = [];
+                          sug.allowedCategories.forEach((cat) => {
+                            sug.clubLines.forEach((ln) => {
+                              if (cat === sug.suggestedCat && ln === sug.originLine) return;
+                              playerOptionItems.push({
+                                value: `${cat}::${ln}`,
+                                label: `Pasar a ${cat} (${ln})`
+                              });
+                            });
+                          });
                           return `
                             <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2 text-xs">
                               <div>
                                 <span class="font-bold text-white">#${esc(pl.number || '-')} ${esc(pl.name)}</span>
                                 <span class="text-slate-400 ml-2">Nac: ${esc(pl.birthDate || 'sin fecha')}</span>
                                 <span class="ml-2 rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[11px] font-bold">
-                                  Sugerido: ${esc(sug.suggestedCat)} (${esc(passSource?.line || 'ÚNICA')})
+                                  Sugerido: ${esc(sug.suggestedCat)} (${esc(sug.originLine)})
                                 </span>
                               </div>
                               <select id="pass-decision-${esc(pl.id)}" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
-                                <option value="SUGGESTED">Pasar a sugerido (${esc(sug.suggestedCat)})</option>
-                                ${catOptions
-                                  .map((c) => `<option value="${esc(c)}">Pasar a ${esc(c)}</option>`)
+                                <option value="SUGGESTED">Pasar a sugerido (${esc(sug.suggestedCat)} ${esc(sug.originLine)})</option>
+                                ${playerOptionItems
+                                  .map((opt) => `<option value="${esc(opt.value)}">${esc(opt.label)}</option>`)
                                   .join('')}
                                 <option value="LEAVE_CLUB">❌ Dejar el club</option>
                               </select>
