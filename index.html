@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.10" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.10)</title>
+  <meta name="app-version" content="v1.10.12" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.12)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.10';
+    const APP_VERSION = 'v1.10.12';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -482,6 +482,22 @@
     function getTeamPlayers(teamId) {
       if (!teamId || !appState) return [];
       return (appState.playersDb || []).filter((p) => Array.isArray(p.teamIds) && p.teamIds.includes(teamId));
+    }
+
+    function getPlayerNumberForTeam(player, teamId = null) {
+      if (!player) return '';
+      if (teamId && player.numbersByTeam && typeof player.numbersByTeam === 'object') {
+        const specific = String(player.numbersByTeam[teamId] ?? '').trim();
+        if (specific) return specific;
+      }
+      return String(player.number ?? '').trim();
+    }
+
+    function formatPlayerPositions(player) {
+      if (!player) return 'PUNTA';
+      const primary = player.position || 'PUNTA';
+      const secondary = String(player.secondaryPosition || '').trim();
+      return secondary && secondary !== primary ? `${primary} / ${secondary}` : primary;
     }
 
     function getVisibleTeams() {
@@ -961,22 +977,21 @@
           tm.line = line;
           tm.season = season;
           logAudit('EDIT_TEAM', `Editó plantel ${formatTeamLabel(tm)}`);
-          setBanner('Datos del plantel actualizados. Podés seguir editando sus integrantes abajo.', 'success');
+          setBanner(`Equipo "${formatTeamLabel(tm)}" actualizado.`, 'success');
         }
       } else {
-        const created = {
+        const newTeam = {
           id: uid('tm'),
           name,
           category,
           line,
           season
         };
-        appState.teams.push(created);
-        appState.activeTeamId = created.id;
-        appState.preMatch.teamId = created.id;
-        editingTeamId = created.id;
-        logAudit('ADD_TEAM', `Creó plantel ${formatTeamLabel(created)}`);
-        setBanner(`Plantel "${formatTeamLabel(created)}" creado. Ahora podés cargar sus integrantes abajo.`, 'success');
+        appState.teams.push(newTeam);
+        editingTeamId = newTeam.id;
+        appState.activeTeamId = newTeam.id;
+        logAudit('ADD_TEAM', `Creó plantel ${formatTeamLabel(newTeam)}`);
+        setBanner(`Equipo "${formatTeamLabel(newTeam)}" creado. Ya podés cargar sus integrantes.`, 'success');
       }
 
       persistAll();
@@ -988,14 +1003,24 @@
       renderApp();
     }
 
-    function updateTeamMemberInline(playerId) {
+    function updateTeamMemberInline(playerId, teamId = null) {
       const p = getPlayerById(playerId);
       if (!p) return;
       const numVal = (document.getElementById(`member-num-${playerId}`)?.value || '').trim();
       const posVal = document.getElementById(`member-pos-${playerId}`)?.value || p.position || 'PUNTA';
       const nameVal = (document.getElementById(`member-name-${playerId}`)?.value || '').trim();
       if (nameVal) p.name = nameVal;
-      p.number = numVal;
+      if (teamId) {
+        p.numbersByTeam = p.numbersByTeam && typeof p.numbersByTeam === 'object' ? { ...p.numbersByTeam } : {};
+        if (numVal) {
+          p.numbersByTeam[teamId] = numVal;
+        } else {
+          delete p.numbersByTeam[teamId];
+        }
+        if (!p.number && numVal) p.number = numVal;
+      } else {
+        p.number = numVal;
+      }
       p.position = posVal;
       logAudit('EDIT_TEAM_MEMBER', `Actualizó integrante ${p.name}`);
       persistAll();
@@ -1015,6 +1040,8 @@
       const nameVal = (document.getElementById('profile-player-name')?.value || '').trim();
       const numberVal = (document.getElementById('profile-player-number')?.value || '').trim();
       const posVal = document.getElementById('profile-player-pos')?.value || p.position || 'PUNTA';
+      const secPosRaw = document.getElementById('profile-player-sec-pos')?.value || '';
+      const secPosVal = secPosRaw && secPosRaw !== posVal ? secPosRaw : '';
       const birthVal = normalizeBirthDateInput(document.getElementById('profile-player-birthdate')?.value || '');
 
       if (!nameVal) {
@@ -1024,9 +1051,24 @@
       p.name = nameVal;
       p.number = numberVal;
       p.position = posVal;
+      p.secondaryPosition = secPosVal;
       p.birthDate = birthVal;
+
+      // Guardar dorsales específicos por cada categoría / equipo asignado
+      const nextNumbersByTeam = {};
+      (p.teamIds || []).forEach((tid) => {
+        const teamNumInput = document.getElementById(`profile-team-num-${tid}`);
+        const val = (teamNumInput?.value || '').trim();
+        if (val) {
+          nextNumbersByTeam[tid] = val;
+        }
+      });
+      p.numbersByTeam = nextNumbersByTeam;
+
       logAudit('UPDATE_PLAYER_PROFILE', `Editó perfil de ${p.name}`);
       persistAll();
+      selectedProfilePlayerId = null;
+      activeEquiposSubmenu = 'jugadores';
       setBanner(`Perfil de "${p.name}" guardado.`, 'success');
       renderApp();
     }
@@ -3010,11 +3052,13 @@
                         ${
                           managedMembers.length
                             ? managedMembers
-                                .map(
-                                  (m) => `
+                                .map((m) => {
+                                  const teamNum = getPlayerNumberForTeam(m, managedTeam.id);
+                                  return `
                                   <tr>
                                     <td class="py-2 px-3">
-                                      <input id="member-num-${esc(m.id)}" type="text" value="${esc(m.number || '')}"
+                                      <input id="member-num-${esc(m.id)}" type="text" value="${esc(teamNum)}"
+                                        title="Dorsal específico para ${esc(formatTeamLabel(managedTeam))}"
                                         class="w-16 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-xs font-bold text-emerald-400" />
                                     </td>
                                     <td class="py-2 px-3">
@@ -3028,7 +3072,7 @@
                                       </select>
                                     </td>
                                     <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
-                                      <button type="button" onclick="updateTeamMemberInline('${esc(m.id)}')"
+                                      <button type="button" onclick="updateTeamMemberInline('${esc(m.id)}', '${esc(managedTeam.id)}')"
                                         class="rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-1 text-[11px]">
                                         Guardar
                                       </button>
@@ -3042,8 +3086,8 @@
                                       </button>
                                     </td>
                                   </tr>
-                                `
-                                )
+                                `;
+                                })
                                 .join('')
                             : `<tr><td colspan="4" class="py-5 text-center text-slate-400">Este equipo todavía no tiene integrantes cargados.</td></tr>`
                         }
@@ -3080,28 +3124,23 @@
                   <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Perfil Individual de Jugador</div>
                   <h3 class="text-xl font-black text-white">#${esc(profilePlayer.number || '-')} ${esc(profilePlayer.name)}</h3>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex items-center gap-2">
                   <button type="button" onclick="selectedProfilePlayerId=null; renderApp();"
                     class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
                     ← Volver a DB de Jugadores
                   </button>
                   <button type="button" onclick="goToMainMenu()"
-                    class="rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                    🏠 Menú principal
+                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
+                    🏠 Menú Principal
                   </button>
                 </div>
               </div>
 
-              <!-- Edición de Ficha Individual -->
-              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-5 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h4 class="text-sm font-black text-white">✏️ Datos del Jugador</h4>
-                  <span class="text-[11px] text-slate-400">Roadmap: próximamente se incorporarán datos físicos, médicos y contacto.</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <!-- Edición de Datos del Perfil -->
+              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                   <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Dorsal #</label>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Dorsal Base #</label>
                     <input id="profile-player-number" type="text" value="${esc(profilePlayer.number || '')}"
                       class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   </div>
@@ -3111,10 +3150,18 @@
                       class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   </div>
                   <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Posición</label>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Posición Principal</label>
                     <select id="profile-player-pos"
                       class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                       ${POSITIONS.map((pos) => `<option value="${pos}" ${(profilePlayer.position || 'PUNTA') === pos ? 'selected' : ''}>${pos}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Posición Secundaria</label>
+                    <select id="profile-player-sec-pos"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <option value="">-- Sin posición secundaria --</option>
+                      ${POSITIONS.map((pos) => `<option value="${pos}" ${(profilePlayer.secondaryPosition || '') === pos ? 'selected' : ''}>${pos}</option>`).join('')}
                     </select>
                   </div>
                   <div>
@@ -3124,20 +3171,33 @@
                   </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <div class="text-xs text-slate-400">
-                    Equipos asignados:
-                    ${
-                      assignedTeams.length
-                        ? assignedTeams
-                            .map(
-                              (t) =>
-                                `<span class="inline-block rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 px-2.5 py-0.5 text-[11px] font-bold ml-1">${esc(formatTeamLabel(t))}</span>`
-                            )
-                            .join('')
-                        : '<span class="italic text-slate-500 ml-1">Sin equipos asignados</span>'
-                    }
-                  </div>
+                <!-- Dorsales específicos por Categoría / Equipo asignado -->
+                <div class="rounded-xl bg-slate-900/85 border border-slate-800 p-3.5 space-y-2.5">
+                  <div class="text-xs font-extrabold text-sky-300">👕 Dorsales por Categoría / Equipo Asignado</div>
+                  ${
+                    assignedTeams.length
+                      ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          ${assignedTeams
+                            .map((t) => {
+                              const specificNum =
+                                profilePlayer.numbersByTeam && profilePlayer.numbersByTeam[t.id] !== undefined
+                                  ? profilePlayer.numbersByTeam[t.id]
+                                  : profilePlayer.number || '';
+                              return `
+                                <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs">
+                                  <span class="font-bold text-slate-200 truncate" title="${esc(formatTeamLabel(t))}">${esc(formatTeamLabel(t))}</span>
+                                  <input id="profile-team-num-${esc(t.id)}" type="text" value="${esc(specificNum)}" placeholder="#"
+                                    class="w-16 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-extrabold text-emerald-400 text-center" />
+                                </div>
+                              `;
+                            })
+                            .join('')}
+                        </div>`
+                      : '<div class="text-xs italic text-slate-500">Sin equipos asignados todavía.</div>'
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
                   <button type="button" onclick="savePlayerProfile('${esc(profilePlayer.id)}')"
                     class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2 text-xs">
                     💾 Guardar Cambios del Perfil
@@ -3199,17 +3259,24 @@
             }
             const matchPos =
               dbFilterPosition === 'ALL' ||
-              String(p.position || '').toUpperCase() === String(dbFilterPosition).toUpperCase();
+              String(p.position || '').toUpperCase() === String(dbFilterPosition).toUpperCase() ||
+              String(p.secondaryPosition || '').toUpperCase() === String(dbFilterPosition).toUpperCase();
             const playerTeams = (p.teamIds || []).map((tid) => getTeamById(tid)).filter(Boolean);
             const matchTeam =
               dbFilterTeam === 'ALL' || (p.teamIds || []).includes(dbFilterTeam);
             const matchSeason =
               dbFilterSeason === 'ALL' ||
               playerTeams.some((t) => String(t.season || '') === String(dbFilterSeason));
+            const allNumbersText = [
+              p.number,
+              ...(p.numbersByTeam ? Object.values(p.numbersByTeam) : [])
+            ]
+              .filter(Boolean)
+              .join(' ');
             const matchQuery =
               !dbSearchQuery ||
               String(p.name || '').toLowerCase().includes(dbSearchQuery.toLowerCase()) ||
-              String(p.number || '').includes(dbSearchQuery);
+              allNumbersText.includes(dbSearchQuery);
             return matchPos && matchTeam && matchSeason && matchQuery;
           });
 
@@ -3393,9 +3460,13 @@
                               const assignedTeams = (p.teamIds || [])
                                 .map((tid) => getTeamById(tid))
                                 .filter(Boolean);
+                              const displayNumber =
+                                dbFilterTeam !== 'ALL'
+                                  ? getPlayerNumberForTeam(p, dbFilterTeam)
+                                  : p.number || '-';
                               return `
                                 <tr class="hover:bg-slate-950/60 ${isDup ? 'bg-amber-950/15' : ''}">
-                                  <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(p.number || '-')}</td>
+                                  <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(displayNumber || '-')}</td>
                                   <td class="py-2.5 px-3 font-bold text-white">
                                     <button type="button" onclick="openPlayerProfile('${esc(p.id)}')" class="hover:text-sky-300 text-left">
                                       ${esc(p.name)}
@@ -3406,16 +3477,23 @@
                                         : ''
                                     }
                                   </td>
-                                  <td class="py-2.5 px-3 text-slate-300">${esc(p.position || 'PUNTA')}</td>
+                                  <td class="py-2.5 px-3 text-slate-300">
+                                    <span>${esc(p.position || 'PUNTA')}</span>
+                                    ${
+                                      p.secondaryPosition && p.secondaryPosition !== p.position
+                                        ? `<span class="ml-1.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-200 px-2 py-0.5 text-[10px] font-bold">2ª: ${esc(p.secondaryPosition)}</span>`
+                                        : ''
+                                    }
+                                  </td>
                                   <td class="py-2.5 px-3 text-slate-400">${esc(p.birthDate || '—')}</td>
                                   <td class="py-2.5 px-3">
                                     ${
                                       assignedTeams.length
                                         ? assignedTeams
-                                            .map(
-                                              (t) =>
-                                                `<span class="inline-block rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 px-2.5 py-0.5 text-[11px] font-bold mr-1 mb-1">${esc(formatTeamLabel(t))}</span>`
-                                            )
+                                            .map((t) => {
+                                              const tNum = getPlayerNumberForTeam(p, t.id);
+                                              return `<span class="inline-block rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 px-2.5 py-0.5 text-[11px] font-bold mr-1 mb-1">${tNum ? `#${esc(tNum)} ` : ''}${esc(formatTeamLabel(t))}</span>`;
+                                            })
                                             .join('')
                                         : `<span class="text-slate-500 italic">Sin equipos asignados</span>`
                                     }
@@ -3620,8 +3698,10 @@
       const renderPlayerOptions = (selectedId) =>
         teamPlayers
           .map(
-            (p) =>
-              `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>#${esc(p.number || '-')} ${esc(p.name)} (${esc(p.position)})</option>`
+            (p) => {
+              const pNum = getPlayerNumberForTeam(p, selectedTeam?.id) || '-';
+              return `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
+            }
           )
           .join('');
 
@@ -3766,6 +3846,7 @@
 
       const zoneBox = (zKey, zLabel) => {
         const player = getPlayerById(lm.court?.[zKey]);
+        const playerNum = player ? (getPlayerNumberForTeam(player, lm.teamId) || '-') : '';
         const isServer = zKey === 'Z1' && lm.servingTeam === 'team';
         const isSelected = Boolean(player && activePlayer && player.id === activePlayer.id);
         return `
@@ -3785,8 +3866,8 @@
               </div>
             </div>
             <div class="mt-2">
-              <div class="text-sm font-black text-white">${player ? `#${esc(player.number)} ${esc(player.name)}` : 'Vacante'}</div>
-              <div class="text-[11px] text-slate-400">${player ? esc(player.position) : ''}</div>
+              <div class="text-sm font-black text-white">${player ? `#${esc(playerNum)} ${esc(player.name)}` : 'Vacante'}</div>
+              <div class="text-[11px] text-slate-400">${player ? esc(formatPlayerPositions(player)) : ''}</div>
             </div>
           </button>
         `;
