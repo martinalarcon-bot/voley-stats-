@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.12" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.12)</title>
+  <meta name="app-version" content="v1.10.13" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.13)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.12';
+    const APP_VERSION = 'v1.10.13';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -1032,6 +1032,115 @@
       selectedProfilePlayerId = playerId || null;
       activeEquiposSubmenu = 'jugadores';
       renderApp();
+    }
+
+    function getFilteredDbPlayers(duplicatePlayerIds = new Set()) {
+      const allDbPlayers = appState?.playersDb || [];
+      return allDbPlayers.filter((p) => {
+        if (dbShowDuplicatesOnly && !duplicatePlayerIds.has(p.id)) {
+          return false;
+        }
+        const matchPos =
+          dbFilterPosition === 'ALL' ||
+          String(p.position || '').toUpperCase() === String(dbFilterPosition).toUpperCase() ||
+          String(p.secondaryPosition || '').toUpperCase() === String(dbFilterPosition).toUpperCase();
+        const playerTeams = (p.teamIds || []).map((tid) => getTeamById(tid)).filter(Boolean);
+        const matchTeam =
+          dbFilterTeam === 'ALL' || (p.teamIds || []).includes(dbFilterTeam);
+        const matchSeason =
+          dbFilterSeason === 'ALL' ||
+          playerTeams.some((t) => String(t.season || '') === String(dbFilterSeason));
+        const allNumbersText = [
+          p.number,
+          ...(p.numbersByTeam ? Object.values(p.numbersByTeam) : [])
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const matchQuery =
+          !dbSearchQuery ||
+          String(p.name || '').toLowerCase().includes(dbSearchQuery.toLowerCase()) ||
+          allNumbersText.includes(dbSearchQuery);
+        return matchPos && matchTeam && matchSeason && matchQuery;
+      });
+    }
+
+    function renderDbPlayersRowsHtml(filteredPlayers = [], duplicatePlayerIds = new Set()) {
+      if (!filteredPlayers.length) {
+        return `<tr><td colspan="6" class="py-6 text-center text-slate-400">No se encontraron jugadores con los filtros aplicados.</td></tr>`;
+      }
+      return filteredPlayers
+        .map((p) => {
+          const isDup = duplicatePlayerIds.has(p.id);
+          const assignedTeams = (p.teamIds || [])
+            .map((tid) => getTeamById(tid))
+            .filter(Boolean);
+          const displayNumber =
+            dbFilterTeam !== 'ALL'
+              ? getPlayerNumberForTeam(p, dbFilterTeam)
+              : p.number || '-';
+          return `
+            <tr class="hover:bg-slate-950/60 ${isDup ? 'bg-amber-950/15' : ''}">
+              <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(displayNumber || '-')}</td>
+              <td class="py-2.5 px-3 font-bold text-white">
+                <button type="button" onclick="openPlayerProfile('${esc(p.id)}')" class="hover:text-sky-300 text-left">
+                  ${esc(p.name)}
+                </button>
+                ${
+                  isDup
+                    ? `<span class="ml-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 px-2 py-0.5 text-[10px] font-extrabold">Similar / Duplicado</span>`
+                    : ''
+                }
+              </td>
+              <td class="py-2.5 px-3 text-slate-300">
+                <span>${esc(p.position || 'PUNTA')}</span>
+                ${
+                  p.secondaryPosition && p.secondaryPosition !== p.position
+                    ? `<span class="ml-1.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-200 px-2 py-0.5 text-[10px] font-bold">2ª: ${esc(p.secondaryPosition)}</span>`
+                    : ''
+                }
+              </td>
+              <td class="py-2.5 px-3 text-slate-400">${esc(p.birthDate || '—')}</td>
+              <td class="py-2.5 px-3">
+                ${
+                  assignedTeams.length
+                    ? assignedTeams
+                        .map((t) => {
+                          const tNum = getPlayerNumberForTeam(p, t.id);
+                          return `<span class="inline-block rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 px-2.5 py-0.5 text-[11px] font-bold mr-1 mb-1">${tNum ? `#${esc(tNum)} ` : ''}${esc(formatTeamLabel(t))}</span>`;
+                        })
+                        .join('')
+                    : `<span class="text-slate-500 italic">Sin equipos asignados</span>`
+                }
+              </td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                <button type="button" onclick="openPlayerProfile('${esc(p.id)}')"
+                  class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1 text-[11px]">
+                  Ver Perfil
+                </button>
+                <button type="button" onclick="deleteDbPlayer('${esc(p.id)}')"
+                  class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                  Borrar
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function handleDbSearchInput(nextValue) {
+      dbSearchQuery = String(nextValue ?? '');
+      const tbody = document.getElementById('db-players-tbody');
+      if (!tbody) {
+        renderApp();
+        return;
+      }
+      const duplicateGroups = findDuplicatePlayerGroups(appState?.playersDb || []);
+      const duplicatePlayerIds = new Set(
+        duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
+      );
+      const filteredPlayers = getFilteredDbPlayers(duplicatePlayerIds);
+      tbody.innerHTML = renderDbPlayersRowsHtml(filteredPlayers, duplicatePlayerIds);
     }
 
     function savePlayerProfile(playerId) {
@@ -3252,33 +3361,7 @@
             duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
           );
           const ignoredPairsCount = (appState.ignoredDuplicatePairs || []).length;
-
-          const filteredPlayers = allDbPlayers.filter((p) => {
-            if (dbShowDuplicatesOnly && !duplicatePlayerIds.has(p.id)) {
-              return false;
-            }
-            const matchPos =
-              dbFilterPosition === 'ALL' ||
-              String(p.position || '').toUpperCase() === String(dbFilterPosition).toUpperCase() ||
-              String(p.secondaryPosition || '').toUpperCase() === String(dbFilterPosition).toUpperCase();
-            const playerTeams = (p.teamIds || []).map((tid) => getTeamById(tid)).filter(Boolean);
-            const matchTeam =
-              dbFilterTeam === 'ALL' || (p.teamIds || []).includes(dbFilterTeam);
-            const matchSeason =
-              dbFilterSeason === 'ALL' ||
-              playerTeams.some((t) => String(t.season || '') === String(dbFilterSeason));
-            const allNumbersText = [
-              p.number,
-              ...(p.numbersByTeam ? Object.values(p.numbersByTeam) : [])
-            ]
-              .filter(Boolean)
-              .join(' ');
-            const matchQuery =
-              !dbSearchQuery ||
-              String(p.name || '').toLowerCase().includes(dbSearchQuery.toLowerCase()) ||
-              allNumbersText.includes(dbSearchQuery);
-            return matchPos && matchTeam && matchSeason && matchQuery;
-          });
+          const filteredPlayers = getFilteredDbPlayers(duplicatePlayerIds);
 
           submenuBody = `
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
@@ -3432,7 +3515,7 @@
 
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar Jugador</label>
-                  <input type="text" value="${esc(dbSearchQuery)}" oninput="dbSearchQuery=this.value; renderApp();"
+                  <input id="db-search-input" type="text" value="${esc(dbSearchQuery)}" oninput="handleDbSearchInput(this.value)"
                     placeholder="Nombre o dorsal..."
                     class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                 </div>
@@ -3451,69 +3534,8 @@
                       <th class="py-2.5 px-3 text-right">Perfil</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-800/70">
-                    ${
-                      filteredPlayers.length
-                        ? filteredPlayers
-                            .map((p) => {
-                              const isDup = duplicatePlayerIds.has(p.id);
-                              const assignedTeams = (p.teamIds || [])
-                                .map((tid) => getTeamById(tid))
-                                .filter(Boolean);
-                              const displayNumber =
-                                dbFilterTeam !== 'ALL'
-                                  ? getPlayerNumberForTeam(p, dbFilterTeam)
-                                  : p.number || '-';
-                              return `
-                                <tr class="hover:bg-slate-950/60 ${isDup ? 'bg-amber-950/15' : ''}">
-                                  <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(displayNumber || '-')}</td>
-                                  <td class="py-2.5 px-3 font-bold text-white">
-                                    <button type="button" onclick="openPlayerProfile('${esc(p.id)}')" class="hover:text-sky-300 text-left">
-                                      ${esc(p.name)}
-                                    </button>
-                                    ${
-                                      isDup
-                                        ? `<span class="ml-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 px-2 py-0.5 text-[10px] font-extrabold">Similar / Duplicado</span>`
-                                        : ''
-                                    }
-                                  </td>
-                                  <td class="py-2.5 px-3 text-slate-300">
-                                    <span>${esc(p.position || 'PUNTA')}</span>
-                                    ${
-                                      p.secondaryPosition && p.secondaryPosition !== p.position
-                                        ? `<span class="ml-1.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-200 px-2 py-0.5 text-[10px] font-bold">2ª: ${esc(p.secondaryPosition)}</span>`
-                                        : ''
-                                    }
-                                  </td>
-                                  <td class="py-2.5 px-3 text-slate-400">${esc(p.birthDate || '—')}</td>
-                                  <td class="py-2.5 px-3">
-                                    ${
-                                      assignedTeams.length
-                                        ? assignedTeams
-                                            .map((t) => {
-                                              const tNum = getPlayerNumberForTeam(p, t.id);
-                                              return `<span class="inline-block rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 px-2.5 py-0.5 text-[11px] font-bold mr-1 mb-1">${tNum ? `#${esc(tNum)} ` : ''}${esc(formatTeamLabel(t))}</span>`;
-                                            })
-                                            .join('')
-                                        : `<span class="text-slate-500 italic">Sin equipos asignados</span>`
-                                    }
-                                  </td>
-                                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                                    <button type="button" onclick="openPlayerProfile('${esc(p.id)}')"
-                                      class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1 text-[11px]">
-                                      Ver Perfil
-                                    </button>
-                                    <button type="button" onclick="deleteDbPlayer('${esc(p.id)}')"
-                                      class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                                      Borrar
-                                    </button>
-                                  </td>
-                                </tr>
-                              `;
-                            })
-                            .join('')
-                        : `<tr><td colspan="6" class="py-6 text-center text-slate-400">No se encontraron jugadores con los filtros aplicados.</td></tr>`
-                    }
+                  <tbody id="db-players-tbody" class="divide-y divide-slate-800/70">
+                    ${renderDbPlayersRowsHtml(filteredPlayers, duplicatePlayerIds)}
                   </tbody>
                 </table>
               </div>
