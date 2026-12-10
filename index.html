@@ -85,6 +85,7 @@
     let selectedCourtRotationZone = null;
     let pendingFinishMatchModal = false;
     let selectedLibraryMatchIds = [];
+    let showMvpScoringHelp = false;
     let viewportPreviewMode = 'desktop';
     let auditFilterCategory = 'ALL';
     let auditFilterActor = 'ALL';
@@ -4778,11 +4779,65 @@
               <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento y MVP</h2>
               <p class="text-xs text-slate-400">Estadísticas acumuladas por jugador y MVP del rendimiento registrado.</p>
             </div>
-            <button type="button" onclick="goToMainMenu()"
-              class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Volver al menú principal
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
+                class="rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
+                  showMvpScoringHelp
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-300'
+                }">
+                ${showMvpScoringHelp ? '✕ Ocultar tabla MVP' : '❓ Tabla de puntos MVP'}
+              </button>
+              <button type="button" onclick="goToMainMenu()"
+                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                🏠 Volver al menú principal
+              </button>
+            </div>
           </div>
+
+          ${
+            showMvpScoringHelp
+              ? `<div class="rounded-3xl bg-slate-900/95 border border-amber-400/40 p-5 space-y-4 shadow-xl">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                      <div class="text-xs font-black uppercase tracking-wider text-amber-300">📖 Ayuda — Tabla de Puntos para el Cálculo del MVP</div>
+                      <p class="text-xs text-slate-300 mt-0.5">
+                        El <strong class="text-white">Índice MVP</strong> se calcula sumando los aportes positivos y restando los errores no forzados, redondeado a un decimal:
+                      </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-[11px] font-mono text-emerald-300">
+                      Índice = (Puntos × 2) + (Rec PP × 0.5) + (Asistencias × 0.5) − (Errores × 1.25)
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div class="rounded-2xl bg-slate-950/90 border border-emerald-500/30 p-3.5 space-y-1">
+                      <div class="text-[11px] font-extrabold uppercase text-emerald-300">Puntos Totales</div>
+                      <div class="text-lg font-black text-white">+2.0 <span class="text-xs font-semibold text-slate-400">por punto</span></div>
+                      <p class="text-[11px] text-slate-400">Incluye aces, ataques ganadores y bloqueos punto.</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950/90 border border-sky-500/30 p-3.5 space-y-1">
+                      <div class="text-[11px] font-extrabold uppercase text-sky-300">Recepción Perfecta (PP)</div>
+                      <div class="text-lg font-black text-white">+0.5 <span class="text-xs font-semibold text-slate-400">por rec PP</span></div>
+                      <p class="text-[11px] text-slate-400">Premia las recepciones que habilitan armado perfecto.</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950/90 border border-violet-500/30 p-3.5 space-y-1">
+                      <div class="text-[11px] font-extrabold uppercase text-violet-300">Asistencias</div>
+                      <div class="text-lg font-black text-white">+0.5 <span class="text-xs font-semibold text-slate-400">por asistencia</span></div>
+                      <p class="text-[11px] text-slate-400">Suma cuando el armado derivado termina en ataque punto.</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950/90 border border-rose-500/30 p-3.5 space-y-1">
+                      <div class="text-[11px] font-extrabold uppercase text-rose-300">Errores Totales</div>
+                      <div class="text-lg font-black text-rose-300">−1.25 <span class="text-xs font-semibold text-slate-400">por error</span></div>
+                      <p class="text-[11px] text-slate-400">Descuenta errores de saque, recepción, ataque y armado.</p>
+                    </div>
+                  </div>
+                </div>`
+              : ''
+          }
 
           ${
             mvp
