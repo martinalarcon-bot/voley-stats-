@@ -1141,7 +1141,26 @@
         const row = Array.isArray(rows) ? rows[0] : null;
         if (!row) return;
 
+        let mergedResetRequests = Array.isArray(appState?.passwordResetRequests)
+          ? [...appState.passwordResetRequests]
+          : [];
+
         if (row.state_json && typeof row.state_json === 'object' && Object.keys(row.state_json).length > 0) {
+          const remoteResets = Array.isArray(row.state_json.passwordResetRequests)
+            ? row.state_json.passwordResetRequests
+            : [];
+          const resetById = new Map();
+          [...remoteResets, ...mergedResetRequests].forEach((reqItem) => {
+            if (!reqItem || !reqItem.id) return;
+            const existing = resetById.get(reqItem.id);
+            if (!existing || reqItem.status === 'resolved' || existing.status !== 'resolved') {
+              resetById.set(reqItem.id, { ...existing, ...reqItem });
+            }
+          });
+          mergedResetRequests = Array.from(resetById.values()).sort(
+            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          );
+
           const hasLocalTeams = (appState?.teams?.length || 0) > 0;
           const remoteHasTeams = (row.state_json.teams?.length || 0) > 0;
           if (!hasLocalTeams || remoteHasTeams) {
@@ -1156,6 +1175,7 @@
             appState = {
               ...buildDefaultSeed(),
               ...row.state_json,
+              passwordResetRequests: mergedResetRequests,
               liveMatchByUser: {
                 ...remoteLiveByUser,
                 ...localLiveByUser
@@ -1163,6 +1183,8 @@
               activeTab: appState.activeTab || row.state_json.activeTab || 'inicio'
             };
             syncActiveLiveMatchPointer();
+          } else if (appState) {
+            appState.passwordResetRequests = mergedResetRequests;
           }
         }
         if (Array.isArray(row.users_json) && row.users_json.length > 0) {
@@ -1276,6 +1298,9 @@
       });
       logAudit('RESET_REQUEST', `Solicitud de reseteo para ${reqUser}`);
       persistAll();
+      if (supabaseConfig.url && supabaseConfig.anonKey) {
+        pushToSupabaseSilently(true);
+      }
       showForgotPasswordForm = false;
       setBanner('Solicitud enviada al Administrador. Podrás ingresar una vez que blanquee tu clave.', 'success');
       renderApp();
