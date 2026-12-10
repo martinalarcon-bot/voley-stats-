@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.13" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.13)</title>
+  <meta name="app-version" content="v1.10.16" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.16)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.13';
+    const APP_VERSION = 'v1.10.16';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -83,12 +83,16 @@
     let lastPushTimestamp = 0;
     let selectedLivePlayerId = null;
     let viewportPreviewMode = 'desktop'; // 'desktop' | 'tablet_land' | 'tablet' | 'mobile'
+    let auditFilterCategory = 'ALL';
+    let auditFilterActor = 'ALL';
+    let auditFilterAction = 'ALL';
+    let auditFilterSearch = '';
 
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    function esc(str) {
+    function esc(str = '') {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -100,29 +104,52 @@
     function setBanner(message, type = 'info') {
       statusBanner = { message, type };
       const el = document.getElementById('status-banner');
-      if (el) {
-        el.innerHTML = renderBannerHtml();
-      }
+      if (el) el.innerHTML = renderBannerHtml();
     }
 
     function renderBannerHtml() {
-      if (!statusBanner || !statusBanner.message) return '';
+      if (!statusBanner?.message) return '';
       const palette = {
-        success: 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200',
-        error: 'bg-rose-950/80 border-rose-500/40 text-rose-200',
-        warning: 'bg-amber-950/80 border-amber-500/40 text-amber-200',
-        info: 'bg-sky-950/80 border-sky-500/40 text-sky-200'
+        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/40 text-rose-200',
+        info: 'bg-sky-950/90 border-sky-500/40 text-sky-200'
       };
       const cls = palette[statusBanner.type] || palette.info;
-
       return `
         <div class="max-w-7xl mx-auto px-4 pt-3">
-          <div class="rounded-2xl border ${cls} px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
+          <div class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs font-medium ${cls}">
             <span>${esc(statusBanner.message)}</span>
-            <button type="button" onclick="setBanner('', 'info')" class="text-xs opacity-75 hover:opacity-100 font-bold">✕</button>
+            <button type="button" onclick="statusBanner={message:'',type:'info'};renderApp();" class="opacity-70 hover:opacity-100 font-bold">✕</button>
           </div>
         </div>
       `;
+    }
+
+    function classifyAuditCategory(action = '') {
+      const act = String(action || '').toUpperCase();
+      if (act.includes('LOGIN') || act.includes('LOGOUT') || act.includes('RESET_REQUEST') || act.includes('RESET_PASSWORD')) {
+        return 'ACCESO';
+      }
+      if (
+        act.includes('ADD_') ||
+        act.includes('EDIT_') ||
+        act.includes('DELETE_') ||
+        act.includes('RENAME_') ||
+        act.includes('UPDATE_') ||
+        act.includes('ASSIGN_') ||
+        act.includes('UNASSIGN_') ||
+        act.includes('BULK_IMPORT') ||
+        act.includes('MERGE_') ||
+        act.includes('IGNORE_') ||
+        act.includes('SEASON_PASS')
+      ) {
+        return 'ABM';
+      }
+      if (act.includes('MATCH') || act.includes('LIVE') || act.includes('SET')) {
+        return 'PARTIDO';
+      }
+      return 'SISTEMA';
     }
 
     function logAudit(action, detail = '') {
@@ -132,11 +159,121 @@
         id: uid('aud'),
         at: new Date().toISOString(),
         actor: currentSession?.username || 'sistema',
+        role: currentSession?.role || 'sistema',
+        category: classifyAuditCategory(action),
         action,
         detail
       });
-      if (appState.auditLog.length > 120) {
-        appState.auditLog.length = 120;
+      if (appState.auditLog.length > 300) {
+        appState.auditLog.length = 300;
+      }
+    }
+
+    function clearAuditLogByAdmin() {
+      if (currentSession?.role !== 'admin' || !appState) return;
+      appState.auditLog = [];
+      logAudit('CLEAR_AUDIT_LOG', 'El administrador limpió el historial anterior de auditoría');
+      persistAll();
+      setBanner('Historial de auditoría reiniciado.', 'info');
+      renderApp();
+    }
+
+    function exportAuditCsv() {
+      if (currentSession?.role !== 'admin' || !appState) return;
+      const entries = getFilteredAuditEntries();
+      const headers = ['Fecha_Hora', 'Categoria', 'Usuario', 'Rol', 'Accion', 'Detalle'];
+      const rows = entries.map((e) => {
+        const dt = e.at ? new Date(e.at).toLocaleString('es-AR') : '';
+        const cat = e.category || classifyAuditCategory(e.action);
+        return [
+          `"${dt}"`,
+          `"${cat}"`,
+          `"${String(e.actor || '').replace(/"/g, '""')}"`,
+          `"${String(e.role || '').replace(/"/g, '""')}"`,
+          `"${String(e.action || '').replace(/"/g, '""')}"`,
+          `"${String(e.detail || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `auditoria_voley_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function getFilteredAuditEntries() {
+      const rawLogs = Array.isArray(appState?.auditLog) ? appState.auditLog : [];
+      const q = String(auditFilterSearch || '').trim().toLowerCase();
+      return rawLogs.filter((item) => {
+        const cat = item.category || classifyAuditCategory(item.action);
+        const matchCat = auditFilterCategory === 'ALL' || cat === auditFilterCategory;
+        const matchActor = auditFilterActor === 'ALL' || String(item.actor || '') === auditFilterActor;
+        const matchAction = auditFilterAction === 'ALL' || String(item.action || '') === auditFilterAction;
+        const matchSearch =
+          !q ||
+          String(item.actor || '').toLowerCase().includes(q) ||
+          String(item.action || '').toLowerCase().includes(q) ||
+          String(item.detail || '').toLowerCase().includes(q);
+        return matchCat && matchActor && matchAction && matchSearch;
+      });
+    }
+
+    function renderAuditRowsHtml(entries = []) {
+      if (!entries.length) {
+        return `<tr><td colspan="5" class="py-6 text-center text-slate-400">No hay eventos de auditoría que coincidan con los filtros seleccionados.</td></tr>`;
+      }
+      const badgeStyles = {
+        ACCESO: 'bg-sky-500/15 border-sky-400/40 text-sky-200',
+        ABM: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200',
+        PARTIDO: 'bg-amber-500/15 border-amber-400/40 text-amber-200',
+        SISTEMA: 'bg-violet-500/15 border-violet-400/40 text-violet-200'
+      };
+      return entries
+        .map((ev) => {
+          const cat = ev.category || classifyAuditCategory(ev.action);
+          const badge = badgeStyles[cat] || badgeStyles.SISTEMA;
+          const formattedDate = ev.at
+            ? new Date(ev.at).toLocaleString('es-AR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+              })
+            : '—';
+          return `
+            <tr class="hover:bg-slate-950/70">
+              <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono text-[11px]">${esc(formattedDate)}</td>
+              <td class="py-2.5 px-3">
+                <span class="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${badge}">
+                  ${esc(cat)}
+                </span>
+              </td>
+              <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap">${esc(ev.actor || 'sistema')}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px] text-amber-200 whitespace-nowrap">${esc(ev.action || '')}</td>
+              <td class="py-2.5 px-3 text-slate-300">${esc(ev.detail || '—')}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function handleAuditSearchInput(nextValue) {
+      auditFilterSearch = String(nextValue ?? '');
+      const tbody = document.getElementById('admin-audit-tbody');
+      const countEl = document.getElementById('admin-audit-count');
+      if (!tbody) {
+        renderApp();
+        return;
+      }
+      const filtered = getFilteredAuditEntries();
+      tbody.innerHTML = renderAuditRowsHtml(filtered);
+      if (countEl) {
+        countEl.textContent = `${filtered.length} registro${filtered.length === 1 ? '' : 's'}`;
       }
     }
 
@@ -1822,7 +1959,8 @@
         const decision = decisionEl ? decisionEl.value : 'SUGGESTED';
 
         if (decision === 'LEAVE_CLUB') {
-          player.teamIds = (player.teamIds || []).filter((id) => id !== sourceTeam.id);
+          // Conserva su pertenencia histórica en el plantel de origen y sus estadísticas,
+          // pero no se asigna a ningún plantel de la temporada destino.
           leftClubCount++;
           return;
         }
@@ -1855,11 +1993,11 @@
 
       logAudit(
         'SEASON_PASS',
-        `Pase de ${formatTeamLabel(sourceTeam)} a ${targetYear}: ${promotedCount} promovidos, ${leftClubCount} dejaron el club`
+        `Pase de ${formatTeamLabel(sourceTeam)} a ${targetYear}: ${promotedCount} promovidos, ${leftClubCount} no continúan en ${targetYear}`
       );
       persistAll();
       setBanner(
-        `Pase de temporada ${targetYear} completado: ${promotedCount} jugadores promovidos conservando su ID histórico y ${leftClubCount} marcados como "Dejar el club".`,
+        `Pase de temporada ${targetYear} completado: ${promotedCount} jugadores promovidos conservando su ID histórico y ${leftClubCount} sin plantel en ${targetYear} (conservando historial).`,
         'success'
       );
       renderApp();
@@ -4629,6 +4767,131 @@
               </button>
             </div>
           </div>
+
+          <!-- Submódulo Auditoría: Accesos, ABM y Sucesos del Sistema -->
+          ${(() => {
+            const allAudit = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+            const filteredAudit = getFilteredAuditEntries();
+            const uniqueActors = Array.from(new Set(allAudit.map((e) => String(e.actor || '')).filter(Boolean)));
+            const uniqueActions = Array.from(new Set(allAudit.map((e) => String(e.action || '')).filter(Boolean))).sort();
+            const accessCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'ACCESO').length;
+            const abmCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'ABM').length;
+            const matchCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'PARTIDO').length;
+
+            return `
+              <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 class="text-base font-black text-white">🛡️ Auditoría y Registro de Actividad</h3>
+                    <p class="text-xs text-slate-400">Trazabilidad de inicios/cierres de sesión, blanqueo de claves, altas/bajas/modificaciones (ABM), pases de temporada y eventos de partidos.</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
+                      ${filteredAudit.length} registro${filteredAudit.length === 1 ? '' : 's'}
+                    </span>
+                    <button type="button" onclick="exportAuditCsv()"
+                      class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
+                      ⬇️ Exportar CSV
+                    </button>
+                    <button type="button" onclick="clearAuditLogByAdmin()"
+                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
+                      🧹 Limpiar Log
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Resumen rápido por tipo de suceso -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                    <div class="text-[10px] font-bold uppercase text-slate-400">Total Eventos</div>
+                    <div class="text-lg font-black text-white mt-0.5">${allAudit.length}</div>
+                  </div>
+                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                    <div class="text-[10px] font-bold uppercase text-sky-300">Accesos y Claves</div>
+                    <div class="text-lg font-black text-sky-300 mt-0.5">${accessCount}</div>
+                  </div>
+                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                    <div class="text-[10px] font-bold uppercase text-emerald-300">Movimientos ABM</div>
+                    <div class="text-lg font-black text-emerald-300 mt-0.5">${abmCount}</div>
+                  </div>
+                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                    <div class="text-[10px] font-bold uppercase text-amber-300">Partidos y Config</div>
+                    <div class="text-lg font-black text-amber-300 mt-0.5">${matchCount}</div>
+                  </div>
+                </div>
+
+                <!-- Filtros de Auditoría -->
+                <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
+                    <select onchange="auditFilterCategory=this.value; renderApp();"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
+                      <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>Accesos y Seguridad</option>
+                      <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Altas / Bajas / Ediciones)</option>
+                      <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>Partidos</option>
+                      <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>Sistema y Config</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
+                    <select onchange="auditFilterActor=this.value; renderApp();"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
+                      ${uniqueActors
+                        .map((act) => `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo de Suceso</label>
+                    <select onchange="auditFilterAction=this.value; renderApp();"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todos los sucesos</option>
+                      ${uniqueActions
+                        .map((ac) => `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en Detalle</label>
+                    <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
+                      placeholder="Texto, jugador, plantel..."
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  </div>
+
+                  <div>
+                    <button type="button"
+                      onclick="auditFilterCategory='ALL'; auditFilterActor='ALL'; auditFilterAction='ALL'; auditFilterSearch=''; renderApp();"
+                      class="w-full rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2 text-xs">
+                      Limpiar Filtros
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Tabla de Eventos de Auditoría -->
+                <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800/80">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-slate-950 border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                      <tr>
+                        <th class="py-2.5 px-3">Fecha y Hora</th>
+                        <th class="py-2.5 px-3">Categoría</th>
+                        <th class="py-2.5 px-3">Usuario</th>
+                        <th class="py-2.5 px-3">Evento</th>
+                        <th class="py-2.5 px-3">Detalle</th>
+                      </tr>
+                    </thead>
+                    <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
+                      ${renderAuditRowsHtml(filteredAudit)}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+          })()}
         </section>
       `;
     }
