@@ -79,6 +79,7 @@
     let dbShowDuplicatesOnly = false;
     let selectedProfilePlayerId = null;
     let showForgotPasswordForm = false;
+    let pendingForcePasswordUserId = null;
     let lastPushTimestamp = 0;
     let lastSupabaseSyncTime = '';
     let supabasePollTimer = null;
@@ -1257,6 +1258,67 @@
     }
 
     // ==================== AUTH & PASSWORD RESET ====================
+    function isValidStrongPassword(pwd = '') {
+      const clean = String(pwd || '');
+      return clean.length >= 8 && /[A-Za-z]/.test(clean) && /[0-9]/.test(clean);
+    }
+
+    function completeForcedPasswordChange(event) {
+      event.preventDefault();
+      const targetUser = usersList.find((u) => u.id === pendingForcePasswordUserId);
+      if (!targetUser) {
+        setBanner('Sesión de cambio de clave expirada. Volvé a iniciar sesión.', 'warning');
+        pendingForcePasswordUserId = null;
+        renderApp();
+        return;
+      }
+
+      const newPass = document.getElementById('force-new-password')?.value || '';
+      const confirmPass = document.getElementById('force-confirm-password')?.value || '';
+
+      if (!isValidStrongPassword(newPass)) {
+        setBanner('La nueva contraseña debe tener al menos 8 caracteres e incluir letras y números.', 'warning');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        setBanner('Las contraseñas ingresadas no coinciden.', 'warning');
+        return;
+      }
+
+      targetUser.password = newPass;
+      targetUser.mustChangePassword = false;
+      targetUser.passwordResetPending = false;
+      pendingForcePasswordUserId = null;
+
+      currentSession = {
+        userId: targetUser.id,
+        username: targetUser.username,
+        fullName: targetUser.fullName || targetUser.username,
+        role: targetUser.role
+      };
+      try {
+        const payload = JSON.stringify({
+          userId: targetUser.id,
+          username: targetUser.username,
+          role: targetUser.role
+        });
+        sessionStorage.setItem(SESSION_KEY, payload);
+        localStorage.setItem(SESSION_KEY, payload);
+      } catch (_err) {}
+
+      appState.activeTab = 'inicio';
+      activeEquiposSubmenu = null;
+      showForgotPasswordForm = false;
+      selectedLivePlayerId = null;
+      selectedCourtRotationZone = null;
+      pendingFinishMatchModal = false;
+      syncActiveLiveMatchPointer();
+      logAudit('PASSWORD_CHANGED_FORCED', `El usuario ${targetUser.username} actualizó su clave reseteada`);
+      persistAll();
+      setBanner('Contraseña actualizada correctamente. ¡Bienvenido!', 'success');
+      renderApp();
+    }
+
     function handleLoginSubmit(event) {
       event.preventDefault();
       const usernameInput = document.getElementById('login-username')?.value?.trim() || '';
@@ -1274,6 +1336,16 @@
         return;
       }
 
+      if (found.mustChangePassword) {
+        pendingForcePasswordUserId = found.id;
+        logAudit('FORCED_PASSWORD_PROMPT', `Clave reseteada: se solicitó cambio obligatorio a ${found.username}`);
+        persistAll();
+        setBanner('Tu contraseña fue reseteada. Creá una nueva contraseña (mínimo 8 caracteres, letras y números) para continuar.', 'warning');
+        renderApp();
+        return;
+      }
+
+      pendingForcePasswordUserId = null;
       currentSession = {
         userId: found.id,
         username: found.username,
@@ -1308,28 +1380,63 @@
       const reqUser = document.getElementById('forgot-username')?.value?.trim() || '';
       const reqNote = document.getElementById('forgot-note')?.value?.trim() || '';
       if (!reqUser) {
-        setBanner('Ingresá tu nombre de usuario para enviar la solicitud al Administrador.', 'warning');
+        setBanner('Ingresá tu nombre de usuario para solicitar el reseteo.', 'warning');
         return;
       }
       const existingUser = usersList.find(
         (u) => String(u.username || '').toLowerCase() === reqUser.toLowerCase()
       );
+      if (!existingUser || existingUser.active === false) {
+        setBanner('Ese usuario no existe en el sistema.', 'error');
+        return;
+      }
+
+      const tempResetCode = `Tmp${Math.floor(10000 + Math.random() * 90000)}`;
+      existingUser.password = tempResetCode;
+      existingUser.mustChangePassword = true;
+      existingUser.passwordResetPending = true;
+
       appState.passwordResetRequests = appState.passwordResetRequests || [];
       appState.passwordResetRequests.unshift({
         id: uid('rst'),
-        username: existingUser ? existingUser.username : reqUser,
-        fullName: existingUser?.fullName || '',
-        note: reqNote,
+        username: existingUser.username,
+        fullName: existingUser.fullName || existingUser.username,
+        note: reqNote || 'Reseteo automático por solicitud de usuario existente; cambio obligatorio al ingresar.',
         createdAt: new Date().toISOString(),
-        status: 'pending'
+        status: 'resolved',
+        resolvedAt: new Date().toISOString()
       });
-      logAudit('RESET_REQUEST', `Solicitud de reseteo para ${reqUser}`);
+      logAudit('RESET_REQUEST_EXISTING', `Reseteó clave temporal de ${existingUser.username} con cambio obligatorio al ingresar`);
       persistAll();
       if (supabaseConfig.url && supabaseConfig.anonKey) {
         pushToSupabaseSilently(true);
       }
       showForgotPasswordForm = false;
-      setBanner('Solicitud enviada al Administrador. Podrás ingresar una vez que blanquee tu clave.', 'success');
+      setBanner(
+        `Usuario verificado. Clave reseteada a "${tempResetCode}": ingresá con esa clave y el sistema te pedirá crear una nueva (mín. 8 caracteres, letras y números).`,
+        'success'
+      );
+      renderApp();
+    }
+
+    function approvePasswordReset(requestId, newPassword = '1234') {
+      if (currentSession?.role !== 'admin') return;
+      const reqItem = (appState.passwordResetRequests || []).find((r) => r.id === requestId);
+      if (!reqItem) return;
+
+      const user = usersList.find(
+        (u) => String(u.username || '').toLowerCase() === String(reqItem.username || '').toLowerCase()
+      );
+      if (user) {
+        user.password = newPassword;
+        user.mustChangePassword = true;
+        user.active = true;
+      }
+      reqItem.status = 'resolved';
+      reqItem.resolvedAt = new Date().toISOString();
+      logAudit('RESET_PASSWORD', `Blanqueó clave de ${reqItem.username} a "${newPassword}" con cambio obligatorio`);
+      persistAll();
+      setBanner(`Contraseña de ${reqItem.username} restablecida a "${newPassword}" (deberá cambiarla al ingresar).`, 'success');
       renderApp();
     }
 
@@ -3061,7 +3168,9 @@
 
       const nextTeamId = lm.teamId || appState.activeTeamId || null;
       const nextTournamentId = lm.tournamentId || appState.activeTournamentId || null;
-      setCurrentUserLiveMatch(createDefaultLiveMatch(nextTeamId, nextTournamentId));
+      const freshMatch = createDefaultLiveMatch(nextTeamId, nextTournamentId);
+      freshMatch.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
+      setCurrentUserLiveMatch(freshMatch);
       selectedLivePlayerId = null;
       selectedCourtRotationZone = null;
 
@@ -3242,6 +3351,57 @@
 
     // ==================== RENDERIZADO DE VISTAS ====================
     function renderLoginView() {
+      if (pendingForcePasswordUserId) {
+        const targetUser = usersList.find((u) => u.id === pendingForcePasswordUserId);
+        return `
+          <div class="min-h-screen flex items-center justify-center p-4 bg-[#060b14]">
+            <div class="w-full max-w-md rounded-3xl bg-slate-900/90 border border-amber-400/40 p-6 sm:p-8 shadow-2xl space-y-6">
+              <div class="flex items-center gap-3.5">
+                <div class="h-12 w-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-2xl">
+                  🔐
+                </div>
+                <div>
+                  <h1 class="text-xl font-black tracking-tight text-white">Cambio Obligatorio de Clave</h1>
+                  <p class="text-xs text-slate-400 font-medium">Usuario: <strong class="text-amber-300">${esc(targetUser?.username || '')}</strong></p>
+                </div>
+              </div>
+
+              ${renderBannerHtml()}
+
+              <form onsubmit="completeForcedPasswordChange(event)" class="space-y-4">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Nueva Contraseña</label>
+                  <input id="force-new-password" type="password" required
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    placeholder="Mínimo 8 caracteres, letras y números"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Repetir Nueva Contraseña</label>
+                  <input id="force-confirm-password" type="password" required
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    placeholder="Repetí la nueva contraseña"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                </div>
+                <p class="text-[11px] text-slate-400">
+                  Requisitos: al menos <strong>8 caracteres</strong> y combinación de <strong>letras y números</strong>.
+                </p>
+                <div class="flex gap-2">
+                  <button type="button" onclick="pendingForcePasswordUserId = null; renderApp();"
+                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-3 text-xs">
+                    Cancelar
+                  </button>
+                  <button type="submit"
+                    class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition shadow-lg shadow-emerald-500/20">
+                    Guardar Nueva Clave
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
       return `
         <div class="min-h-screen flex items-center justify-center p-4 bg-[#060b14]">
           <div class="w-full max-w-md rounded-3xl bg-slate-900/90 border border-slate-800 p-6 sm:p-8 shadow-2xl space-y-6">
