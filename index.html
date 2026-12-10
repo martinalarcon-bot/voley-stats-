@@ -4349,6 +4349,15 @@
               </button>
             </div>
 
+            <div class="grid grid-cols-3 gap-2.5">
+              ${zoneBox('Z4', 'Z4 • Delantera Izq.')}
+              ${zoneBox('Z3', 'Z3 • Delantera Centro')}
+              ${zoneBox('Z2', 'Z2 • Delantera Der.')}
+              ${zoneBox('Z5', 'Z5 • Zaguera Izq.')}
+              ${zoneBox('Z6', 'Z6 • Zaguera Centro')}
+              ${zoneBox('Z1', 'Z1 • Zaguera Der.')}
+            </div>
+
             ${
               hasActiveDouble
                 ? `<div class="rounded-2xl bg-violet-950/40 border border-violet-400/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -4369,205 +4378,6 @@
                     </button>
                   </div>`
                 : ''
-            }
-              </div>
-              ${
-                designatedLiberos.length > 1
-                  ? `<div class="flex flex-wrap items-center gap-1.5 text-xs">
-                      ${designatedLiberos
-                        .map(
-                          (lib) => `
-                          <button type="button" onclick="selectedLivePlayerId='${esc(lib.id)}'; renderApp();"
-                            class="rounded-xl px-2.5 py-1 text-[11px] font-bold border ${
-                              activePlayer?.id === lib.id
-                                ? 'bg-sky-400 text-slate-950 border-sky-300'
-                                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                            }">
-                            #${esc(lib.number || '-')} ${esc(lib.name)}
-                          </button>
-                        `
-                        )
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-            </div>
-          </div>
-
-          ${
-            lm.receptionFlow?.active
-              ? (() => {
-                  const courtIdsArr = Object.values(lm.court || {}).filter(Boolean);
-                  const setter = getPlayerById(lm.receptionFlow.setterId) || findActiveSetterInCourt(lm);
-                  const attackingPlayers = roster.filter((p) => {
-                    if (!courtIdsArr.includes(p.id) || isLiberoPlayer(p)) return false;
-                    const pos = String(p.position || '').toUpperCase();
-                    if (pos.includes('ARM')) return false;
-                    if (setter && p.id === setter.id) return false;
-                    return pos.includes('PUN') || pos.includes('OP') || pos.includes('CEN') || !pos;
-                  });
-                  const setErrorCandidates = roster.filter((p) => courtIdsArr.includes(p.id) && !isLiberoPlayer(p));
-                  const candidatesList = setErrorCandidates.length ? setErrorCandidates : roster;
-
-                  return `
-                    <div class="rounded-2xl bg-emerald-950/40 border border-emerald-400/50 p-4 space-y-3">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <div class="text-xs font-black uppercase tracking-wider text-emerald-300">
-                            ⚡ Recepción PP → Armado Asumido: PERFECTO
-                          </div>
-                          <div class="text-xs text-slate-300">
-                            Armador asignado: <strong class="text-white">${setter ? `#${esc(setter.number)} ${esc(setter.name)}` : 'Sin armador detectado'}</strong>. Elegí atacante y opción de ataque, o registrá Error de Armado.
-                          </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                          <select id="pp-set-error-player"
-                            class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white">
-                            ${candidatesList
-                              .map(
-                                (cand) => `<option value="${esc(cand.id)}" ${setter?.id === cand.id ? 'selected' : ''}>#${esc(cand.number || '-')} ${esc(cand.name)} (${esc(cand.position)})</option>`
-                              )
-                              .join('')}
-                          </select>
-                          <button type="button" onclick="resolvePerfectSetAttack(null, 'SET_ERROR');"
-                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                            ⚠️ Error de Armado
-                          </button>
-                        </div>
-                      </div>
-
-                      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        ${
-                          attackingPlayers.length
-                            ? attackingPlayers
-                                .map(
-                                  (atk) => `
-                                  <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
-                                    <div class="text-xs font-extrabold text-white">
-                                      #${esc(atk.number)} ${esc(atk.name)} <span class="text-slate-400 font-semibold">(${esc(atk.position)})</span>
-                                    </div>
-                                    <div class="flex flex-wrap gap-1.5">
-                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'KILL');"
-                                        class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
-                                        Punto / Bola mata
-                                      </button>
-                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'CONTINUE');"
-                                        class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
-                                        Defensa rival / Sigue
-                                      </button>
-                                      <button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'ERROR');"
-                                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                                        Error ataque
-                                      </button>
-                                    </div>
-                                  </div>
-                                `
-                                )
-                                .join('')
-                            : `<div class="text-xs text-slate-400 col-span-full">No hay jugadores atacantes disponibles en cancha.</div>`
-                        }
-                      </div>
-                    </div>
-                  `;
-                })()
-              : ''
-          }
-
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones del Jugador Seleccionado</h3>
-              <span class="text-[11px] text-slate-400">Seleccioná un jugador en la cancha o al líbero debajo</span>
-            </div>
-
-            ${
-              activePlayer
-                ? `
-                <div class="rounded-2xl bg-slate-950/95 border border-emerald-500/30 p-4 space-y-4">
-                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
-                    <span class="text-sm font-black text-white">#${esc(activePlayer.number || '-')} ${esc(activePlayer.name)}</span>
-                    <span class="text-xs font-bold text-emerald-300">${esc(activePlayer.position)}</span>
-                  </div>
-
-                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div class="rounded-2xl bg-emerald-950/15 border border-emerald-500/25 p-3.5 space-y-2.5">
-                      <div class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                        ⚔️ Ataque y Saque
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
-                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
-                          Ace
-                        </button>
-                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
-                          class="rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-200 font-bold px-3 py-1.5 text-xs">
-                          Saque +
-                        </button>
-                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
-                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                          Err. Saque
-                        </button>
-                        ${
-                          !isLiberoPlayer(activePlayer)
-                            ? `
-                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
-                              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
-                              Ataque Punto
-                            </button>
-                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'CONTINUE')"
-                              class="rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 font-bold px-3 py-1.5 text-xs">
-                              Ataque + / Sigue
-                            </button>
-                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
-                              class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                              Err. Ataque
-                            </button>
-                          `
-                            : ''
-                        }
-                      </div>
-                    </div>
-
-                    <div class="rounded-2xl bg-sky-950/15 border border-sky-500/25 p-3.5 space-y-2.5">
-                      <div class="text-[11px] font-black uppercase tracking-wider text-sky-300">
-                        🛡️ Defensa, Recepción y Bloqueo
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        ${
-                          !isLiberoPlayer(activePlayer)
-                            ? `
-                            <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
-                              class="rounded-xl bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 font-bold px-3 py-1.5 text-xs">
-                              Bloqueo Pt
-                            </button>
-                            <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
-                              class="rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 font-bold px-3 py-1.5 text-xs">
-                              Toque Bloq.
-                            </button>
-                          `
-                            : ''
-                        }
-                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
-                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 font-bold px-3 py-1.5 text-xs">
-                          Rec PP
-                        </button>
-                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
-                          class="rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold px-3 py-1.5 text-xs">
-                          Rec P+
-                        </button>
-                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
-                          class="rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold px-3 py-1.5 text-xs">
-                          Rec P-
-                        </button>
-                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
-                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                          Err. Rec
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `
-                : `<div class="text-xs text-slate-400">Iniciá un partido desde Prepartido para cargar jugadores.</div>`
             }
           </div>
 
