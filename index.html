@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.8" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.8)</title>
+  <meta name="app-version" content="v1.10.9" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.9)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.8';
+    const APP_VERSION = 'v1.10.9';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -77,6 +77,7 @@
     let dbFilterTeam = 'ALL';
     let dbFilterSeason = 'ALL';
     let dbSearchQuery = '';
+    let dbShowDuplicatesOnly = false;
     let selectedProfilePlayerId = null;
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
@@ -1025,6 +1026,131 @@
       logAudit('UPDATE_PLAYER_PROFILE', `Editó perfil de ${p.name}`);
       persistAll();
       setBanner(`Perfil de "${p.name}" guardado.`, 'success');
+      renderApp();
+    }
+
+    function normalizePlayerNameForCompare(rawName = '') {
+      return String(rawName || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function computeNameSimilarity(nameA, nameB) {
+      const a = normalizePlayerNameForCompare(nameA);
+      const b = normalizePlayerNameForCompare(nameB);
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+
+      const tokensA = a.split(' ').filter((t) => t.length > 1);
+      const tokensB = b.split(' ').filter((t) => t.length > 1);
+      if (!tokensA.length || !tokensB.length) return 0;
+
+      const setB = new Set(tokensB);
+      const common = tokensA.filter((t) => setB.has(t)).length;
+      const minLen = Math.min(tokensA.length, tokensB.length);
+      const maxLen = Math.max(tokensA.length, tokensB.length);
+
+      // Si comparten todos los tokens del nombre más corto (ej. "Juan Perez" vs "Juan Carlos Perez")
+      if (minLen >= 2 && common === minLen) return 0.9;
+      return common / maxLen;
+    }
+
+    function findDuplicatePlayerGroups(players = []) {
+      const groups = [];
+      const visited = new Set();
+
+      for (let i = 0; i < players.length; i++) {
+        const base = players[i];
+        if (!base || visited.has(base.id)) continue;
+
+        const cluster = [base];
+        const reasons = new Set();
+
+        for (let j = i + 1; j < players.length; j++) {
+          const candidate = players[j];
+          if (!candidate || visited.has(candidate.id)) continue;
+
+          const sim = computeNameSimilarity(base.name, candidate.name);
+          const sameBirth =
+            Boolean(base.birthDate && candidate.birthDate) &&
+            String(base.birthDate).slice(0, 10) === String(candidate.birthDate).slice(0, 10);
+
+          if (sim === 1) {
+            cluster.push(candidate);
+            reasons.add('Nombre idéntico');
+          } else if (sim >= 0.66) {
+            cluster.push(candidate);
+            reasons.add('Nombre similar');
+          } else if (sameBirth && sim >= 0.4) {
+            cluster.push(candidate);
+            reasons.add('Misma fecha de nacimiento y apellido/nombre coincidente');
+          }
+        }
+
+        if (cluster.length > 1) {
+          cluster.forEach((item) => visited.add(item.id));
+          groups.push({
+            id: `dup_${base.id}`,
+            players: cluster,
+            reason: Array.from(reasons).join(' • ') || 'Coincidencia detectada'
+          });
+        }
+      }
+      return groups;
+    }
+
+    function mergeDuplicatePlayers(primaryId, duplicateId) {
+      if (primaryId === duplicateId) return;
+      const primary = getPlayerById(primaryId);
+      const duplicate = getPlayerById(duplicateId);
+      if (!primary || !duplicate) return;
+
+      // Combinar equipos asignados sin duplicar
+      primary.teamIds = Array.from(new Set([...(primary.teamIds || []), ...(duplicate.teamIds || [])]));
+      if (!primary.number && duplicate.number) primary.number = duplicate.number;
+      if (!primary.birthDate && duplicate.birthDate) primary.birthDate = duplicate.birthDate;
+      if ((!primary.position || primary.position === 'PUNTA') && duplicate.position) {
+        primary.position = duplicate.position;
+      }
+      if ((!primary.line || primary.line === 'ÚNICA') && duplicate.line) {
+        primary.line = duplicate.line;
+      }
+
+      // Migrar referencias históricas en partidos guardados
+      (appState.matches || []).forEach((m) => {
+        if (m.statsByPlayer && m.statsByPlayer[duplicate.id]) {
+          m.statsByPlayer[primary.id] = m.statsByPlayer[primary.id] || emptyPlayerStats();
+          addStats(m.statsByPlayer[primary.id], m.statsByPlayer[duplicate.id]);
+          delete m.statsByPlayer[duplicate.id];
+        }
+      });
+
+      // Migrar referencias en partido en vivo si estuviera cargado
+      if (appState.liveMatch?.statsByPlayer?.[duplicate.id]) {
+        appState.liveMatch.statsByPlayer[primary.id] =
+          appState.liveMatch.statsByPlayer[primary.id] || emptyPlayerStats();
+        addStats(appState.liveMatch.statsByPlayer[primary.id], appState.liveMatch.statsByPlayer[duplicate.id]);
+        delete appState.liveMatch.statsByPlayer[duplicate.id];
+      }
+      if (Array.isArray(appState.liveMatch?.rosterIds)) {
+        appState.liveMatch.rosterIds = Array.from(
+          new Set(appState.liveMatch.rosterIds.map((id) => (id === duplicate.id ? primary.id : id)))
+        );
+      }
+
+      // Eliminar ficha duplicada
+      appState.playersDb = (appState.playersDb || []).filter((p) => p.id !== duplicate.id);
+
+      logAudit('MERGE_DUPLICATE_PLAYER', `Fusionó "${duplicate.name}" dentro de "${primary.name}"`);
+      persistAll();
+      setBanner(
+        `Ficha duplicada fusionada: "${duplicate.name}" se unificó en "${primary.name}" conservando todos sus equipos y estadísticas.`,
+        'success'
+      );
       renderApp();
     }
 
@@ -3006,7 +3132,16 @@
             </div>
           `;
         } else {
-          const filteredPlayers = (appState.playersDb || []).filter((p) => {
+          const allDbPlayers = appState.playersDb || [];
+          const duplicateGroups = findDuplicatePlayerGroups(allDbPlayers);
+          const duplicatePlayerIds = new Set(
+            duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
+          );
+
+          const filteredPlayers = allDbPlayers.filter((p) => {
+            if (dbShowDuplicatesOnly && !duplicatePlayerIds.has(p.id)) {
+              return false;
+            }
             const matchPos =
               dbFilterPosition === 'ALL' ||
               String(p.position || '').toUpperCase() === String(dbFilterPosition).toUpperCase();
@@ -3026,6 +3161,83 @@
           submenuBody = `
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
               ${subHeader('3 • DB de Jugadores')}
+
+              <!-- Alerta y Panel de Control de Duplicados o Similares -->
+              ${
+                duplicateGroups.length
+                  ? `
+                  <div class="rounded-2xl bg-amber-950/35 border border-amber-400/40 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div class="text-xs font-black uppercase tracking-wider text-amber-300">
+                          ⚠️ Control de Duplicados o Similares (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'} detectado${duplicateGroups.length === 1 ? '' : 's'})
+                        </div>
+                        <div class="text-xs text-slate-300">
+                          Se detectaron fichas repetidas o similares (por ejemplo, un mismo jugador cargado en dos o más categorías). Podés fusionarlas en una sola ficha manteniendo sus equipos y estadísticas.
+                        </div>
+                      </div>
+                      <button type="button" onclick="dbShowDuplicatesOnly=!dbShowDuplicatesOnly; renderApp();"
+                        class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
+                          dbShowDuplicatesOnly
+                            ? 'bg-amber-400 text-slate-950 border-amber-300'
+                            : 'bg-slate-950 text-amber-200 border-amber-400/40 hover:bg-slate-900'
+                        }">
+                        ${dbShowDuplicatesOnly ? 'Ver todos los jugadores' : 'Filtrar solo duplicados'}
+                      </button>
+                    </div>
+
+                    <div class="space-y-2.5">
+                      ${duplicateGroups
+                        .map((grp) => {
+                          const primary = grp.players[0];
+                          const others = grp.players.slice(1);
+                          return `
+                            <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2 text-xs">
+                              <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold text-amber-200">${esc(grp.reason)}</span>
+                                <span class="text-[11px] text-slate-400">Ficha principal sugerida: <strong class="text-white">#${esc(primary.number || '-')} ${esc(primary.name)}</strong></span>
+                              </div>
+                              <div class="space-y-1.5">
+                                ${grp.players
+                                  .map((item, idx) => {
+                                    const itemTeams = (item.teamIds || [])
+                                      .map((tid) => getTeamById(tid))
+                                      .filter(Boolean)
+                                      .map((t) => formatTeamLabel(t))
+                                      .join(', ');
+                                    return `
+                                      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-3 py-1.5">
+                                        <div>
+                                          <span class="font-extrabold text-white">#${esc(item.number || '-')} ${esc(item.name)}</span>
+                                          <span class="text-slate-400 ml-1.5">(${esc(item.position || 'PUNTA')} • Nac: ${esc(item.birthDate || '—')})</span>
+                                          <span class="text-sky-300 ml-2">[${esc(itemTeams || 'Sin equipo')}]</span>
+                                        </div>
+                                        ${
+                                          idx === 0
+                                            ? `<span class="rounded-full bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 text-[10px] font-extrabold">Ficha Base</span>`
+                                            : `<button type="button" onclick="mergeDuplicatePlayers('${esc(primary.id)}', '${esc(item.id)}')"
+                                                class="rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
+                                                🔗 Fusionar en #${esc(primary.number || '-')} ${esc(primary.name)}
+                                              </button>`
+                                        }
+                                      </div>
+                                    `;
+                                  })
+                                  .join('')}
+                              </div>
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                `
+                  : `
+                  <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/25 px-4 py-2.5 text-xs text-emerald-300 flex items-center justify-between">
+                    <span>✅ Sin jugadores duplicados o similares detectados en la DB general.</span>
+                  </div>
+                `
+              }
 
               <!-- Filtros por Posición, Equipo, Temporada y Búsqueda -->
               <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3092,16 +3304,22 @@
                       filteredPlayers.length
                         ? filteredPlayers
                             .map((p) => {
+                              const isDup = duplicatePlayerIds.has(p.id);
                               const assignedTeams = (p.teamIds || [])
                                 .map((tid) => getTeamById(tid))
                                 .filter(Boolean);
                               return `
-                                <tr class="hover:bg-slate-950/60">
+                                <tr class="hover:bg-slate-950/60 ${isDup ? 'bg-amber-950/15' : ''}">
                                   <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(p.number || '-')}</td>
                                   <td class="py-2.5 px-3 font-bold text-white">
                                     <button type="button" onclick="openPlayerProfile('${esc(p.id)}')" class="hover:text-sky-300 text-left">
                                       ${esc(p.name)}
                                     </button>
+                                    ${
+                                      isDup
+                                        ? `<span class="ml-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 px-2 py-0.5 text-[10px] font-extrabold">Similar / Duplicado</span>`
+                                        : ''
+                                    }
                                   </td>
                                   <td class="py-2.5 px-3 text-slate-300">${esc(p.position || 'PUNTA')}</td>
                                   <td class="py-2.5 px-3 text-slate-400">${esc(p.birthDate || '—')}</td>
