@@ -49,7 +49,6 @@
       notes: 'Nueva versión base estable definida por el usuario (preservando v1.8.9 como origen).'
     });
 
-    // Configuración por defecto de Supabase: solo el rol 'admin' puede ver/modificar credenciales.
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
       url: '',
       anonKey: '',
@@ -70,7 +69,7 @@
     let editingUserId = null;
     let editingTeamId = null;
     let editingPlayerId = null;
-    let activeEquiposSubmenu = null; // null | 'club' | 'planteles' | 'jugadores' | 'pase'
+    let activeEquiposSubmenu = null;
     let plantelesFilterLine = 'ALL';
     let plantelesFilterSeason = 'ALL';
     let dbFilterPosition = 'ALL';
@@ -82,7 +81,8 @@
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
     let selectedLivePlayerId = null;
-    let viewportPreviewMode = 'desktop'; // 'desktop' | 'tablet_land' | 'tablet' | 'mobile'
+    let selectedCourtRotationZone = null;
+    let viewportPreviewMode = 'desktop';
     let auditFilterCategory = 'ALL';
     let auditFilterActor = 'ALL';
     let auditFilterAction = 'ALL';
@@ -146,7 +146,7 @@
       ) {
         return 'ABM';
       }
-      if (act.includes('MATCH') || act.includes('LIVE') || act.includes('SET')) {
+      if (act.includes('MATCH') || act.includes('LIVE') || act.includes('SET') || act.includes('LIBERO')) {
         return 'PARTIDO';
       }
       return 'SISTEMA';
@@ -342,8 +342,8 @@
         score: { team: 0, opp: 0 },
         setsHistory: [],
         opponentName: 'Rival',
-        servingTeam: 'team', // 'team' | 'opp'
-        lastPointWinner: null, // 'team' | 'opp'
+        servingTeam: 'team',
+        lastPointWinner: null,
         rosterIds: [],
         court: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
         benchIds: [],
@@ -351,6 +351,7 @@
         recLiberoId: null,
         activeLiberoId: null,
         replacedByLiberoId: null,
+        activeLiberoRotationSwap: null,
         doubleSubUsed: false,
         doubleSubSetterId: null,
         doubleSubOppositeId: null,
@@ -533,7 +534,6 @@
         ? appState.clubConfig.lines
         : [...DEFAULT_LINES];
 
-      // Migrar jugadores embebidos en teams si vinieran de versiones antiguas hacia playersDb general
       appState.teams.forEach((tm) => {
         if (Array.isArray(tm.players) && tm.players.length) {
           tm.players.forEach((p) => {
@@ -668,24 +668,149 @@
       return n.includes('fmv') && (n.includes('anual') || n.includes('metro'));
     }
 
-    function hasThreeServeLimit(tournamentId) {
-      return isFmvAnnualTournament(tournamentId);
-    }
-
-    function resolveBestOf(tournamentId, fallback = 5) {
-      const tr = getTournamentById(tournamentId);
-      if (tr && (Number(tr.bestOf) === 3 || Number(tr.bestOf) === 5)) {
-        return Number(tr.bestOf);
-      }
-      return Number(fallback) === 3 ? 3 : 5;
-    }
-
     function getMatchRoster(lm) {
       if (!lm) return [];
       const ids = Array.isArray(lm.rosterIds) && lm.rosterIds.length
         ? lm.rosterIds
         : getTeamPlayers(lm.teamId).map((p) => p.id);
       return ids.map((id) => getPlayerById(id)).filter(Boolean);
+    }
+
+    function getSelectedCourtRotationPlayer(lm) {
+      if (!lm || !lm.court) return null;
+      const zones = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'];
+      if (selectedCourtRotationZone && lm.court[selectedCourtRotationZone]) {
+        const p = getPlayerById(lm.court[selectedCourtRotationZone]);
+        if (p) return { zone: selectedCourtRotationZone, player: p };
+      }
+      if (selectedLivePlayerId) {
+        const foundZone = zones.find((z) => lm.court[z] === selectedLivePlayerId);
+        if (foundZone) {
+          const p = getPlayerById(lm.court[foundZone]);
+          if (p) return { zone: foundZone, player: p };
+        }
+      }
+      const firstOccupied = zones.find((z) => Boolean(lm.court[z]));
+      if (firstOccupied) {
+        const p = getPlayerById(lm.court[firstOccupied]);
+        if (p) return { zone: firstOccupied, player: p };
+      }
+      return null;
+    }
+
+    function toggleLiberoRotationSwap() {
+      const lm = appState.liveMatch;
+      if (!lm) return;
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
+
+      snapshotLiveMatch();
+
+      const activeSwap = lm.activeLiberoRotationSwap;
+      if (activeSwap && activeSwap.zone && activeSwap.liberoId && activeSwap.outgoingPlayerId) {
+        const outgoingPlayer = getPlayerById(activeSwap.outgoingPlayerId);
+        const liberoPlayer = getPlayerById(activeSwap.liberoId);
+
+        if (lm.court[activeSwap.zone] === activeSwap.liberoId) {
+          lm.court[activeSwap.zone] = activeSwap.outgoingPlayerId;
+        }
+        lm.benchIds = lm.benchIds.filter((id) => id !== activeSwap.outgoingPlayerId);
+        if (!lm.benchIds.includes(activeSwap.liberoId)) {
+          lm.benchIds.push(activeSwap.liberoId);
+        }
+
+        lm.activeLiberoRotationSwap = null;
+        if (lm.activeLiberoId === activeSwap.liberoId) {
+          lm.activeLiberoId = null;
+          lm.replacedByLiberoId = null;
+        }
+
+        selectedLivePlayerId = activeSwap.outgoingPlayerId;
+        selectedCourtRotationZone = activeSwap.zone;
+
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Retorna #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || 'Jugador'} por líbero #${liberoPlayer?.number || '-'} ${liberoPlayer?.name || 'Líbero'} en ${activeSwap.zone}.`
+        });
+        logAudit(
+          'LIBERO_ROTATION_RETURN',
+          `Retornó #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || activeSwap.outgoingPlayerId} por líbero defensa en ${activeSwap.zone}`
+        );
+        persistAll();
+        setBanner(
+          `Cambio deshecho: volvió ${outgoingPlayer?.name || 'el jugador'} en ${activeSwap.zone}.`,
+          'info'
+        );
+        renderApp();
+        return;
+      }
+
+      const defLiberoId = lm.defLiberoId || appState.preMatch?.defLiberoId || null;
+      const defLibero = getPlayerById(defLiberoId);
+      if (!defLibero) {
+        setBanner('Seleccioná primero un Líbero de Defensa para realizar el cambio.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const selectedEntry = getSelectedCourtRotationPlayer(lm);
+      if (!selectedEntry) {
+        setBanner('Seleccioná un jugador en "Cancha en Rotación" para realizar el cambio por líbero.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const { zone, player: outgoingPlayer } = selectedEntry;
+      if (outgoingPlayer.id === defLibero.id) {
+        setBanner('El líbero de defensa ya está en esa posición.', 'info');
+        renderApp();
+        return;
+      }
+
+      for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+        const curId = lm.court[z];
+        const curPlayer = getPlayerById(curId);
+        if (curPlayer && isLiberoPlayer(curPlayer) && curPlayer.id !== defLibero.id && lm.replacedByLiberoId) {
+          lm.court[z] = lm.replacedByLiberoId;
+          lm.benchIds = lm.benchIds.filter((id) => id !== lm.replacedByLiberoId);
+          if (!lm.benchIds.includes(curPlayer.id)) {
+            lm.benchIds.push(curPlayer.id);
+          }
+        }
+      }
+
+      lm.court[zone] = defLibero.id;
+      lm.benchIds = lm.benchIds.filter((id) => id !== defLibero.id);
+      if (!lm.benchIds.includes(outgoingPlayer.id)) {
+        lm.benchIds.push(outgoingPlayer.id);
+      }
+
+      lm.activeLiberoRotationSwap = {
+        zone,
+        liberoId: defLibero.id,
+        outgoingPlayerId: outgoingPlayer.id
+      };
+      lm.activeLiberoId = defLibero.id;
+      lm.replacedByLiberoId = outgoingPlayer.id;
+      selectedLivePlayerId = defLibero.id;
+      selectedCourtRotationZone = zone;
+
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: `Líbero defensa #${defLibero.number || '-'} ${defLibero.name} entra en ${zone} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name}.`
+      });
+      logAudit(
+        'LIBERO_ROTATION_SWAP',
+        `Entró líbero defensa #${defLibero.number || '-'} ${defLibero.name} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name} en ${zone}`
+      );
+      persistAll();
+      setBanner(
+        `Entró ${defLibero.name} por ${outgoingPlayer.name} en ${zone}. Presioná nuevamente el botón para deshacer.`,
+        'success'
+      );
+      renderApp();
     }
 
     // ==================== SUPABASE SYNC ====================
@@ -761,9 +886,7 @@
         }
         persistAll(true);
         renderApp();
-      } catch (_err) {
-        // Silencioso para no interrumpir el trabajo local sin conexión
-      }
+      } catch (_err) {}
     }
 
     async function pushToSupabaseSilently() {
@@ -1300,7 +1423,6 @@
       p.secondaryPosition = secPosVal;
       p.birthDate = birthVal;
 
-      // Guardar dorsales específicos por cada categoría / equipo asignado
       const nextNumbersByTeam = {};
       (p.teamIds || []).forEach((tid) => {
         const teamNumInput = document.getElementById(`profile-team-num-${tid}`);
@@ -1344,7 +1466,6 @@
       const minLen = Math.min(tokensA.length, tokensB.length);
       const maxLen = Math.max(tokensA.length, tokensB.length);
 
-      // Si comparten todos los tokens del nombre más corto (ej. "Juan Perez" vs "Juan Carlos Perez")
       if (minLen >= 2 && common === minLen) return 0.9;
       return common / maxLen;
     }
@@ -1451,7 +1572,6 @@
       const duplicate = getPlayerById(duplicateId);
       if (!primary || !duplicate) return;
 
-      // Combinar equipos asignados sin duplicar
       primary.teamIds = Array.from(new Set([...(primary.teamIds || []), ...(duplicate.teamIds || [])]));
       if (!primary.number && duplicate.number) primary.number = duplicate.number;
       if (!primary.birthDate && duplicate.birthDate) primary.birthDate = duplicate.birthDate;
@@ -1462,7 +1582,6 @@
         primary.line = duplicate.line;
       }
 
-      // Migrar referencias históricas en partidos guardados
       (appState.matches || []).forEach((m) => {
         if (m.statsByPlayer && m.statsByPlayer[duplicate.id]) {
           m.statsByPlayer[primary.id] = m.statsByPlayer[primary.id] || emptyPlayerStats();
@@ -1471,7 +1590,6 @@
         }
       });
 
-      // Migrar referencias en partido en vivo si estuviera cargado
       if (appState.liveMatch?.statsByPlayer?.[duplicate.id]) {
         appState.liveMatch.statsByPlayer[primary.id] =
           appState.liveMatch.statsByPlayer[primary.id] || emptyPlayerStats();
@@ -1484,7 +1602,6 @@
         );
       }
 
-      // Eliminar ficha duplicada
       appState.playersDb = (appState.playersDb || []).filter((p) => p.id !== duplicate.id);
 
       logAudit('MERGE_DUPLICATE_PLAYER', `Fusionó "${duplicate.name}" dentro de "${primary.name}"`);
@@ -1577,21 +1694,6 @@
       renderApp();
     }
 
-    function editDbPlayer(playerId) {
-      const p = getPlayerById(playerId);
-      if (!p) return;
-      editingPlayerId = p.id;
-      renderApp();
-      setTimeout(() => {
-        if (document.getElementById('db-player-number')) {
-          document.getElementById('db-player-number').value = p.number || '';
-          document.getElementById('db-player-name').value = p.name || '';
-          document.getElementById('db-player-pos').value = p.position || 'PUNTA';
-          document.getElementById('db-player-birthdate').value = p.birthDate || '';
-        }
-      }, 0);
-    }
-
     function togglePlayerInTeam(playerId, teamId) {
       const player = getPlayerById(playerId);
       const team = getTeamById(teamId);
@@ -1605,7 +1707,6 @@
         logAudit('UNASSIGN_PLAYER', `Quitó a ${player.name} de ${formatTeamLabel(team)}`);
         setBanner(`${player.name} quitado de ${formatTeamLabel(team)}.`, 'info');
       } else {
-        // Un jugador puede repetir categoría dentro de su misma tira, pero no jugar en dos tiras distintas.
         const otherLines = new Set(
           player.teamIds
             .map((id) => getTeamById(id)?.line)
@@ -1688,7 +1789,6 @@
         .map((l) => l.replace(/^\s*[-•*]\s*/, '').trim())
         .filter((l) => !/^#{1,3}\s/.test(l));
 
-      // Si el primer ítem no es un número ni parece edad/puesto, se toma como nombre de equipo
       let startIdx = 0;
       const firstToken = rawLines[0] || '';
       const isAgeToken = (tok) => /^\d{1,2}\s*años?$/i.test(String(tok || '').trim());
@@ -1722,14 +1822,11 @@
 
       while (i < rawLines.length) {
         const current = rawLines[i];
-
-        // Línea vacía: avanzar
         if (!current) {
           i++;
           continue;
         }
 
-        // Formato por bloques (ej: "1", "", "Benicio Rodriguez Sambran", "14 años")
         if (/^\d+$/.test(current)) {
           const number = current;
           i++;
@@ -1740,15 +1837,12 @@
           let position = 'PUNTA';
           let birthDate = '';
 
-          // Consumir líneas siguientes del bloque hasta encontrar otra vacía o un nuevo dorsal numérico
           while (i < rawLines.length && rawLines[i] && !/^\d+$/.test(rawLines[i])) {
             const extra = rawLines[i].trim();
             if (isAgeToken(extra)) {
               birthDate = deriveBirthDateFromAge(extra);
             } else if (isPosToken(extra)) {
               position = normalizePositionInput(extra);
-            } else if (!name) {
-              // no-op
             }
             i++;
           }
@@ -1781,7 +1875,6 @@
           continue;
         }
 
-        // Formato de una sola línea separada por ; | tab o coma
         const parts = current.split(/[;|\t]|,(?=\s*(?:[^0-9]|$))/g).map((s) => s.trim());
         const nonEmpty = parts.filter((s) => s !== '');
         if (nonEmpty.length) {
@@ -1959,8 +2052,6 @@
         const decision = decisionEl ? decisionEl.value : 'SUGGESTED';
 
         if (decision === 'LEAVE_CLUB') {
-          // Conserva su pertenencia histórica en el plantel de origen y sus estadísticas,
-          // pero no se asigna a ningún plantel de la temporada destino.
           leftClubCount++;
           return;
         }
@@ -2075,7 +2166,6 @@
         text: `Inicio de partido contra ${opponentName} (${bestOf === 3 ? 'Al mejor de 3' : 'Al mejor de 5'}). Centrales iniciales en Z3 y Z6.`
       }];
 
-      // Antes del primer saque, el líbero ingresa por el central que está en posición 6 (Z6)
       const initialLiberoId = recLiberoId || defLiberoId || null;
       const initialLibero = getPlayerById(initialLiberoId);
       const z6Player = getPlayerById(newLive.court.Z6);
@@ -2098,6 +2188,8 @@
       appState.activeTeamId = selectedTeamId;
       appState.activeTournamentId = selectedTournamentId;
       appState.activeTab = 'vivo';
+      selectedCourtRotationZone = 'Z1';
+      selectedLivePlayerId = newLive.court.Z1 || null;
       logAudit('START_MATCH', `Inició partido vs ${opponentName}`);
       persistAll();
       setBanner('Partido en vivo iniciado.', 'success');
@@ -2116,6 +2208,7 @@
         rosterIds: [...(lm.rosterIds || [])],
         court: { ...(lm.court || {}) },
         benchIds: [...(lm.benchIds || [])],
+        activeLiberoRotationSwap: lm.activeLiberoRotationSwap ? { ...lm.activeLiberoRotationSwap } : null,
         receptionFlow: { ...(lm.receptionFlow || { active: false, receiverId: null, setterId: null, setQuality: null }) },
         statsByPlayer: JSON.parse(JSON.stringify(lm.statsByPlayer || {})),
         plays: JSON.parse(JSON.stringify(lm.plays || [])),
@@ -2153,18 +2246,12 @@
       return pos.includes('LIB') || pos.includes('LÍB');
     }
 
-    /**
-     * Aplica la regla: el líbero entra por el central ubicado en posición 6 (Z6)
-     * y sale cuando ese central vuelve a Z1 para sacar. También saca del frente si un líbero rota a Z4.
-     */
     function applyLiberoOnRotation(lm, _outgoingFromZ1Id, incomingToZ1Id) {
       const preferredLiberoId = lm.recLiberoId || lm.defLiberoId || null;
       const preferredLibero = getPlayerById(preferredLiberoId);
 
-      // Si el jugador que queda en posición 6 (Z6) es un central y tenemos líbero asignado
       const z6Player = getPlayerById(lm.court.Z6);
       if (z6Player && isCentralPlayer(z6Player) && !isLiberoPlayer(z6Player) && preferredLibero && preferredLibero.id !== z6Player.id) {
-        // Si ya había un líbero activo por otro jugador, primero lo devolvemos
         if (lm.activeLiberoId && lm.replacedByLiberoId && lm.replacedByLiberoId !== z6Player.id) {
           const prevLib = getPlayerById(lm.activeLiberoId);
           const prevReplaced = getPlayerById(lm.replacedByLiberoId);
@@ -2191,7 +2278,6 @@
         });
       }
 
-      // Si el jugador que entra a Z1 para sacar es quien había sido reemplazado por el líbero, reingresa el central
       const incomingPlayer = getPlayerById(incomingToZ1Id);
       if (incomingPlayer && lm.activeLiberoId) {
         const activeLib = getPlayerById(lm.activeLiberoId);
@@ -2205,6 +2291,7 @@
           if (!lm.benchIds.includes(activeLib.id)) lm.benchIds.push(activeLib.id);
           lm.activeLiberoId = null;
           lm.replacedByLiberoId = null;
+          lm.activeLiberoRotationSwap = null;
           lm.plays.unshift({
             id: uid('play'),
             setNumber: lm.currentSet || 1,
@@ -2213,7 +2300,6 @@
         }
       }
 
-      // Si algún líbero quedó en zona delantera (Z2, Z3, Z4), reingresa a su reemplazado
       ['Z2', 'Z3', 'Z4'].forEach((frontZone) => {
         const pFront = getPlayerById(lm.court[frontZone]);
         if (pFront && isLiberoPlayer(pFront) && lm.replacedByLiberoId) {
@@ -2224,92 +2310,18 @@
             if (!lm.benchIds.includes(pFront.id)) lm.benchIds.push(pFront.id);
             lm.activeLiberoId = null;
             lm.replacedByLiberoId = null;
-          }
-        }
-      });
-    }
-
-    function swapLiberoWithPlayer(targetCourtPlayerId, roleType = 'rec') {
-      const lm = appState.liveMatch;
-      if (!lm || !targetCourtPlayerId) return;
-      const libId = roleType === 'def'
-        ? (lm.defLiberoId || lm.recLiberoId)
-        : (lm.recLiberoId || lm.defLiberoId);
-      const lib = getPlayerById(libId);
-      const targetPlayer = getPlayerById(targetCourtPlayerId);
-      if (!lib || !targetPlayer || lib.id === targetPlayer.id) return;
-
-      snapshotLiveMatch();
-
-      // Si el jugador en cancha ya es el líbero, sale y reingresa su reemplazado (o el primero del banco disponible)
-      if (isLiberoPlayer(targetPlayer)) {
-        const restoreId = lm.replacedByLiberoId || lm.benchIds[0] || null;
-        for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
-          if (lm.court[z] === targetPlayer.id) {
-            lm.court[z] = restoreId;
-          }
-        }
-        if (restoreId) {
-          lm.benchIds = lm.benchIds.filter((id) => id !== restoreId);
-        }
-        if (!lm.benchIds.includes(targetPlayer.id)) {
-          lm.benchIds.push(targetPlayer.id);
-        }
-        lm.activeLiberoId = null;
-        lm.replacedByLiberoId = null;
-        const restored = getPlayerById(restoreId);
-        lm.plays.unshift({
-          id: uid('play'),
-          setNumber: lm.currentSet || 1,
-          text: `Líbero #${targetPlayer.number} ${targetPlayer.name} sale${restored ? ` e ingresa #${restored.number} ${restored.name}` : ''}.`
-        });
-        persistAll();
-        renderApp();
-        return;
-      }
-
-      // Si ya había un líbero activo en cancha por otro jugador, primero lo devolvemos a su lugar
-      if (lm.activeLiberoId && lm.replacedByLiberoId && lm.replacedByLiberoId !== targetPlayer.id) {
-        const prevLib = getPlayerById(lm.activeLiberoId);
-        const prevReplaced = getPlayerById(lm.replacedByLiberoId);
-        if (prevLib && prevReplaced) {
-          for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
-            if (lm.court[z] === prevLib.id) {
-              lm.court[z] = prevReplaced.id;
+            if (lm.activeLiberoRotationSwap?.zone === frontZone) {
+              lm.activeLiberoRotationSwap = null;
             }
           }
-          lm.benchIds = lm.benchIds.filter((id) => id !== prevReplaced.id);
-          if (!lm.benchIds.includes(prevLib.id)) lm.benchIds.push(prevLib.id);
         }
-      }
-
-      for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
-        if (lm.court[z] === targetPlayer.id) {
-          lm.court[z] = lib.id;
-        }
-      }
-      lm.activeLiberoId = lib.id;
-      lm.replacedByLiberoId = targetPlayer.id;
-      lm.benchIds = lm.benchIds.filter((id) => id !== lib.id);
-      if (!lm.benchIds.includes(targetPlayer.id)) {
-        lm.benchIds.push(targetPlayer.id);
-      }
-
-      lm.plays.unshift({
-        id: uid('play'),
-        setNumber: lm.currentSet || 1,
-        text: `Líbero #${lib.number} ${lib.name} ingresa por #${targetPlayer.number} ${targetPlayer.name}.`
       });
-      persistAll();
-      setBanner(`Líbero #${lib.number} ${lib.name} ingresó por #${targetPlayer.number} ${targetPlayer.name}.`, 'info');
-      renderApp();
     }
 
     function rotateCourtClockwise(lm, silent = false) {
       if (!lm || !lm.court) return;
       const c = lm.court;
       const outgoingZ1 = c.Z1;
-      // Sentido horario en cancha: Z1 -> Z6 -> Z5 -> Z4 -> Z3 -> Z2 -> Z1
       const nextCourt = {
         Z1: c.Z2,
         Z6: c.Z1,
@@ -2319,6 +2331,10 @@
         Z2: c.Z3
       };
       lm.court = nextCourt;
+      if (lm.activeLiberoRotationSwap?.zone) {
+        const rotOrder = { Z4: 'Z3', Z3: 'Z2', Z2: 'Z1', Z5: 'Z4', Z6: 'Z5', Z1: 'Z6' };
+        lm.activeLiberoRotationSwap.zone = rotOrder[lm.activeLiberoRotationSwap.zone] || lm.activeLiberoRotationSwap.zone;
+      }
       applyLiberoOnRotation(lm, outgoingZ1, nextCourt.Z1);
       if (!silent) {
         const server = getPlayerById(lm.court.Z1);
@@ -2351,17 +2367,6 @@
         lm.recLiberoId = chosenId;
       }
       const lib = getPlayerById(chosenId);
-      if (lib) {
-        // Si hay un central en Z6 (que dejó Z1) o en fondo, permite ingreso inmediato
-        const z6Player = getPlayerById(lm.court.Z6);
-        if (z6Player && isCentralPlayer(z6Player) && !isLiberoPlayer(z6Player)) {
-          lm.replacedByLiberoId = z6Player.id;
-          lm.court.Z6 = lib.id;
-          lm.activeLiberoId = lib.id;
-          lm.benchIds = lm.benchIds.filter((id) => id !== lib.id);
-          if (!lm.benchIds.includes(z6Player.id)) lm.benchIds.push(z6Player.id);
-        }
-      }
       persistAll();
       setBanner(
         `Líbero de ${roleType === 'def' ? 'Defensa' : 'Recepción'} actualizado${lib ? `: #${lib.number} ${lib.name}` : ''}.`,
@@ -2415,7 +2420,6 @@
       lm.lastPointWinner = 'team';
       lm.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
 
-      // Rotar automáticamente cuando hacemos punto después de haber perdido el saque / punto rival
       if (cameAfterOppPoint) {
         rotateCourtClockwise(lm, true);
       }
@@ -2491,11 +2495,6 @@
       renderApp();
     }
 
-    /**
-     * Registra una acción de recepción (PP, P+, P-, Error) en el partido en vivo.
-     * Si la recepción es PP, asume armado perfecto y despliega los posibles atacantes
-     * con sus opciones de ataque y la opción de Error de Armado (imputable al armador).
-     */
     function recordReceptionAction(playerId, grade) {
       const lm = appState.liveMatch;
       if (!lm) return;
@@ -2922,20 +2921,19 @@
 
     function renderInicioTab() {
       const cards = [
-        { tab: 'equipos', icon: '🏐', title: 'Equipos', desc: 'Tu Club, Planteles y Pase de Temporada', accent: 'emerald' },
-        { tab: 'prepartido', icon: '📋', title: 'Prepartido', desc: 'Convocatoria, Z1–Z6, Líberos y Formato', accent: 'sky' },
-        { tab: 'vivo', icon: '⚡', title: 'Partido en Vivo', desc: 'Rotaciones, Recepción PP y Marcador', accent: 'amber' },
-        { tab: 'rendimiento', icon: '📊', title: 'Rendimiento & MVP', desc: 'Planilla individual y jugador destacado', accent: 'violet' },
-        { tab: 'rankings', icon: '🏆', title: 'Rankings', desc: 'Líderes por partido, torneo y temporada', accent: 'teal' },
-        { tab: 'biblioteca', icon: '📚', title: 'Biblioteca', desc: 'Partidos guardados y exportación CSV', accent: 'indigo' }
+        { tab: 'equipos', icon: '🏐', title: 'Equipos', desc: 'Tu Club, Planteles y Pase de Temporada' },
+        { tab: 'prepartido', icon: '📋', title: 'Prepartido', desc: 'Convocatoria, Z1–Z6, Líberos y Formato' },
+        { tab: 'vivo', icon: '⚡', title: 'Partido en Vivo', desc: 'Rotaciones, Recepción PP y Marcador' },
+        { tab: 'rendimiento', icon: '📊', title: 'Rendimiento & MVP', desc: 'Planilla individual y jugador destacado' },
+        { tab: 'rankings', icon: '🏆', title: 'Rankings', desc: 'Líderes por partido, torneo y temporada' },
+        { tab: 'biblioteca', icon: '📚', title: 'Biblioteca', desc: 'Partidos guardados y exportación CSV' }
       ];
       if (currentSession?.role === 'admin') {
         cards.push({
           tab: 'admin',
           icon: '⚙️',
           title: 'Administración',
-          desc: 'Usuarios, contraseñas y conexión Supabase',
-          accent: 'rose'
+          desc: 'Usuarios, contraseñas y conexión Supabase'
         });
       }
 
@@ -2992,7 +2990,6 @@
             ${subHeader('1 • Tu Club')}
             ${renderViewportSwitcherHtml()}
 
-            <!-- ABM de Tiras -->
             <div class="space-y-3">
               <h4 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">ABM de Tiras del Club</h4>
               <div class="flex flex-wrap gap-2">
@@ -3027,7 +3024,6 @@
               </div>
             </div>
 
-            <!-- ABM de Torneos -->
             <div class="space-y-3 pt-4 border-t border-slate-800">
               <h4 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">ABM de Torneos</h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -3109,7 +3105,6 @@
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
               ${subHeader('2 • Planteles (ABM de Equipos e Integrantes)')}
 
-              <!-- Filtros por Tira y Temporada -->
               <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Tira</label>
@@ -3147,7 +3142,6 @@
                 </div>
               </div>
 
-              <!-- Alta / Edición de Equipo -->
               <div class="space-y-2">
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
                   ${managedTeam ? `Editando Equipo: ${esc(formatTeamLabel(managedTeam))}` : 'Nuevo Equipo / Plantel'}
@@ -3180,7 +3174,6 @@
                 </div>
               </div>
 
-              <!-- Listado de Equipos Filtrados -->
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${
                   filteredTeams.length
@@ -3213,7 +3206,6 @@
               </div>
             </div>
 
-            <!-- Panel de Edición de Integrantes del Equipo Seleccionado (Manual + Masiva + Integrantes Actuales) -->
             ${
               managedTeam
                 ? `
@@ -3230,7 +3222,6 @@
 
                   <input id="db-player-team" type="hidden" value="${esc(managedTeam.id)}" />
 
-                  <!-- Alta Manual en el Equipo -->
                   <div class="space-y-2">
                     <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Alta Manual de Integrante</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -3250,7 +3241,6 @@
                     </div>
                   </div>
 
-                  <!-- Sumar Jugador ya existente de la DB -->
                   ${
                     availableToAddPlayers.length
                       ? `
@@ -3272,7 +3262,6 @@
                       : ''
                   }
 
-                  <!-- Carga Masiva al Equipo -->
                   <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-2.5">
                     <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Carga Masiva de Integrantes</div>
                     <textarea id="bulk-players-text" rows="4"
@@ -3284,7 +3273,6 @@
                     </button>
                   </div>
 
-                  <!-- Tabla de Integrantes Actuales del Equipo -->
                   <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                       <thead>
@@ -3305,7 +3293,6 @@
                                   <tr>
                                     <td class="py-2 px-3">
                                       <input id="member-num-${esc(m.id)}" type="text" value="${esc(teamNum)}"
-                                        title="Dorsal específico para ${esc(formatTeamLabel(managedTeam))}"
                                         class="w-16 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-xs font-bold text-emerald-400" />
                                     </td>
                                     <td class="py-2 px-3">
@@ -3383,7 +3370,6 @@
                 </div>
               </div>
 
-              <!-- Edición de Datos del Perfil -->
               <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                   <div>
@@ -3418,7 +3404,6 @@
                   </div>
                 </div>
 
-                <!-- Dorsales específicos por Categoría / Equipo asignado -->
                 <div class="rounded-xl bg-slate-900/85 border border-slate-800 p-3.5 space-y-2.5">
                   <div class="text-xs font-extrabold text-sky-300">👕 Dorsales por Categoría / Equipo Asignado</div>
                   ${
@@ -3432,7 +3417,7 @@
                                   : profilePlayer.number || '';
                               return `
                                 <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs">
-                                  <span class="font-bold text-slate-200 truncate" title="${esc(formatTeamLabel(t))}">${esc(formatTeamLabel(t))}</span>
+                                  <span class="font-bold text-slate-200 truncate">${esc(formatTeamLabel(t))}</span>
                                   <input id="profile-team-num-${esc(t.id)}" type="text" value="${esc(specificNum)}" placeholder="#"
                                     class="w-16 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-extrabold text-emerald-400 text-center" />
                                 </div>
@@ -3452,7 +3437,6 @@
                 </div>
               </div>
 
-              <!-- Estadísticas Acumuladas del Jugador -->
               <div class="space-y-3">
                 <h4 class="text-sm font-black uppercase tracking-wider text-emerald-300">📊 Estadísticas Acumuladas</h4>
                 <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -3505,7 +3489,6 @@
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
               ${subHeader('3 • DB de Jugadores')}
 
-              <!-- Alerta y Panel de Control de Duplicados o Similares -->
               ${
                 duplicateGroups.length
                   ? `
@@ -3516,7 +3499,7 @@
                           ⚠️ Control de Duplicados o Similares (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'} detectado${duplicateGroups.length === 1 ? '' : 's'})
                         </div>
                         <div class="text-xs text-slate-300">
-                          Podés fusionar fichas repetidas de un mismo jugador o presionar <strong>Omitir</strong> si son personas distintas (ej. hermanos que comparten apellido).
+                          Podés fusionar fichas repetidas de un mismo jugador o presionar <strong>Omitir</strong> si son personas distintas.
                         </div>
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
@@ -3612,7 +3595,6 @@
                 `
               }
 
-              <!-- Filtros por Posición, Equipo, Temporada y Búsqueda -->
               <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Posición</label>
@@ -3659,7 +3641,6 @@
                 </div>
               </div>
 
-              <!-- Tabla General de Jugadores -->
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
@@ -3908,7 +3889,6 @@
               </div>
             </div>
 
-            <!-- Formación inicial Z1-Z6 -->
             <div class="space-y-3">
               <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Formación Inicial (Z1 a Z6) — Centrales en Z3 y Z6</div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -3928,7 +3908,6 @@
               </div>
             </div>
 
-            <!-- Líberos y Doble Cambio -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
               <div>
                 <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">🛡️ Líbero de Defensa</label>
@@ -4004,13 +3983,21 @@
         : (lm.recLiberoId || lm.defLiberoId || liberos[0]?.id || null);
       const correspondingLibero = getPlayerById(correspondingLiberoId);
 
+      const activeSwap = lm.activeLiberoRotationSwap || null;
+      const swapOutgoing = activeSwap ? getPlayerById(activeSwap.outgoingPlayerId) : null;
+      const swapLibero = activeSwap ? getPlayerById(activeSwap.liberoId) : (getPlayerById(lm.defLiberoId) || correspondingLibero);
+      const rotationSelection = getSelectedCourtRotationPlayer(lm);
+
       const zoneBox = (zKey, zLabel) => {
         const player = getPlayerById(lm.court?.[zKey]);
         const playerNum = player ? (getPlayerNumberForTeam(player, lm.teamId) || '-') : '';
         const isServer = zKey === 'Z1' && lm.servingTeam === 'team';
-        const isSelected = Boolean(player && activePlayer && player.id === activePlayer.id);
+        const isSelected = Boolean(
+          (rotationSelection && rotationSelection.zone === zKey) ||
+          (player && activePlayer && player.id === activePlayer.id && (!rotationSelection || rotationSelection.zone === zKey))
+        );
         return `
-          <button type="button" ${player ? `onclick="selectedLivePlayerId='${esc(player.id)}'; renderApp();"` : 'disabled'}
+          <button type="button" ${player ? `onclick="selectedCourtRotationZone='${zKey}'; selectedLivePlayerId='${esc(player.id)}'; renderApp();"` : 'disabled'}
             class="text-left rounded-2xl ${
               isSelected
                 ? 'bg-emerald-950/70 border-emerald-400 ring-2 ring-emerald-400/40'
@@ -4021,6 +4008,7 @@
             <div class="flex items-center justify-between gap-1 text-[11px] font-bold">
               <span class="text-slate-400">${esc(zLabel)}</span>
               <div class="flex items-center gap-1">
+                ${activeSwap?.zone === zKey ? '<span class="rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 px-2 py-0.5 text-[10px] font-black">LÍBERO</span>' : ''}
                 ${isSelected ? '<span class="rounded-full bg-emerald-400 text-slate-950 px-2 py-0.5 text-[10px] font-black">SELEC.</span>' : ''}
                 ${isServer ? '<span class="rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2 py-0.5 text-[10px] font-black">SAQUE</span>' : ''}
               </div>
@@ -4035,7 +4023,6 @@
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-5">
-          <!-- Marcador y controles principales -->
           <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
@@ -4075,7 +4062,6 @@
             </div>
           </div>
 
-          <!-- Configuración rápida de Líberos de Defensa y Recepción -->
           <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">🛡️ Líbero de Defensa (En Vivo)</label>
@@ -4103,37 +4089,34 @@
             </div>
           </div>
 
-          <!-- Reemplazo libre del Líbero por cualquier jugador en cancha -->
-          ${
-            lm.recLiberoId || lm.defLiberoId
-              ? `<div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div class="text-[11px] font-bold uppercase text-amber-300">🔄 Cambio de Líbero por Cualquier Jugador</div>
-                    <div class="text-xs text-slate-400">Elegí un jugador en cancha para que entre el líbero por él (o sacá al líbero si ya está en cancha).</div>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <select id="vivo-libero-target" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                      ${onCourtPlayers
-                        .map(
-                          (p) => `<option value="${esc(p.id)}">#${esc(p.number)} ${esc(p.name)} (${esc(p.position)})</option>`
-                        )
-                        .join('')}
-                    </select>
-                    <button type="button" onclick="swapLiberoWithPlayer(document.getElementById('vivo-libero-target')?.value, 'rec')"
-                      class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-2 text-xs">
-                      Entrar / Salir Líbero
-                    </button>
-                  </div>
-                </div>`
-              : ''
-          }
-
-          <!-- Cancha Z1-Z6 -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-black uppercase tracking-wider text-white">Cancha en Rotación (Z1–Z6)</h3>
-              <span class="text-[11px] text-slate-400">Tocá un jugador en cancha para seleccionarlo • Líbero entra por central en Z6</span>
+              <div>
+                <h3 class="text-sm font-black uppercase tracking-wider text-white">Cancha en Rotación (Z1–Z6)</h3>
+                <p class="text-[11px] text-slate-400">
+                  ${
+                    activeSwap
+                      ? `Cambio activo en <strong class="text-amber-300">${esc(activeSwap.zone)}</strong>: <strong class="text-white">#${esc(swapLibero?.number || '-')} ${esc(swapLibero?.name || 'Líbero')}</strong> por <strong class="text-white">#${esc(swapOutgoing?.number || '-')} ${esc(swapOutgoing?.name || 'Jugador')}</strong>.`
+                      : rotationSelection
+                      ? `Seleccionado en rotación: <strong class="text-emerald-300">${esc(rotationSelection.zone)} • #${esc(getPlayerNumberForTeam(rotationSelection.player, lm.teamId) || '-')} ${esc(rotationSelection.player.name)}</strong>`
+                      : 'Tocá un jugador en cancha para seleccionarlo'
+                  }
+                </p>
+              </div>
+              <button type="button" onclick="toggleLiberoRotationSwap()"
+                class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition border ${
+                  activeSwap
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300 shadow-md shadow-amber-400/20'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20'
+                }">
+                ${
+                  activeSwap
+                    ? `↩️ Cambio por Líbero (Volver ${esc(swapOutgoing?.name || 'Jugador')})`
+                    : '🛡️ Cambio por Líbero'
+                }
+              </button>
             </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               ${zoneBox('Z4', 'Z4')}
               ${zoneBox('Z3', 'Z3')}
@@ -4143,7 +4126,6 @@
               ${zoneBox('Z1', 'Z1 • Saque')}
             </div>
 
-            <!-- Líbero correspondiente debajo de la cancha -->
             <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="font-extrabold uppercase tracking-wider text-sky-300">Líbero correspondiente (${esc(correspondingRoleLabel)}):</span>
@@ -4183,7 +4165,6 @@
             </div>
           </div>
 
-          <!-- Panel dinámico tras recepción PP: Armado Perfecto + Posibles Atacantes + Error de Armado -->
           ${
             lm.receptionFlow?.active
               ? (() => {
@@ -4263,7 +4244,6 @@
               : ''
           }
 
-          <!-- Registro de Fundamentos Solo para el Jugador Seleccionado -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones del Jugador Seleccionado</h3>
@@ -4342,7 +4322,6 @@
             }
           </div>
 
-          <!-- Historial de jugadas -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-2.5">
             <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Registro de Jugadas (Últimas 15)</h3>
             <div class="space-y-1.5 max-h-60 overflow-y-auto text-xs">
@@ -4632,7 +4611,6 @@
 
           ${renderViewportSwitcherHtml()}
 
-          <!-- Solicitudes de reseteo de contraseña -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-3">
             <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">🔔 Solicitudes de Reseteo de Contraseña (${pendingRequests.length})</h3>
             ${
@@ -4657,7 +4635,6 @@
             }
           </div>
 
-          <!-- Gestión de Usuarios y Planteles -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
             <h3 class="text-base font-black text-white">👥 Gestión de Usuarios y Planteles</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -4735,7 +4712,6 @@
             </div>
           </div>
 
-          <!-- Conexión Supabase (Solo Admin) -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
             <h3 class="text-base font-black text-white">☁️ Conexión Supabase (Solo Administrador)</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -4768,7 +4744,6 @@
             </div>
           </div>
 
-          <!-- Submódulo Auditoría: Accesos, ABM y Sucesos del Sistema -->
           ${(() => {
             const allAudit = Array.isArray(appState.auditLog) ? appState.auditLog : [];
             const filteredAudit = getFilteredAuditEntries();
@@ -4800,7 +4775,6 @@
                   </div>
                 </div>
 
-                <!-- Resumen rápido por tipo de suceso -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
                     <div class="text-[10px] font-bold uppercase text-slate-400">Total Eventos</div>
@@ -4820,7 +4794,6 @@
                   </div>
                 </div>
 
-                <!-- Filtros de Auditoría -->
                 <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
@@ -4872,7 +4845,6 @@
                   </div>
                 </div>
 
-                <!-- Tabla de Eventos de Auditoría -->
                 <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800/80">
                   <table class="w-full text-left border-collapse text-xs">
                     <thead class="sticky top-0 bg-slate-950 border-b border-slate-800 text-[11px] uppercase text-slate-400">
