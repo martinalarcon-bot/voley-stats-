@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.9" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.9)</title>
+  <meta name="app-version" content="v1.10.10" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.10)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.9';
+    const APP_VERSION = 'v1.10.10';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -252,6 +252,7 @@
         teams: [],
         playersDb: [],
         matches: [],
+        ignoredDuplicatePairs: [],
         passwordResetRequests: [],
         auditLog: [],
         preMatch: {
@@ -388,6 +389,7 @@
       appState.teams = Array.isArray(appState.teams) ? appState.teams : [];
       appState.playersDb = Array.isArray(appState.playersDb) ? appState.playersDb : [];
       appState.matches = Array.isArray(appState.matches) ? appState.matches : [];
+      appState.ignoredDuplicatePairs = Array.isArray(appState.ignoredDuplicatePairs) ? appState.ignoredDuplicatePairs : [];
       appState.passwordResetRequests = Array.isArray(appState.passwordResetRequests) ? appState.passwordResetRequests : [];
       appState.auditLog = Array.isArray(appState.auditLog) ? appState.auditLog : [];
       appState.clubConfig.lines = Array.isArray(appState.clubConfig.lines) && appState.clubConfig.lines.length
@@ -1059,6 +1061,57 @@
       return common / maxLen;
     }
 
+    function makeDuplicatePairKey(idA, idB) {
+      return [String(idA || ''), String(idB || '')].sort().join('::');
+    }
+
+    function isDuplicatePairIgnored(idA, idB) {
+      const key = makeDuplicatePairKey(idA, idB);
+      return Array.isArray(appState?.ignoredDuplicatePairs) && appState.ignoredDuplicatePairs.includes(key);
+    }
+
+    function ignoreDuplicatePair(idA, idB) {
+      if (!appState) return;
+      appState.ignoredDuplicatePairs = Array.isArray(appState.ignoredDuplicatePairs)
+        ? [...appState.ignoredDuplicatePairs]
+        : [];
+      const key = makeDuplicatePairKey(idA, idB);
+      if (!appState.ignoredDuplicatePairs.includes(key)) {
+        appState.ignoredDuplicatePairs.push(key);
+      }
+      logAudit('IGNORE_DUPLICATE_PAIR', `Omitió similitud entre ${idA} y ${idB}`);
+      persistAll();
+      setBanner('Similitud omitida: no se volverán a agrupar como duplicados.', 'info');
+      renderApp();
+    }
+
+    function ignoreDuplicateGroup(playerIds = []) {
+      if (!appState || !Array.isArray(playerIds) || playerIds.length < 2) return;
+      appState.ignoredDuplicatePairs = Array.isArray(appState.ignoredDuplicatePairs)
+        ? [...appState.ignoredDuplicatePairs]
+        : [];
+      for (let i = 0; i < playerIds.length; i++) {
+        for (let j = i + 1; j < playerIds.length; j++) {
+          const key = makeDuplicatePairKey(playerIds[i], playerIds[j]);
+          if (!appState.ignoredDuplicatePairs.includes(key)) {
+            appState.ignoredDuplicatePairs.push(key);
+          }
+        }
+      }
+      logAudit('IGNORE_DUPLICATE_GROUP', `Omitió grupo similar (${playerIds.length} jugadores)`);
+      persistAll();
+      setBanner('Grupo omitido: se marcó que son jugadores distintos.', 'info');
+      renderApp();
+    }
+
+    function resetIgnoredDuplicates() {
+      if (!appState) return;
+      appState.ignoredDuplicatePairs = [];
+      persistAll();
+      setBanner('Se restablecieron todas las similitudes omitidas.', 'info');
+      renderApp();
+    }
+
     function findDuplicatePlayerGroups(players = []) {
       const groups = [];
       const visited = new Set();
@@ -1073,6 +1126,7 @@
         for (let j = i + 1; j < players.length; j++) {
           const candidate = players[j];
           if (!candidate || visited.has(candidate.id)) continue;
+          if (isDuplicatePairIgnored(base.id, candidate.id)) continue;
 
           const sim = computeNameSimilarity(base.name, candidate.name);
           const sameBirth =
@@ -3137,6 +3191,7 @@
           const duplicatePlayerIds = new Set(
             duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
           );
+          const ignoredPairsCount = (appState.ignoredDuplicatePairs || []).length;
 
           const filteredPlayers = allDbPlayers.filter((p) => {
             if (dbShowDuplicatesOnly && !duplicatePlayerIds.has(p.id)) {
@@ -3173,29 +3228,45 @@
                           ⚠️ Control de Duplicados o Similares (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'} detectado${duplicateGroups.length === 1 ? '' : 's'})
                         </div>
                         <div class="text-xs text-slate-300">
-                          Se detectaron fichas repetidas o similares (por ejemplo, un mismo jugador cargado en dos o más categorías). Podés fusionarlas en una sola ficha manteniendo sus equipos y estadísticas.
+                          Podés fusionar fichas repetidas de un mismo jugador o presionar <strong>Omitir</strong> si son personas distintas (ej. hermanos que comparten apellido).
                         </div>
                       </div>
-                      <button type="button" onclick="dbShowDuplicatesOnly=!dbShowDuplicatesOnly; renderApp();"
-                        class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
-                          dbShowDuplicatesOnly
-                            ? 'bg-amber-400 text-slate-950 border-amber-300'
-                            : 'bg-slate-950 text-amber-200 border-amber-400/40 hover:bg-slate-900'
-                        }">
-                        ${dbShowDuplicatesOnly ? 'Ver todos los jugadores' : 'Filtrar solo duplicados'}
-                      </button>
+                      <div class="flex flex-wrap items-center gap-2">
+                        ${
+                          ignoredPairsCount > 0
+                            ? `<button type="button" onclick="resetIgnoredDuplicates()"
+                                class="rounded-xl px-3 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300">
+                                Restablecer omitidos (${ignoredPairsCount})
+                              </button>`
+                            : ''
+                        }
+                        <button type="button" onclick="dbShowDuplicatesOnly=!dbShowDuplicatesOnly; renderApp();"
+                          class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
+                            dbShowDuplicatesOnly
+                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              : 'bg-slate-950 text-amber-200 border-amber-400/40 hover:bg-slate-900'
+                          }">
+                          ${dbShowDuplicatesOnly ? 'Ver todos los jugadores' : 'Filtrar solo duplicados'}
+                        </button>
+                      </div>
                     </div>
 
                     <div class="space-y-2.5">
                       ${duplicateGroups
                         .map((grp) => {
                           const primary = grp.players[0];
-                          const others = grp.players.slice(1);
+                          const groupIdsJson = esc(JSON.stringify(grp.players.map((x) => x.id)));
                           return `
                             <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2 text-xs">
                               <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-bold text-amber-200">${esc(grp.reason)}</span>
-                                <span class="text-[11px] text-slate-400">Ficha principal sugerida: <strong class="text-white">#${esc(primary.number || '-')} ${esc(primary.name)}</strong></span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                  <span class="text-[11px] text-slate-400">Ficha principal sugerida: <strong class="text-white">#${esc(primary.number || '-')} ${esc(primary.name)}</strong></span>
+                                  <button type="button" onclick='ignoreDuplicateGroup(${groupIdsJson})'
+                                    class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                                    Omitir grupo (son distintos)
+                                  </button>
+                                </div>
                               </div>
                               <div class="space-y-1.5">
                                 ${grp.players
@@ -3215,10 +3286,16 @@
                                         ${
                                           idx === 0
                                             ? `<span class="rounded-full bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 text-[10px] font-extrabold">Ficha Base</span>`
-                                            : `<button type="button" onclick="mergeDuplicatePlayers('${esc(primary.id)}', '${esc(item.id)}')"
-                                                class="rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
-                                                🔗 Fusionar en #${esc(primary.number || '-')} ${esc(primary.name)}
-                                              </button>`
+                                            : `<div class="flex flex-wrap items-center gap-1.5">
+                                                <button type="button" onclick="ignoreDuplicatePair('${esc(primary.id)}', '${esc(item.id)}')"
+                                                  class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                                                  Omitir
+                                                </button>
+                                                <button type="button" onclick="mergeDuplicatePlayers('${esc(primary.id)}', '${esc(item.id)}')"
+                                                  class="rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
+                                                  🔗 Fusionar en #${esc(primary.number || '-')} ${esc(primary.name)}
+                                                </button>
+                                              </div>`
                                         }
                                       </div>
                                     `;
@@ -3233,8 +3310,16 @@
                   </div>
                 `
                   : `
-                  <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/25 px-4 py-2.5 text-xs text-emerald-300 flex items-center justify-between">
+                  <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/25 px-4 py-2.5 text-xs text-emerald-300 flex flex-wrap items-center justify-between gap-2">
                     <span>✅ Sin jugadores duplicados o similares detectados en la DB general.</span>
+                    ${
+                      ignoredPairsCount > 0
+                        ? `<button type="button" onclick="resetIgnoredDuplicates()"
+                            class="rounded-lg px-2.5 py-1 text-[11px] font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300">
+                            Restablecer omitidos (${ignoredPairsCount})
+                          </button>`
+                        : ''
+                    }
                   </div>
                 `
               }
