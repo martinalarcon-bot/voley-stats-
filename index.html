@@ -80,6 +80,7 @@
     let selectedProfilePlayerId = null;
     let showForgotPasswordForm = false;
     let lastPushTimestamp = 0;
+    let lastSupabaseSyncTime = '';
     let selectedLivePlayerId = null;
     let selectedCourtRotationZone = null;
     let viewportPreviewMode = 'desktop';
@@ -814,6 +815,53 @@
     }
 
     // ==================== SUPABASE SYNC ====================
+    function formatSupabaseSyncClock(dateObj = new Date()) {
+      return dateObj.toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
+    function toggleSupabaseSyncModeFromHeader() {
+      const nextAutoSync = !Boolean(supabaseConfig.autoSync);
+      supabaseConfig = {
+        ...DEFAULT_SUPABASE_CONFIG,
+        ...supabaseConfig,
+        autoSync: nextAutoSync
+      };
+      try {
+        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
+      } catch (_err) {}
+      if (nextAutoSync && supabaseConfig.url && supabaseConfig.anonKey) {
+        pushToSupabaseSilently(true);
+      }
+      setBanner(
+        nextAutoSync
+          ? 'Sincronización con Supabase configurada en modo AUTOMÁTICA.'
+          : 'Sincronización con Supabase configurada en modo MANUAL. Usá "Guardar en la nube" cuando quieras subir cambios.',
+        'info'
+      );
+      renderApp();
+    }
+
+    async function saveNowToSupabaseFromHeader() {
+      if (supabaseConfig.autoSync) {
+        setBanner('El botón "Guardar en la nube" está disponible en modo manual.', 'warning');
+        return;
+      }
+      if (!supabaseConfig.url || !supabaseConfig.anonKey) {
+        setBanner('Configurá primero la URL y la Anon Key de Supabase en Administración.', 'warning');
+        return;
+      }
+      await pushToSupabaseSilently(true);
+      setBanner(
+        `Datos guardados en la nube (${lastSupabaseSyncTime || formatSupabaseSyncClock()}).`,
+        'success'
+      );
+      renderApp();
+    }
+
     async function testSupabaseConnection() {
       if (currentSession?.role !== 'admin') {
         setBanner('Solo el Administrador puede probar o configurar Supabase.', 'warning');
@@ -884,22 +932,24 @@
         if (Array.isArray(row.users_json) && row.users_json.length > 0) {
           usersList = ensureAdminUser(row.users_json);
         }
+        lastSupabaseSyncTime = formatSupabaseSyncClock(row.updated_at ? new Date(row.updated_at) : new Date());
         persistAll(true);
         renderApp();
       } catch (_err) {}
     }
 
-    async function pushToSupabaseSilently() {
+    async function pushToSupabaseSilently(forceManual = false) {
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
+      if (!forceManual && !supabaseConfig.autoSync) return;
       const now = Date.now();
-      if (now - lastPushTimestamp < 1200) return;
+      if (!forceManual && now - lastPushTimestamp < 1200) return;
       lastPushTimestamp = now;
 
       const table = supabaseConfig.table || 'voley_stats_db';
       const rowId = supabaseConfig.rowId || 'club_db_main';
       try {
         const endpoint = `${supabaseConfig.url}/rest/v1/${encodeURIComponent(table)}?on_conflict=id`;
-        await fetch(endpoint, {
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -914,6 +964,9 @@
             users_json: usersList
           }])
         });
+        if (res.ok) {
+          lastSupabaseSyncTime = formatSupabaseSyncClock(new Date());
+        }
       } catch (_err) {}
     }
 
@@ -2856,7 +2909,11 @@
 
     function renderTopBar() {
       const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending').length;
-      const activeTournament = getTournamentById(appState.activeTournamentId);
+      const isAutoSync = Boolean(supabaseConfig.autoSync);
+      const isCloudConfigured = Boolean(supabaseConfig.url && supabaseConfig.anonKey);
+      const syncLabel = isAutoSync ? '☁️ Sincro automática' : '🖐️ Sincro manual';
+      const syncTimeText = lastSupabaseSyncTime ? `Última: ${lastSupabaseSyncTime}` : 'Sin sincro aún';
+      const canSaveManual = !isAutoSync && isCloudConfigured;
       const navItems = [
         { id: 'inicio', label: '🏠 Inicio' },
         { id: 'equipos', label: '🏐 Equipos' },
@@ -2876,17 +2933,29 @@
       return `
         <header class="sticky top-0 z-30 bg-[#080f1d]/95 backdrop-blur border-b border-slate-800/90">
           <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 font-bold text-emerald-300">
                 Conectado como ${esc(currentSession?.username || '')} • ${currentSession?.role === 'admin' ? 'Administrador' : 'Entrenador'}
               </span>
-              ${
-                activeTournament
-                  ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-800 px-3 py-1 font-semibold text-amber-300">
-                      🏅 ${esc(formatTournamentLabel(activeTournament))}
-                    </span>`
-                  : ''
-              }
+              <button type="button" onclick="toggleSupabaseSyncModeFromHeader()"
+                title="Cambiar entre sincronización automática y manual con Supabase"
+                class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-bold transition ${
+                  isAutoSync
+                    ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/40 text-sky-200'
+                    : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/40 text-amber-200'
+                }">
+                <span>${syncLabel}</span>
+                <span class="text-[11px] font-semibold opacity-80">(${esc(syncTimeText)})</span>
+              </button>
+              <button type="button" onclick="saveNowToSupabaseFromHeader()"
+                ${canSaveManual ? '' : 'disabled'}
+                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 font-extrabold transition ${
+                  canSaveManual
+                    ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 text-slate-950 cursor-pointer'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+                }">
+                ☁️ Guardar en la nube
+              </button>
             </div>
 
             <div class="flex items-center gap-2 text-xs">
