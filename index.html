@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.16" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.16)</title>
+  <meta name="app-version" content="v1.10.18" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.18)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.16';
+    const APP_VERSION = 'v1.10.18';
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -811,6 +811,159 @@
         `Entró ${defLibero.name} por ${outgoingPlayer.name} en ${zone}. Presioná nuevamente el botón para deshacer.`,
         'success'
       );
+      renderApp();
+    }
+
+    // ==================== DOBLE CAMBIO EN VIVO ====================
+    function isSetterPlayer(player) {
+      if (!player) return false;
+      const pos = String(player.position || '').toUpperCase();
+      const sec = String(player.secondaryPosition || '').toUpperCase();
+      return pos.includes('ARM') || sec.includes('ARM');
+    }
+
+    function isOppositePlayer(player) {
+      if (!player) return false;
+      const pos = String(player.position || '').toUpperCase();
+      const sec = String(player.secondaryPosition || '').toUpperCase();
+      return pos.includes('OP') || sec.includes('OP');
+    }
+
+    function toggleDoubleSubstitution() {
+      const lm = appState.liveMatch;
+      if (!lm) return;
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
+
+      snapshotLiveMatch();
+
+      const activeDouble = lm.activeDoubleSub || null;
+      if (activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0) {
+        const revertedNames = [];
+        activeDouble.swaps.forEach((sw) => {
+          const inSub = getPlayerById(sw.subId);
+          const outStarter = getPlayerById(sw.starterId);
+          if (sw.zone && lm.court[sw.zone] === sw.subId) {
+            lm.court[sw.zone] = sw.starterId;
+          }
+          lm.benchIds = lm.benchIds.filter((id) => id !== sw.starterId);
+          if (sw.subId && !lm.benchIds.includes(sw.subId)) {
+            lm.benchIds.push(sw.subId);
+          }
+          if (outStarter && inSub) {
+            revertedNames.push(`#${outStarter.number || '-'} ${outStarter.name} por #${inSub.number || '-'} ${inSub.name}`);
+          }
+        });
+
+        lm.activeDoubleSub = null;
+        if (selectedCourtRotationZone && lm.court[selectedCourtRotationZone]) {
+          selectedLivePlayerId = lm.court[selectedCourtRotationZone];
+        }
+
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Doble cambio deshecho: regresan ${revertedNames.join(' y ')}.`
+        });
+        logAudit('DOUBLE_SUB_UNDO', `Deshizo doble cambio: ${revertedNames.join(' / ')}`);
+        persistAll();
+        setBanner('Doble cambio deshecho: volvieron los jugadores titulares.', 'info');
+        renderApp();
+        return;
+      }
+
+      const roster = getMatchRoster(lm);
+      const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
+      const courtIds = new Set(zones.map((z) => lm.court[z]).filter(Boolean));
+      const benchPool = roster.filter((p) => !courtIds.has(p.id) && !isLiberoPlayer(p));
+
+      const subSetter =
+        getPlayerById(lm.doubleSubSetterId || appState.preMatch?.doubleSubSetterId) ||
+        benchPool.find((p) => isSetterPlayer(p)) ||
+        null;
+
+      const subOpposite =
+        getPlayerById(lm.doubleSubOppositeId || appState.preMatch?.doubleSubOppositeId) ||
+        benchPool.find((p) => isOppositePlayer(p) && p.id !== subSetter?.id) ||
+        null;
+
+      const swaps = [];
+
+      if (subSetter) {
+        const starterSetterZone = zones.find((z) => {
+          const p = getPlayerById(lm.court[z]);
+          return p && isSetterPlayer(p) && !isLiberoPlayer(p) && p.id !== subSetter.id;
+        });
+        if (starterSetterZone) {
+          const starterSetter = getPlayerById(lm.court[starterSetterZone]);
+          lm.court[starterSetterZone] = subSetter.id;
+          lm.benchIds = lm.benchIds.filter((id) => id !== subSetter.id);
+          if (!lm.benchIds.includes(starterSetter.id)) lm.benchIds.push(starterSetter.id);
+          swaps.push({
+            role: 'ARMADOR',
+            zone: starterSetterZone,
+            subId: subSetter.id,
+            starterId: starterSetter.id
+          });
+        }
+      }
+
+      if (subOpposite) {
+        const starterOppZone = zones.find((z) => {
+          const p = getPlayerById(lm.court[z]);
+          return (
+            p &&
+            isOppositePlayer(p) &&
+            !isLiberoPlayer(p) &&
+            p.id !== subOpposite.id &&
+            !swaps.some((s) => s.zone === z)
+          );
+        });
+        if (starterOppZone) {
+          const starterOpp = getPlayerById(lm.court[starterOppZone]);
+          lm.court[starterOppZone] = subOpposite.id;
+          lm.benchIds = lm.benchIds.filter((id) => id !== subOpposite.id);
+          if (!lm.benchIds.includes(starterOpp.id)) lm.benchIds.push(starterOpp.id);
+          swaps.push({
+            role: 'OPUESTO',
+            zone: starterOppZone,
+            subId: subOpposite.id,
+            starterId: starterOpp.id
+          });
+        }
+      }
+
+      if (!swaps.length) {
+        setBanner(
+          'Asigná un Armador y/o un Opuesto suplente en Prepartido (o tenelos en banca) para ejecutar el Doble Cambio.',
+          'warning'
+        );
+        renderApp();
+        return;
+      }
+
+      lm.activeDoubleSub = {
+        swaps,
+        appliedAt: new Date().toISOString()
+      };
+      lm.doubleSubUsed = true;
+
+      const summary = swaps
+        .map((sw) => {
+          const inP = getPlayerById(sw.subId);
+          const outP = getPlayerById(sw.starterId);
+          return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''} (${sw.zone})`;
+        })
+        .join(' y ');
+
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: `Doble cambio aplicado: entran ${summary}.`
+      });
+      logAudit('DOUBLE_SUB_IN', `Aplicó doble cambio: ${summary}`);
+      persistAll();
+      setBanner(`Doble cambio realizado: ${summary}. Presioná nuevamente para deshacer.`, 'success');
       renderApp();
     }
 
@@ -4055,6 +4208,8 @@
       const activeSwap = lm.activeLiberoRotationSwap || null;
       const swapOutgoing = activeSwap ? getPlayerById(activeSwap.outgoingPlayerId) : null;
       const swapLibero = activeSwap ? getPlayerById(activeSwap.liberoId) : (getPlayerById(lm.defLiberoId) || correspondingLibero);
+      const activeDouble = lm.activeDoubleSub || null;
+      const hasActiveDouble = Boolean(activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0);
       const rotationSelection = getSelectedCourtRotationPlayer(lm);
 
       const zoneBox = (zKey, zLabel) => {
@@ -4119,6 +4274,14 @@
               <button type="button" onclick="manualRotateCourt()"
                 class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-3.5 py-2 text-xs">
                 ↻ Rotar Cancha
+              </button>
+              <button type="button" onclick="toggleDoubleSubstitution()"
+                class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition border ${
+                  hasActiveDouble
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300 shadow-md shadow-amber-400/20'
+                    : 'bg-violet-500 hover:bg-violet-400 text-white border-violet-400 shadow-md shadow-violet-500/20'
+                }">
+                ${hasActiveDouble ? '↩️ Deshacer Doble Cambio' : '🔁 Doble Cambio'}
               </button>
               <button type="button" onclick="undoLastPlay()"
                 class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
@@ -4186,30 +4349,27 @@
               </button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              ${zoneBox('Z4', 'Z4')}
-              ${zoneBox('Z3', 'Z3')}
-              ${zoneBox('Z2', 'Z2')}
-              ${zoneBox('Z5', 'Z5')}
-              ${zoneBox('Z6', 'Z6')}
-              ${zoneBox('Z1', 'Z1 • Saque')}
-            </div>
-
-            <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="font-extrabold uppercase tracking-wider text-sky-300">Líbero correspondiente (${esc(correspondingRoleLabel)}):</span>
-                ${
-                  correspondingLibero
-                    ? `<button type="button" onclick="selectedLivePlayerId='${esc(correspondingLibero.id)}'; renderApp();"
-                        class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
-                          activePlayer?.id === correspondingLibero.id
-                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
-                            : 'bg-slate-950 text-sky-200 border-sky-500/40 hover:border-sky-400'
-                        }">
-                        #${esc(correspondingLibero.number || '-')} ${esc(correspondingLibero.name)} (${esc(correspondingLibero.position)})
-                      </button>`
-                    : `<span class="text-slate-400">Sin líbero asignado</span>`
-                }
+            ${
+              hasActiveDouble
+                ? `<div class="rounded-2xl bg-violet-950/40 border border-violet-400/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-violet-200">
+                      🔁 Doble cambio en cancha: ${esc(
+                        activeDouble.swaps
+                          .map((sw) => {
+                            const inP = getPlayerById(sw.subId);
+                            const outP = getPlayerById(sw.starterId);
+                            return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''} (${sw.zone})`;
+                          })
+                          .join(' • ')
+                      )}
+                    </span>
+                    <button type="button" onclick="toggleDoubleSubstitution()"
+                      class="rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3 py-1 text-[11px]">
+                      ↩️ Deshacer Doble Cambio
+                    </button>
+                  </div>`
+                : ''
+            }
               </div>
               ${
                 designatedLiberos.length > 1
@@ -4322,68 +4482,88 @@
             ${
               activePlayer
                 ? `
-                <div class="rounded-2xl bg-slate-950/95 border border-emerald-500/30 p-4 space-y-3">
-                  <div class="flex items-center justify-between">
+                <div class="rounded-2xl bg-slate-950/95 border border-emerald-500/30 p-4 space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
                     <span class="text-sm font-black text-white">#${esc(activePlayer.number || '-')} ${esc(activePlayer.name)}</span>
                     <span class="text-xs font-bold text-emerald-300">${esc(activePlayer.position)}</span>
                   </div>
-                  <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
-                      class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
-                      Ace
-                    </button>
-                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                      Saque +
-                    </button>
-                    <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
-                      class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                      Err. Saque
-                    </button>
 
-                    ${
-                      !isLiberoPlayer(activePlayer)
-                        ? `
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
-                          class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
-                          Ataque Punto
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="rounded-2xl bg-emerald-950/15 border border-emerald-500/25 p-3.5 space-y-2.5">
+                      <div class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                        ⚔️ Ataque y Saque
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
+                          Ace
                         </button>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'CONTINUE')"
-                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
-                          Ataque + / Sigue
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
+                          class="rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-200 font-bold px-3 py-1.5 text-xs">
+                          Saque +
                         </button>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
-                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                          Err. Ataque
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                          Err. Saque
                         </button>
-                        <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
-                          class="rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 font-bold px-3 py-1.5 text-xs">
-                          Bloqueo Pt
-                        </button>
-                        <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
-                          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                          Toque Bloq.
-                        </button>
-                      `
-                        : ''
-                    }
+                        ${
+                          !isLiberoPlayer(activePlayer)
+                            ? `
+                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
+                              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
+                              Ataque Punto
+                            </button>
+                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'CONTINUE')"
+                              class="rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 font-bold px-3 py-1.5 text-xs">
+                              Ataque + / Sigue
+                            </button>
+                            <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
+                              class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                              Err. Ataque
+                            </button>
+                          `
+                            : ''
+                        }
+                      </div>
+                    </div>
 
-                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
-                      class="rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
-                      Rec PP
-                    </button>
-                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                      Rec P+
-                    </button>
-                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                      Rec P-
-                    </button>
-                    <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
-                      class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold px-3 py-1.5 text-xs">
-                      Err. Rec
-                    </button>
+                    <div class="rounded-2xl bg-sky-950/15 border border-sky-500/25 p-3.5 space-y-2.5">
+                      <div class="text-[11px] font-black uppercase tracking-wider text-sky-300">
+                        🛡️ Defensa, Recepción y Bloqueo
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        ${
+                          !isLiberoPlayer(activePlayer)
+                            ? `
+                            <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
+                              class="rounded-xl bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 font-bold px-3 py-1.5 text-xs">
+                              Bloqueo Pt
+                            </button>
+                            <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
+                              class="rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 font-bold px-3 py-1.5 text-xs">
+                              Toque Bloq.
+                            </button>
+                          `
+                            : ''
+                        }
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
+                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                          Rec PP
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
+                          class="rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold px-3 py-1.5 text-xs">
+                          Rec P+
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
+                          class="rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold px-3 py-1.5 text-xs">
+                          Rec P-
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                          Err. Rec
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               `
