@@ -409,8 +409,51 @@
           doubleSubSetterId: null,
           doubleSubOppositeId: null
         },
+        liveMatchByUser: {},
         liveMatch: createDefaultLiveMatch(null, defaultTournamentId)
       };
+    }
+
+    function getLiveMatchSessionKey(sessionObj = currentSession) {
+      const idPart = String(sessionObj?.userId || sessionObj?.username || 'guest')
+        .trim()
+        .toLowerCase();
+      return idPart || 'guest';
+    }
+
+    function getCurrentUserLiveMatch(createIfMissing = true) {
+      if (!appState) return createIfMissing ? createDefaultLiveMatch() : null;
+      appState.liveMatchByUser =
+        appState.liveMatchByUser && typeof appState.liveMatchByUser === 'object'
+          ? appState.liveMatchByUser
+          : {};
+      const key = getLiveMatchSessionKey(currentSession);
+      if (!appState.liveMatchByUser[key]) {
+        if (!createIfMissing) return null;
+        appState.liveMatchByUser[key] = createDefaultLiveMatch(
+          appState.activeTeamId || null,
+          appState.activeTournamentId || null
+        );
+      }
+      appState.liveMatch = appState.liveMatchByUser[key];
+      return appState.liveMatch;
+    }
+
+    function setCurrentUserLiveMatch(nextMatch) {
+      if (!appState) return;
+      appState.liveMatchByUser =
+        appState.liveMatchByUser && typeof appState.liveMatchByUser === 'object'
+          ? appState.liveMatchByUser
+          : {};
+      const key = getLiveMatchSessionKey(currentSession);
+      appState.liveMatchByUser[key] = nextMatch;
+      appState.liveMatch = nextMatch;
+    }
+
+    function syncActiveLiveMatchPointer() {
+      if (!appState) return;
+      const current = getCurrentUserLiveMatch(true);
+      appState.liveMatch = current;
     }
 
     function ensureAdminUser(users) {
@@ -534,6 +577,24 @@
       appState.ignoredDuplicatePairs = Array.isArray(appState.ignoredDuplicatePairs) ? appState.ignoredDuplicatePairs : [];
       appState.passwordResetRequests = Array.isArray(appState.passwordResetRequests) ? appState.passwordResetRequests : [];
       appState.auditLog = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+      appState.liveMatchByUser =
+        appState.liveMatchByUser && typeof appState.liveMatchByUser === 'object'
+          ? appState.liveMatchByUser
+          : {};
+      if (
+        loadedState?.liveMatch &&
+        typeof loadedState.liveMatch === 'object' &&
+        Object.keys(appState.liveMatchByUser).length === 0
+      ) {
+        const hasActiveLiveData =
+          Boolean(loadedState.liveMatch.teamId) ||
+          (Array.isArray(loadedState.liveMatch.plays) && loadedState.liveMatch.plays.length > 0) ||
+          (loadedState.liveMatch.score &&
+            (Number(loadedState.liveMatch.score.team) > 0 || Number(loadedState.liveMatch.score.opp) > 0));
+        if (hasActiveLiveData) {
+          appState.liveMatchByUser.usr_defeadmin = loadedState.liveMatch;
+        }
+      }
       appState.clubConfig.lines = Array.isArray(appState.clubConfig.lines) && appState.clubConfig.lines.length
         ? appState.clubConfig.lines
         : [...DEFAULT_LINES];
@@ -591,10 +652,12 @@
       if (!appState.activeTournamentId && appState.tournaments[0]) {
         appState.activeTournamentId = appState.tournaments[0].id;
       }
+      syncActiveLiveMatchPointer();
     }
 
     function persistAll(skipCloud = false) {
       if (!appState) return;
+      syncActiveLiveMatchPointer();
       usersList = ensureAdminUser(usersList);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -703,7 +766,7 @@
     }
 
     function toggleLiberoRotationSwap() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
       lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
@@ -833,7 +896,7 @@
     }
 
     function toggleDoubleSubstitution() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
       lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
@@ -1082,11 +1145,24 @@
           const hasLocalTeams = (appState?.teams?.length || 0) > 0;
           const remoteHasTeams = (row.state_json.teams?.length || 0) > 0;
           if (!hasLocalTeams || remoteHasTeams) {
+            const localLiveByUser =
+              appState?.liveMatchByUser && typeof appState.liveMatchByUser === 'object'
+                ? { ...appState.liveMatchByUser }
+                : {};
+            const remoteLiveByUser =
+              row.state_json.liveMatchByUser && typeof row.state_json.liveMatchByUser === 'object'
+                ? row.state_json.liveMatchByUser
+                : {};
             appState = {
               ...buildDefaultSeed(),
               ...row.state_json,
+              liveMatchByUser: {
+                ...remoteLiveByUser,
+                ...localLiveByUser
+              },
               activeTab: appState.activeTab || row.state_json.activeTab || 'inicio'
             };
+            syncActiveLiveMatchPointer();
           }
         }
         if (Array.isArray(row.users_json) && row.users_json.length > 0) {
@@ -1104,6 +1180,7 @@
       const now = Date.now();
       if (!forceManual && now - lastPushTimestamp < 1200) return;
       lastPushTimestamp = now;
+      syncActiveLiveMatchPointer();
 
       const table = supabaseConfig.table || 'voley_stats_db';
       const rowId = supabaseConfig.rowId || 'club_db_main';
@@ -1167,6 +1244,10 @@
       appState.activeTab = 'inicio';
       activeEquiposSubmenu = null;
       showForgotPasswordForm = false;
+      selectedLivePlayerId = null;
+      selectedCourtRotationZone = null;
+      pendingFinishMatchModal = false;
+      syncActiveLiveMatchPointer();
       logAudit('LOGIN', `Ingresó ${found.username} (${found.role})`);
       persistAll();
       setBanner(`Bienvenido, ${found.fullName || found.username}.`, 'success');
@@ -1226,6 +1307,10 @@
         persistAll();
       }
       currentSession = null;
+      selectedLivePlayerId = null;
+      selectedCourtRotationZone = null;
+      pendingFinishMatchModal = false;
+      appState.liveMatch = createDefaultLiveMatch(null, appState.activeTournamentId || null);
       try {
         sessionStorage.removeItem(SESSION_KEY);
         localStorage.removeItem(SESSION_KEY);
@@ -1814,6 +1899,19 @@
           new Set(appState.liveMatch.rosterIds.map((id) => (id === duplicate.id ? primary.id : id)))
         );
       }
+      Object.values(appState.liveMatchByUser || {}).forEach((userLm) => {
+        if (!userLm) return;
+        if (userLm.statsByPlayer?.[duplicate.id]) {
+          userLm.statsByPlayer[primary.id] = userLm.statsByPlayer[primary.id] || emptyPlayerStats();
+          addStats(userLm.statsByPlayer[primary.id], userLm.statsByPlayer[duplicate.id]);
+          delete userLm.statsByPlayer[duplicate.id];
+        }
+        if (Array.isArray(userLm.rosterIds)) {
+          userLm.rosterIds = Array.from(
+            new Set(userLm.rosterIds.map((id) => (id === duplicate.id ? primary.id : id)))
+          );
+        }
+      });
 
       appState.playersDb = (appState.playersDb || []).filter((p) => p.id !== duplicate.id);
 
@@ -2397,7 +2495,7 @@
         });
       }
 
-      appState.liveMatch = newLive;
+      setCurrentUserLiveMatch(newLive);
       appState.activeTeamId = selectedTeamId;
       appState.activeTournamentId = selectedTournamentId;
       appState.activeTab = 'vivo';
@@ -2411,7 +2509,7 @@
 
     // ==================== EN VIVO: ROTACIÓN, LÍBEROS Y JUGADAS ====================
     function snapshotLiveMatch() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       const clone = {
         ...lm,
@@ -2435,14 +2533,14 @@
     }
 
     function undoLastPlay() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm || !Array.isArray(lm.history) || lm.history.length === 0) {
         setBanner('No hay más jugadas para deshacer.', 'info');
         return;
       }
       const prev = lm.history.pop();
       const restoredHistory = [...lm.history];
-      appState.liveMatch = { ...prev, history: restoredHistory };
+      setCurrentUserLiveMatch({ ...prev, history: restoredHistory });
       persistAll();
       setBanner('Última jugada deshecha.', 'info');
       renderApp();
@@ -2560,7 +2658,7 @@
     }
 
     function manualRotateCourt() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
       rotateCourtClockwise(lm, false);
@@ -2570,7 +2668,7 @@
     }
 
     function assignLiberoRole(roleType, playerId) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
       const chosenId = playerId || null;
@@ -2662,7 +2760,7 @@
     }
 
     function recordServeAction(playerId, kind) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
       const player = getPlayerById(playerId);
@@ -2687,7 +2785,7 @@
     }
 
     function recordBlockAction(playerId, kind) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
       const player = getPlayerById(playerId);
@@ -2709,7 +2807,7 @@
     }
 
     function recordReceptionAction(playerId, grade) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
 
       snapshotLiveMatch();
@@ -2784,7 +2882,7 @@
     }
 
     function resolvePerfectSetAttack(attackerId, attackOutcome) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
 
       snapshotLiveMatch();
@@ -2855,7 +2953,7 @@
     }
 
     function cancelPerfectReceptionFlow() {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       lm.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
       persistAll(true);
@@ -2863,7 +2961,7 @@
     }
 
     function openFinishMatchPrompt() {
-      if (!appState?.liveMatch) return;
+      if (!getCurrentUserLiveMatch(true)) return;
       pendingFinishMatchModal = true;
       renderApp();
     }
@@ -2874,7 +2972,7 @@
     }
 
     function finalizeLiveMatch(saveToLibrary) {
-      const lm = appState.liveMatch;
+      const lm = getCurrentUserLiveMatch(true);
       pendingFinishMatchModal = false;
       if (!lm) return;
 
@@ -2911,7 +3009,7 @@
 
       const nextTeamId = lm.teamId || appState.activeTeamId || null;
       const nextTournamentId = lm.tournamentId || appState.activeTournamentId || null;
-      appState.liveMatch = createDefaultLiveMatch(nextTeamId, nextTournamentId);
+      setCurrentUserLiveMatch(createDefaultLiveMatch(nextTeamId, nextTournamentId));
       selectedLivePlayerId = null;
       selectedCourtRotationZone = null;
 
@@ -4270,7 +4368,7 @@
     }
 
     function renderVivoTab() {
-      const lm = appState.liveMatch || createDefaultLiveMatch();
+      const lm = getCurrentUserLiveMatch(true);
       const team = getTeamById(lm.teamId);
       const roster = getMatchRoster(lm);
       const courtIds = Object.values(lm.court || {}).filter(Boolean);
@@ -4528,10 +4626,14 @@
               </div>
               ${
                 availablePlayers.length
-                  ? `<select onchange="selectedLivePlayerId=this.value; const z=Object.keys(appState.liveMatch.court||{}).find(k=>appState.liveMatch.court[k]===this.value); if(z) selectedCourtRotationZone=z; renderApp();"
+                  ? `<select onchange="selectedLivePlayerId=this.value; const z=Object.keys(getCurrentUserLiveMatch(true).court||{}).find(k=>getCurrentUserLiveMatch(true).court[k]===this.value); if(z) selectedCourtRotationZone=z; renderApp();"
                       class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white font-bold">
                       ${availablePlayers
-                        .map((p) => `<option value="${esc(p.id)}" ${activePlayer?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)}</option>`)
+                        .map((p) => {
+                          const pNum = getPlayerNumberForTeam(p, lm.teamId) || '-';
+                          const isSelected = activePlayer && activePlayer.id === p.id;
+                          return `<option value="${esc(p.id)}" ${isSelected ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
+                        })
                         .join('')}
                     </select>`
                   : ''
