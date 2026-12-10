@@ -840,10 +840,14 @@
       const activeDouble = lm.activeDoubleSub || null;
       if (activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0) {
         const revertedNames = [];
+        const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
         activeDouble.swaps.forEach((sw) => {
           const inSub = getPlayerById(sw.subId);
           const outStarter = getPlayerById(sw.starterId);
-          if (sw.zone && lm.court[sw.zone] === sw.subId) {
+          const currentSubZone = zones.find((z) => lm.court[z] === sw.subId);
+          if (currentSubZone && sw.starterId) {
+            lm.court[currentSubZone] = sw.starterId;
+          } else if (sw.zone && !lm.court[sw.zone] && sw.starterId) {
             lm.court[sw.zone] = sw.starterId;
           }
           lm.benchIds = lm.benchIds.filter((id) => id !== sw.starterId);
@@ -4367,7 +4371,7 @@
                           .map((sw) => {
                             const inP = getPlayerById(sw.subId);
                             const outP = getPlayerById(sw.starterId);
-                            return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''} (${sw.zone})`;
+                            return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''}`;
                           })
                           .join(' • ')
                       )}
@@ -4378,6 +4382,109 @@
                     </button>
                   </div>`
                 : ''
+            }
+          </div>
+
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div>
+                <h3 class="text-sm font-black uppercase tracking-wider text-white">Acciones del Jugador Seleccionado</h3>
+                <p class="text-xs text-slate-400">
+                  Jugador activo: <strong class="text-emerald-300">${activePlayer ? `#${esc(getPlayerNumberForTeam(activePlayer, lm.teamId) || '-')} ${esc(activePlayer.name)} (${esc(formatPlayerPositions(activePlayer))})` : 'Ninguno'}</strong>
+                </p>
+              </div>
+              ${
+                availablePlayers.length
+                  ? `<select onchange="selectedLivePlayerId=this.value; const z=Object.keys(appState.liveMatch.court||{}).find(k=>appState.liveMatch.court[k]===this.value); if(z) selectedCourtRotationZone=z; renderApp();"
+                      class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white font-bold">
+                      ${availablePlayers
+                        .map((p) => `<option value="${esc(p.id)}" ${activePlayer?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)}</option>`)
+                        .join('')}
+                    </select>`
+                  : ''
+              }
+            </div>
+
+            ${
+              activePlayer
+                ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="rounded-2xl bg-rose-950/20 border border-rose-500/30 p-4 space-y-3">
+                      <div class="text-xs font-black uppercase tracking-wider text-rose-300">⚔️ Ataque y Saque</div>
+                      <div class="space-y-2">
+                        <div class="text-[11px] font-bold text-slate-300">Saque</div>
+                        <div class="grid grid-cols-3 gap-2">
+                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
+                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                            Ace (+Pt)
+                          </button>
+                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
+                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
+                            Saque +
+                          </button>
+                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
+                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
+                            Error Saque
+                          </button>
+                        </div>
+                      </div>
+                      <div class="space-y-2 pt-1">
+                        <div class="text-[11px] font-bold text-slate-300">Ataque (con armado perfecto / resolución)</div>
+                        <div class="grid grid-cols-3 gap-2">
+                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
+                            class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2 text-xs">
+                            Ataque Pt
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'IN_PLAY')"
+                            class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
+                            En Juego
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
+                            class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2 text-xs">
+                            Error Ataque
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-sky-950/20 border border-sky-500/30 p-4 space-y-3">
+                      <div class="text-xs font-black uppercase tracking-wider text-sky-300">🛡️ Defensa, Recepción y Bloqueo</div>
+                      <div class="space-y-2">
+                        <div class="text-[11px] font-bold text-slate-300">Recepción</div>
+                        <div class="grid grid-cols-4 gap-2">
+                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
+                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                            PP
+                          </button>
+                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
+                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
+                            P+
+                          </button>
+                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
+                            class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
+                            P-
+                          </button>
+                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
+                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
+                            Error
+                          </button>
+                        </div>
+                      </div>
+                      <div class="space-y-2 pt-1">
+                        <div class="text-[11px] font-bold text-slate-300">Bloqueo</div>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
+                            class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2 text-xs">
+                            Bloqueo Punto (+Pt)
+                          </button>
+                          <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
+                            class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-200 font-extrabold py-2 text-xs">
+                            Toque / Defensa
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>`
+                : `<div class="text-xs text-slate-400">Seleccioná un jugador para registrar acciones.</div>`
             }
           </div>
 
