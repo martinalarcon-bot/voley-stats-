@@ -884,7 +884,6 @@
       renderApp();
     }
 
-    // ==================== DOBLE CAMBIO EN VIVO ====================
     function isSetterPlayer(player) {
       if (!player) return false;
       const pos = String(player.position || '').toUpperCase();
@@ -1041,7 +1040,6 @@
       renderApp();
     }
 
-    // ==================== SUPABASE SYNC ====================
     function formatSupabaseSyncClock(dateObj = new Date()) {
       return dateObj.toLocaleTimeString('es-AR', {
         hour: '2-digit',
@@ -1130,7 +1128,6 @@
     function shouldAllowBackgroundSync() {
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return false;
       if (document.hidden || isUserCurrentlyTyping()) return false;
-      // En pantalla de login, solo sincronizar si se presionó "Me olvidé la contraseña"
       if (!currentSession) {
         return Boolean(showForgotPasswordForm);
       }
@@ -1266,7 +1263,6 @@
       } catch (_err) {}
     }
 
-    // ==================== AUTH & PASSWORD RESET ====================
     function isValidStrongPassword(pwd = '') {
       const clean = String(pwd || '');
       return clean.length >= 8 && /[A-Za-z]/.test(clean) && /[0-9]/.test(clean);
@@ -1438,27 +1434,6 @@
       );
       if (user) {
         user.password = newPassword;
-        user.mustChangePassword = true;
-        user.active = true;
-      }
-      reqItem.status = 'resolved';
-      reqItem.resolvedAt = new Date().toISOString();
-      logAudit('RESET_PASSWORD', `Blanqueó clave de ${reqItem.username} a "${newPassword}" con cambio obligatorio`);
-      persistAll();
-      setBanner(`Contraseña de ${reqItem.username} restablecida a "${newPassword}" (deberá cambiarla al ingresar).`, 'success');
-      renderApp();
-    }
-
-    function approvePasswordReset(requestId, newPassword = '1234') {
-      if (currentSession?.role !== 'admin') return;
-      const reqItem = (appState.passwordResetRequests || []).find((r) => r.id === requestId);
-      if (!reqItem) return;
-
-      const user = usersList.find(
-        (u) => String(u.username || '').toLowerCase() === String(reqItem.username || '').toLowerCase()
-      );
-      if (user) {
-        user.password = newPassword;
         user.active = true;
       }
       reqItem.status = 'resolved';
@@ -1486,7 +1461,6 @@
       renderApp();
     }
 
-    // ==================== NAVIGATION ====================
     function setTab(tab) {
       appState.activeTab = tab;
       if (tab !== 'equipos') {
@@ -1554,7 +1528,6 @@
       `;
     }
 
-    // ==================== TU CLUB (ABM TIRAS Y TORNEOS) ====================
     function addClubLine() {
       const input = document.getElementById('new-line-name');
       const raw = (input?.value || '').trim().toUpperCase();
@@ -1683,7 +1656,6 @@
       renderApp();
     }
 
-    // ==================== PLANTELES & DB GENERAL DE JUGADORES ====================
     function saveTeamFromForm() {
       const name = (document.getElementById('team-name')?.value || '').trim();
       const category = document.getElementById('team-category')?.value || 'Sub-14';
@@ -2426,7 +2398,6 @@
       renderApp();
     }
 
-    // ==================== PASE DE TEMPORADA ====================
     function suggestCategoryForPlayer(player, originTeam, targetYear) {
       const originCatIdx = CATEGORIES.indexOf(originTeam?.category || 'Sub-14');
       let minAllowedCatIdx = originCatIdx >= 0
@@ -2573,7 +2544,6 @@
       renderApp();
     }
 
-    // ==================== PREPARTIDO ====================
     function syncPreMatchTeamRoster(teamId) {
       const pm = appState.preMatch;
       pm.teamId = teamId;
@@ -2693,7 +2663,6 @@
       renderApp();
     }
 
-    // ==================== EN VIVO: ROTACIÓN, LÍBEROS Y JUGADAS ====================
     function snapshotLiveMatch() {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -3465,7 +3434,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // ==================== ADMIN (USUARIOS & REINICIO) ====================
     function saveUserFromAdminForm() {
       if (currentSession?.role !== 'admin') return;
       const username = (document.getElementById('adm-username')?.value || '').trim();
@@ -3554,7 +3522,6 @@
       renderApp();
     }
 
-    // ==================== RENDERIZADO DE VISTAS ====================
     function renderLoginView() {
       if (pendingForcePasswordUserId) {
         const targetUser = usersList.find((u) => u.id === pendingForcePasswordUserId);
@@ -4835,7 +4802,6 @@
       const liberos = roster.filter((p) => isLiberoPlayer(p));
 
       const isWeServing = lm.servingTeam === 'team';
-      const correspondingRoleLabel = isWeServing ? 'Defensa' : 'Recepción';
       const correspondingLiberoId = isWeServing
         ? (lm.defLiberoId || lm.recLiberoId || liberos[0]?.id || null)
         : (lm.recLiberoId || lm.defLiberoId || liberos[0]?.id || null);
@@ -4883,7 +4849,6 @@
             : null) ||
           attackerCandidates[0] ||
           activePlayer);
-      const isFlowPlayerLibero = Boolean(effectiveAttacker && isLiberoPlayer(effectiveAttacker));
 
       const zoneBox = (zKey, zLabel) => {
         const pid = lm.court?.[zKey];
@@ -5145,447 +5110,351 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/25 pb-2.5">
                       <div>
                         <div class="text-xs font-black uppercase tracking-wider text-sky-300">
-                          📥 Saque Rival — Solo Opciones de Recepción
+                          📥 Saque del Rival — Seleccioná Receptor y Calidad de Recepción
                         </div>
                         <div class="text-xs text-slate-300 mt-0.5">
-                          Receptor seleccionado: <strong class="text-white">${activePlayer ? `#${esc(getPlayerNumberForTeam(activePlayer, lm.teamId) || '-')} ${esc(activePlayer.name)} (${esc(formatPlayerPositions(activePlayer))})` : 'Jugador en cancha'}</strong>
+                          Jugador receptor seleccionado: <strong class="text-white">${activePlayer ? `#${esc(getPlayerNumberForTeam(activePlayer, lm.teamId) || '-')} ${esc(activePlayer.name)} (${esc(formatPlayerPositions(activePlayer))})` : 'Seleccioná un jugador'}</strong>
                         </div>
                       </div>
                       <span class="rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-[10px] font-black text-sky-200">
-                        RECEPCIÓN ACTIVA
+                        SOLO RECEPCIÓN
                       </span>
                     </div>
 
-                    ${
-                      activePlayer
-                        ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
-                              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-xs">
-                              PP (Armado Perfecto)
-                            </button>
-                            <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
-                              class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-3 text-xs">
-                              P+ (Armado Perfecto)
-                            </button>
-                            <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
-                              class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 text-xs">
-                              P- (Armado Forzado)
-                            </button>
-                            <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
-                              class="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold py-3 text-xs">
-                              Error Recepción
-                            </button>
-                          </div>`
-                        : `<div class="text-xs text-slate-400">Seleccioná un jugador en cancha para registrar la recepción.</div>`
-                    }
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'PP')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-xs shadow-md shadow-emerald-500/20">
+                        PP (Perfecta)
+                      </button>
+                      <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'P+')"
+                        class="rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-extrabold py-3 text-xs">
+                        P+ (Positiva)
+                      </button>
+                      <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'P-')"
+                        class="rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-extrabold py-3 text-xs">
+                        P- (Negativa)
+                      </button>
+                      <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'ERR')"
+                        class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold py-3 text-xs">
+                        Error Rec.
+                      </button>
+                    </div>
                   </div>`
                 : recFlow
-                ? isSetterTouchedFlow
-                  ? `<div class="rounded-2xl bg-violet-950/35 border border-violet-400/50 p-4 space-y-3.5">
-                      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/25 pb-2.5">
-                        <div>
-                          <div class="text-xs font-black uppercase tracking-wider text-violet-300">
-                            🏐 Armador Recibió / Defendió — Armado por Resto en Cancha (1ª Opción: Líbero) + Free Ball
-                          </div>
-                          <div class="text-xs text-slate-300 mt-0.5">
-                            Armador que recibió/defendió: <strong class="text-white">${flowReceiver ? `#${esc(getPlayerNumberForTeam(flowReceiver, lm.teamId) || '-')} ${esc(flowReceiver.name)}` : 'Armador'}</strong>
-                            • Armador alternativo sugerido: <strong class="text-sky-300">${flowSetter ? `#${esc(getPlayerNumberForTeam(flowSetter, lm.teamId) || '-')} ${esc(flowSetter.name)}${isLiberoPlayer(flowSetter) ? ' (LÍBERO)' : ''}` : 'Jugador en cancha'}</strong>
-                          </div>
-                        </div>
-                        <button type="button" onclick="cancelPerfectReceptionFlow()"
-                          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-[11px]">
-                          Cancelar flujo
-                        </button>
-                      </div>
-
-                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                          <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">🎯 ¿Quién armó? (1ª opción: Líbero)</label>
-                          <select id="pp-set-error-player" onchange="getCurrentUserLiveMatch(true).receptionFlow.setterId=this.value; renderApp();"
-                            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
-                            ${(setterCandidatesForTouched.length ? setterCandidatesForTouched : onCourtPlayers)
-                              .map((p, idx) => `<option value="${esc(p.id)}" ${flowSetter?.id === p.id ? 'selected' : ''}>${idx === 0 ? '⭐ ' : ''}#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
-                              .join('')}
-                          </select>
-                        </div>
-                        <div>
-                          <label class="block text-[11px] font-bold uppercase text-rose-300 mb-1">⚔️ Jugador que ataca / pasa Free Ball</label>
-                          <select id="pp-attacker-select" onchange="selectedLivePlayerId=this.value; renderApp();"
-                            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
-                            ${(setterCandidatesForTouched.length ? setterCandidatesForTouched : onCourtPlayers)
-                              .map((p) => `<option value="${esc(p.id)}" ${effectiveAttacker?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
-                              .join('')}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div class="space-y-2">
-                        <div class="text-[11px] font-bold text-slate-300">Opciones de Ataque, Free Ball y Error de Armado (se registra el armado en estadísticas):</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'KILL')"
-                            class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2.5 text-xs">
-                            ⚔️ Ataque Pt (+Pt)
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'IN_PLAY')"
-                            class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2.5 text-xs">
-                            🔄 Ataque en Juego
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'ERROR')"
-                            class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2.5 text-xs">
-                            ❌ Error de Ataque
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-extrabold py-2.5 text-xs">
-                            🎈 Free Ball
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_ERROR')"
-                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
-                            ⚠️ Error de Armado
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_PERFECT_ONLY')"
-                            class="rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-500/40 text-sky-200 font-extrabold py-2.5 text-xs">
-                            🎯 Solo Armado +
-                          </button>
-                        </div>
-                      </div>
-                    </div>`
-                  : `<div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-4 space-y-3.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/25 pb-2.5">
+                ? `<div class="rounded-2xl ${isSetterTouchedFlow ? 'bg-violet-950/35 border-violet-400/50' : isForcedPMinusFlow ? 'bg-amber-950/35 border-amber-400/50' : 'bg-emerald-950/35 border-emerald-400/50'} border p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60 pb-2.5">
                       <div>
-                        <div class="text-xs font-black uppercase tracking-wider text-emerald-300">
+                        <div class="text-xs font-black uppercase tracking-wider ${isSetterTouchedFlow ? 'text-violet-300' : isForcedPMinusFlow ? 'text-amber-300' : 'text-emerald-300'}">
                           ${
-                            isForcedPMinusFlow
-                              ? '⚠️ Recepción P- — Armado Forzado (Ataque, Free Ball y Error no Forzado)'
-                              : `✨ Recepción ${esc(recFlow.setQuality || 'PP')} — Armado Perfecto Asumido (Ataque y Free Ball)`
+                            isSetterTouchedFlow
+                              ? `🔄 Recepción / Defensa del Armador (#${esc(getPlayerNumberForTeam(flowReceiver, lm.teamId) || '-')} ${esc(flowReceiver?.name || 'Armador')}) → Armado Libre y Ataque`
+                              : isForcedPMinusFlow
+                              ? '⚠️ Recepción P- (Armado Forzado) → Definición de Ataque, Free Ball o Error No Forzado'
+                              : `✨ Recepción ${esc(recFlow.setQuality || 'PP')} → Armado Perfecto y Definición`
                           }
                         </div>
                         <div class="text-xs text-slate-300 mt-0.5">
-                          Receptora: <strong class="text-white">${flowReceiver ? `#${esc(getPlayerNumberForTeam(flowReceiver, lm.teamId) || '-')} ${esc(flowReceiver.name)}` : 'Jugador'}</strong>
-                          • Armador en cancha: <strong class="text-sky-300">${flowSetter ? `#${esc(getPlayerNumberForTeam(flowSetter, lm.teamId) || '-')} ${esc(flowSetter.name)}` : 'Sin armador'}</strong>
+                          ${
+                            isSetterTouchedFlow
+                              ? `Armador sugerido (1ª opción Líbero): <strong class="text-white">${flowSetter ? `#${esc(getPlayerNumberForTeam(flowSetter, lm.teamId) || '-')} ${esc(flowSetter.name)}` : 'Líbero / Jugador en cancha'}</strong> • Atacante: <strong class="text-white">${effectiveAttacker ? `#${esc(getPlayerNumberForTeam(effectiveAttacker, lm.teamId) || '-')} ${esc(effectiveAttacker.name)}` : 'Seleccioná atacante'}</strong>`
+                              : `Armador: <strong class="text-white">${flowSetter ? `#${esc(getPlayerNumberForTeam(flowSetter, lm.teamId) || '-')} ${esc(flowSetter.name)}` : 'En cancha'}</strong> • Atacante: <strong class="text-white">${effectiveAttacker ? `#${esc(getPlayerNumberForTeam(effectiveAttacker, lm.teamId) || '-')} ${esc(effectiveAttacker.name)}` : 'Seleccioná atacante'}</strong>`
+                          }
                         </div>
                       </div>
                       <button type="button" onclick="cancelPerfectReceptionFlow()"
-                        class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-[11px]">
+                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
                         Cancelar flujo
                       </button>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-[11px] font-bold uppercase text-rose-300 mb-1">⚔️ Atacante que resuelve</label>
-                        <select id="pp-attacker-select" onchange="selectedLivePlayerId=this.value; renderApp();"
-                          class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
-                          ${(attackerCandidates.length ? attackerCandidates : onCourtPlayers)
-                            .map((p) => `<option value="${esc(p.id)}" ${effectiveAttacker?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
-                            .join('')}
-                        </select>
-                      </div>
-                      <div>
-                        <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">🎯 Armador en cancha (para Error de Armado)</label>
-                        <select id="pp-set-error-player"
-                          class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
-                          ${onCourtPlayers
-                            .map((p) => `<option value="${esc(p.id)}" ${flowSetter?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
-                            .join('')}
-                        </select>
-                      </div>
-                    </div>
+                    ${
+                      isSetterTouchedFlow
+                        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label class="block text-[11px] font-bold uppercase text-violet-200 mb-1">1️⃣ ¿Quién armó? (1ª opción: Líbero)</label>
+                              <select id="pp-set-error-player" onchange="const lmCur=getCurrentUserLiveMatch(true); if(lmCur?.receptionFlow){ lmCur.receptionFlow.setterId=this.value; persistAll(true); }"
+                                class="w-full rounded-xl bg-slate-950 border border-violet-400/50 px-3 py-2 text-xs text-white font-bold">
+                                ${setterCandidatesForTouched
+                                  .map((cand, idx) => {
+                                    const cNum = getPlayerNumberForTeam(cand, lm.teamId) || '-';
+                                    const isDefault = flowSetter?.id === cand.id || (!flowSetter && idx === 0);
+                                    const tag = isLiberoPlayer(cand) ? ' [1ª OPCIÓN • LÍBERO]' : '';
+                                    return `<option value="${esc(cand.id)}" ${isDefault ? 'selected' : ''}>#${esc(cNum)} ${esc(cand.name)} (${esc(formatPlayerPositions(cand))})${esc(tag)}</option>`;
+                                  })
+                                  .join('')}
+                              </select>
+                            </div>
+                            <div>
+                              <label class="block text-[11px] font-bold uppercase text-sky-200 mb-1">2️⃣ Jugador que ataca / Free Ball</label>
+                              <select onchange="matchJustFinishedReset = false; selectedLivePlayerId=this.value; renderApp();"
+                                class="w-full rounded-xl bg-slate-950 border border-sky-400/50 px-3 py-2 text-xs text-white font-bold">
+                                ${setterCandidatesForTouched
+                                  .map((cand) => {
+                                    const cNum = getPlayerNumberForTeam(cand, lm.teamId) || '-';
+                                    const isSel = effectiveAttacker && effectiveAttacker.id === cand.id;
+                                    return `<option value="${esc(cand.id)}" ${isSel ? 'selected' : ''}>#${esc(cNum)} ${esc(cand.name)} (${esc(formatPlayerPositions(cand))})</option>`;
+                                  })
+                                  .join('')}
+                              </select>
+                            </div>
+                          </div>`
+                        : !isForcedPMinusFlow
+                        ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/80 border border-slate-800 px-3 py-2 text-xs">
+                            <span class="text-slate-300 font-semibold">Jugador que ejecuta el armado (por si hay error de armado):</span>
+                            <select id="pp-set-error-player"
+                              class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white font-bold">
+                              ${onCourtPlayers
+                                .filter((p) => !isLiberoPlayer(p))
+                                .map((p) => {
+                                  const pNum = getPlayerNumberForTeam(p, lm.teamId) || '-';
+                                  const isSel = flowSetter && flowSetter.id === p.id;
+                                  return `<option value="${esc(p.id)}" ${isSel ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
+                                })
+                                .join('')}
+                            </select>
+                          </div>`
+                        : ''
+                    }
 
-                    <div class="grid grid-cols-2 ${isForcedPMinusFlow ? 'sm:grid-cols-6' : 'sm:grid-cols-5'} gap-2">
-                      <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'KILL')"
-                        class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2.5 text-xs">
-                        ⚔️ Ataque Punto (+Pt)
+                    <div class="grid grid-cols-2 sm:grid-cols-${isSetterTouchedFlow ? '5' : isForcedPMinusFlow ? '4' : '5'} gap-2.5">
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'KILL')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 text-xs">
+                        Ataque Ganador (+Pt)
                       </button>
-                      <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'IN_PLAY')"
-                        class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2.5 text-xs">
-                        🔄 Ataque en Juego
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'CONTINUE')"
+                        class="rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
+                        Ataque Continúa
                       </button>
-                      <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
-                        class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-extrabold py-2.5 text-xs">
-                        🎈 Free Ball
-                      </button>
-                      <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'ERROR')"
-                        class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2.5 text-xs">
-                        ❌ Error de Ataque
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
+                        class="rounded-xl bg-teal-500/25 hover:bg-teal-500/35 border border-teal-400/50 text-teal-200 font-extrabold py-2.5 text-xs">
+                        Free Ball
                       </button>
                       ${
                         isForcedPMinusFlow
-                          ? `<button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'UNFORCED_ERROR')"
+                          ? `<button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'UNFORCED_ERROR')"
                               class="rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-extrabold py-2.5 text-xs">
-                              💥 Error no Forzado
+                              Error No Forzado
                             </button>`
                           : `<button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_ERROR')"
-                              class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
-                              ⚠️ Error de Armado
+                              class="rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-extrabold py-2.5 text-xs">
+                              Error de Armado
                             </button>`
                       }
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'ERROR')"
+                        class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold py-2.5 text-xs">
+                        Error Ataque
+                      </button>
                     </div>
                   </div>`
-                : activePlayer
-                ? isSelectedLibero
-                  ? `<div class="rounded-2xl bg-sky-950/20 border border-sky-500/30 p-4 space-y-3">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="text-xs font-black uppercase tracking-wider text-sky-300">🛡️ Acciones de Líbero — Recepción, Defensa y Free Ball</div>
-                        <span class="rounded-full bg-sky-500/15 border border-sky-400/30 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
-                          Solo acciones habilitadas para Líbero
-                        </span>
-                      </div>
-                      <div class="space-y-2">
-                        <div class="text-[11px] font-bold text-slate-300">Recepción</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                            PP
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
-                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
-                            P+
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
-                            class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
-                            P-
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
-                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
-                            Error
-                          </button>
-                        </div>
-                      </div>
-                      <div class="space-y-2 pt-1">
-                        <div class="text-[11px] font-bold text-slate-300">Defensa y Pase al Rival</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
-                            class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-200 font-extrabold py-2 text-xs">
-                            Defensa / Amortiguación
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'FREE_BALL')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                            🎈 Free Ball
-                          </button>
-                        </div>
-                      </div>
-                    </div>`
-                  : `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div class="rounded-2xl bg-rose-950/20 border border-rose-500/30 p-4 space-y-3">
-                      <div class="text-xs font-black uppercase tracking-wider text-rose-300">⚔️ Ataque y Saque</div>
-                      <div class="space-y-2">
-                        <div class="text-[11px] font-bold text-slate-300">Saque</div>
-                        <div class="grid grid-cols-3 gap-2">
-                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ACE')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                            Ace (+Pt)
-                          </button>
-                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'POS')"
-                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
-                            Saque +
-                          </button>
-                          <button type="button" onclick="recordServeAction('${esc(activePlayer.id)}', 'ERR')"
-                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
-                            Error Saque
-                          </button>
-                        </div>
-                      </div>
-                      <div class="space-y-2 pt-1">
-                        <div class="text-[11px] font-bold text-slate-300">Ataque y Free Ball</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'KILL')"
-                            class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2 text-xs">
-                            Ataque Pt
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'IN_PLAY')"
-                            class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
-                            En Juego
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'FREE_BALL')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                            🎈 Free Ball
-                          </button>
-                          <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer.id)}', 'ERROR')"
-                            class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2 text-xs">
-                            Error Ataque
-                          </button>
-                        </div>
+                : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase text-emerald-400">🏐 Saque</div>
+                      <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer?.id || '')}', 'ACE')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold py-2 text-[11px]">
+                          Ace (+Pt)
+                        </button>
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer?.id || '')}', 'POS')"
+                          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 text-[11px]">
+                          Saque +
+                        </button>
+                        <button type="button" onclick="recordServeAction('${esc(activePlayer?.id || '')}', 'ERR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold py-2 text-[11px]">
+                          Error Saque
+                        </button>
                       </div>
                     </div>
 
-                    <div class="rounded-2xl bg-sky-950/20 border border-sky-500/30 p-4 space-y-3">
-                      <div class="text-xs font-black uppercase tracking-wider text-sky-300">🛡️ Defensa, Recepción y Bloqueo</div>
-                      <div class="space-y-2">
-                        <div class="text-[11px] font-bold text-slate-300">Recepción</div>
-                        <div class="grid grid-cols-4 gap-2">
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'PP')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                            PP
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P+')"
-                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
-                            P+
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'P-')"
-                            class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
-                            P-
-                          </button>
-                          <button type="button" onclick="recordReceptionAction('${esc(activePlayer.id)}', 'ERR')"
-                            class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
-                            Error
-                          </button>
-                        </div>
+                    <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase text-sky-400">📥 Recepción</div>
+                      <div class="grid grid-cols-4 gap-1">
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'PP')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold py-2 text-[11px]">
+                          PP
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'P+')"
+                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-[11px]">
+                          P+
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'P-')"
+                          class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-[11px]">
+                          P-
+                        </button>
+                        <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id || '')}', 'ERR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold py-2 text-[11px]">
+                          Err
+                        </button>
                       </div>
-                      <div class="space-y-2 pt-1">
-                        <div class="text-[11px] font-bold text-slate-300">Bloqueo</div>
-                        <div class="grid grid-cols-2 gap-2">
-                          <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'POINT')"
-                            class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2 text-xs">
-                            Bloqueo Punto (+Pt)
-                          </button>
-                          <button type="button" onclick="recordBlockAction('${esc(activePlayer.id)}', 'TOUCH')"
-                            class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-200 font-extrabold py-2 text-xs">
-                            Toque / Defensa
-                          </button>
-                        </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase text-amber-400">⚔️ Ataque / Armado</div>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" ${isSelectedLibero ? 'disabled' : ''} onclick="resolvePerfectSetAttack('${esc(activePlayer?.id || '')}', 'KILL')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold py-2 text-[11px] disabled:opacity-35 disabled:cursor-not-allowed">
+                          Ataque Pt
+                        </button>
+                        <button type="button" ${isSelectedLibero ? 'disabled' : ''} onclick="resolvePerfectSetAttack('${esc(activePlayer?.id || '')}', 'ERROR')"
+                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold py-2 text-[11px] disabled:opacity-35 disabled:cursor-not-allowed">
+                          Err Ataque
+                        </button>
+                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id || '')}', 'SET_PERFECT_ONLY')"
+                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-[11px]">
+                          Armado +
+                        </button>
+                        <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id || '')}', 'SET_ERROR')"
+                          class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-[11px]">
+                          Err Armado
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase text-violet-400">🛡️ Bloqueo / Rival</div>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id || '')}', 'POINT')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold py-2 text-[11px]">
+                          Bloqueo Pt
+                        </button>
+                        <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id || '')}', 'TOUCH')"
+                          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 text-[11px]">
+                          Defensa / Toque
+                        </button>
+                        <button type="button" onclick="snapshotLiveMatch(); awardPointToOpponent(getCurrentUserLiveMatch(true), 'Punto directo del rival'); persistAll(); renderApp();"
+                          class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-[11px]">
+                          +Pt Rival
+                        </button>
+                        <button type="button" onclick="snapshotLiveMatch(); awardPointToTeam(getCurrentUserLiveMatch(true), 'Error no forzado del rival'); persistAll(); renderApp();"
+                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-[11px]">
+                          +Pt Error Rival
+                        </button>
                       </div>
                     </div>
                   </div>`
-                : `<div class="text-xs text-slate-400">Seleccioná un jugador para registrar acciones.</div>`
             }
           </div>
 
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-2.5">
-            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Registro de Jugadas (Últimas 15)</h3>
-            <div class="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-              ${(lm.plays || [])
-                .slice(0, 15)
-                .map(
-                  (pl) => `
-                  <div class="rounded-xl bg-slate-950/90 border border-slate-800/80 px-3 py-2 text-slate-300">
-                    <span class="text-emerald-400 font-bold mr-1.5">[Set ${esc(pl.setNumber || 1)}]</span>${esc(pl.text)}
-                  </div>
-                `
-                )
-                .join('')}
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Historial de Jugadas del Partido</h3>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto">
+              ${
+                (lm.plays || []).length
+                  ? lm.plays
+                      .map(
+                        (pl) => `
+                        <div class="rounded-xl bg-slate-950/90 border border-slate-800/80 px-3.5 py-2 text-xs text-slate-300 flex items-center justify-between gap-2">
+                          <span>${esc(pl.text)}</span>
+                          <span class="text-[10px] font-bold text-slate-500 shrink-0">Set ${esc(pl.setNumber || 1)}</span>
+                        </div>
+                      `
+                      )
+                      .join('')
+                  : `<div class="text-xs text-slate-500">Todavía no hay jugadas registradas.</div>`
+              }
             </div>
           </div>
         </section>
       `;
     }
 
-    function aggregatePlayerStats(matchesSubset = [], includeLive = false) {
+    function aggregatePlayerStats(matchesList = [], includeCurrentLive = true) {
       const map = new Map();
-      const ensure = (pid) => {
-        if (!map.has(pid)) map.set(pid, emptyPlayerStats());
-        return map.get(pid);
+      const ensureEntry = (playerId) => {
+        if (!playerId) return null;
+        if (!map.has(playerId)) {
+          const ply = getPlayerById(playerId) || { id: playerId, name: 'Jugador', number: '-', position: 'PUNTA' };
+          map.set(playerId, {
+            player: ply,
+            stats: emptyPlayerStats(),
+            matchesCount: 0
+          });
+        }
+        return map.get(playerId);
       };
 
-      matchesSubset.forEach((m) => {
-        Object.entries(m.statsByPlayer || {}).forEach(([pid, st]) => {
-          addStats(ensure(pid), st);
+      (matchesList || []).forEach((m) => {
+        const seenInMatch = new Set();
+        for (const [pid, st] of Object.entries(m.statsByPlayer || {})) {
+          const entry = ensureEntry(pid);
+          if (entry) {
+            addStats(entry.stats, st);
+            seenInMatch.add(pid);
+          }
+        }
+        seenInMatch.forEach((pid) => {
+          const entry = map.get(pid);
+          if (entry) entry.matchesCount += 1;
         });
       });
 
-      if (includeLive && appState.liveMatch?.statsByPlayer) {
-        Object.entries(appState.liveMatch.statsByPlayer).forEach(([pid, st]) => {
-          addStats(ensure(pid), st);
-        });
+      const lm = getCurrentUserLiveMatch(false);
+      if (includeCurrentLive && lm && Object.keys(lm.statsByPlayer || {}).length) {
+        for (const [pid, st] of Object.entries(lm.statsByPlayer || {})) {
+          const hasAnyStat = Object.values(st || {}).some((v) => Number(v) > 0);
+          if (!hasAnyStat) continue;
+          const entry = ensureEntry(pid);
+          if (entry) {
+            addStats(entry.stats, st);
+            if (entry.matchesCount === 0) entry.matchesCount = 1;
+          }
+        }
       }
 
-      return Array.from(map.entries())
-        .map(([pid, st]) => {
-          const player = getPlayerById(pid) || { id: pid, name: pid, number: '-', position: '-' };
-          return {
-            player,
-            stats: st,
-            metrics: computeMetrics(st)
-          };
-        })
+      return Array.from(map.values())
+        .map((item) => ({
+          ...item,
+          metrics: computeMetrics(item.stats)
+        }))
         .sort((a, b) => b.metrics.rating - a.metrics.rating || b.metrics.totalPoints - a.metrics.totalPoints);
     }
 
     function renderRendimientoTab() {
-      const rows = aggregatePlayerStats(appState.matches || [], true);
+      const lm = getCurrentUserLiveMatch(true);
+      const rows = aggregatePlayerStats([], true);
       const mvp = rows[0] || null;
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento y MVP</h2>
-              <p class="text-xs text-slate-400">Estadísticas acumuladas por jugador y MVP del rendimiento registrado.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento & MVP</h2>
+              <p class="text-xs text-slate-400">Planilla individual del partido actual (${esc(lm.opponentName || 'Rival')}).</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
-                class="rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
-                  showMvpScoringHelp
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-300'
-                }">
-                ${showMvpScoringHelp ? '✕ Ocultar tabla MVP' : '❓ Tabla de puntos MVP'}
-              </button>
-              <button type="button" onclick="goToMainMenu()"
-                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Volver al menú principal
-              </button>
-            </div>
+            <button type="button" onclick="goToMainMenu()"
+              class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
+              🏠 Volver al menú principal
+            </button>
           </div>
 
           ${
-            showMvpScoringHelp
-              ? `<div class="rounded-3xl bg-slate-900/95 border border-amber-400/40 p-5 space-y-4 shadow-xl">
-                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                    <div>
-                      <div class="text-xs font-black uppercase tracking-wider text-amber-300">📖 Ayuda — Tabla de Puntos para el Cálculo del MVP</div>
-                      <p class="text-xs text-slate-300 mt-0.5">
-                        El <strong class="text-white">Índice MVP</strong> se calcula sumando los aportes positivos y restando los errores no forzados, redondeado a un decimal:
-                      </p>
-                    </div>
-                    <div class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-[11px] font-mono text-emerald-300">
-                      Índice = (Puntos × 2) + (Rec PP × 0.5) + (Asistencias × 0.5) − (Errores × 1.25)
-                    </div>
+            mvp
+              ? `<div class="rounded-3xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-slate-900 border border-emerald-500/40 p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div class="text-[11px] font-black uppercase tracking-wider text-emerald-300">🏅 MVP del Partido</div>
+                    <div class="text-xl font-black text-white mt-0.5">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
+                    <div class="text-xs text-slate-300">${esc(mvp.player.position || '')} • ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.metrics.totalErrors)} err</div>
                   </div>
-
-                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                    <div class="rounded-2xl bg-slate-950/90 border border-emerald-500/30 p-3.5 space-y-1">
-                      <div class="text-[11px] font-extrabold uppercase text-emerald-300">Puntos Totales</div>
-                      <div class="text-lg font-black text-white">+2.0 <span class="text-xs font-semibold text-slate-400">por punto</span></div>
-                      <p class="text-[11px] text-slate-400">Incluye aces, ataques ganadores y bloqueos punto.</p>
+                  <div class="flex items-center gap-3">
+                    <div class="rounded-2xl bg-slate-950/90 border border-emerald-500/30 px-4 py-2 text-right">
+                      <div class="text-[10px] font-bold uppercase text-slate-400">Índice</div>
+                      <div class="text-2xl font-black text-emerald-400">${esc(mvp.metrics.rating)}</div>
                     </div>
-
-                    <div class="rounded-2xl bg-slate-950/90 border border-sky-500/30 p-3.5 space-y-1">
-                      <div class="text-[11px] font-extrabold uppercase text-sky-300">Recepción Perfecta (PP)</div>
-                      <div class="text-lg font-black text-white">+0.5 <span class="text-xs font-semibold text-slate-400">por rec PP</span></div>
-                      <p class="text-[11px] text-slate-400">Premia las recepciones que habilitan armado perfecto.</p>
-                    </div>
-
-                    <div class="rounded-2xl bg-slate-950/90 border border-violet-500/30 p-3.5 space-y-1">
-                      <div class="text-[11px] font-extrabold uppercase text-violet-300">Asistencias</div>
-                      <div class="text-lg font-black text-white">+0.5 <span class="text-xs font-semibold text-slate-400">por asistencia</span></div>
-                      <p class="text-[11px] text-slate-400">Suma cuando el armado derivado termina en ataque punto.</p>
-                    </div>
-
-                    <div class="rounded-2xl bg-slate-950/90 border border-rose-500/30 p-3.5 space-y-1">
-                      <div class="text-[11px] font-extrabold uppercase text-rose-300">Errores Totales</div>
-                      <div class="text-lg font-black text-rose-300">−1.25 <span class="text-xs font-semibold text-slate-400">por error</span></div>
-                      <p class="text-[11px] text-slate-400">Descuenta errores de saque, recepción, ataque y armado.</p>
-                    </div>
+                    <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
+                      class="rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-700 px-3 py-2 text-xs font-extrabold text-amber-300">
+                      ${showMvpScoringHelp ? 'Ocultar cálculo' : '¿Cómo se calcula?'}
+                    </button>
                   </div>
                 </div>`
               : ''
           }
 
           ${
-            mvp
-              ? `<div class="rounded-3xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-emerald-500/15 border border-amber-400/40 p-6 flex flex-wrap items-center justify-between gap-4">
-                  <div class="flex items-center gap-4">
-                    <div class="h-14 w-14 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-3xl">🏅</div>
-                    <div>
-                      <div class="text-xs font-black uppercase tracking-wider text-amber-300">MVP del Rendimiento</div>
-                      <div class="text-xl font-black text-white">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
-                      <div class="text-xs text-slate-300">${esc(mvp.player.position || '')} • ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.metrics.totalErrors)} errores</div>
-                    </div>
-                  </div>
-                  <div class="text-right">
-                    <div class="text-[11px] uppercase text-slate-400 font-bold">Índice</div>
-                    <div class="text-2xl font-black text-emerald-400">${esc(mvp.metrics.rating)}</div>
-                  </div>
+            showMvpScoringHelp
+              ? `<div class="rounded-2xl bg-slate-900/95 border border-amber-400/40 p-4 text-xs text-slate-300 space-y-1.5">
+                  <div class="font-black uppercase tracking-wider text-amber-300">📐 Fórmula del Índice MVP</div>
+                  <p><strong class="text-white">Índice = (Puntos × 2) + (Recepciones PP × 0.5) + (Asistencias × 0.5) − (Errores × 1.25)</strong></p>
+                  <p class="text-slate-400">• <strong>Puntos:</strong> Aces + Ataques ganadores + Bloqueos punto.</p>
+                  <p class="text-slate-400">• <strong>Errores:</strong> Errores de saque + recepción + ataque + armado.</p>
                 </div>`
               : ''
           }
@@ -5597,11 +5466,12 @@
                   <th class="py-2.5 px-3">Jugador</th>
                   <th class="py-2.5 px-3">Pts</th>
                   <th class="py-2.5 px-3">Ace</th>
-                  <th class="py-2.5 px-3">Ataque</th>
-                  <th class="py-2.5 px-3">Bloqueo</th>
+                  <th class="py-2.5 px-3">Atk Pt</th>
+                  <th class="py-2.5 px-3">Blk Pt</th>
                   <th class="py-2.5 px-3">Rec PP</th>
                   <th class="py-2.5 px-3">Asist.</th>
-                  <th class="py-2.5 px-3">Errores</th>
+                  <th class="py-2.5 px-3">Err</th>
+                  <th class="py-2.5 px-3">Índice</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/70">
@@ -5610,20 +5480,21 @@
                     ? rows
                         .map(
                           (r) => `
-                          <tr>
-                            <td class="py-2.5 px-3 font-bold text-white">#${esc(r.player.number || '-')} ${esc(r.player.name)}</td>
+                          <tr class="hover:bg-slate-950/60">
+                            <td class="py-2.5 px-3 font-bold text-white">#${esc(r.player.number || '-')} ${esc(r.player.name)} <span class="text-slate-400 font-normal">(${esc(r.player.position || '')})</span></td>
                             <td class="py-2.5 px-3 font-extrabold text-emerald-400">${esc(r.metrics.totalPoints)}</td>
                             <td class="py-2.5 px-3">${esc(r.stats.ace || 0)}</td>
                             <td class="py-2.5 px-3">${esc(r.stats.atkKill || 0)}</td>
                             <td class="py-2.5 px-3">${esc(r.stats.blkPoint || 0)}</td>
-                            <td class="py-2.5 px-3">${esc(r.stats.recPP || 0)}</td>
+                            <td class="py-2.5 px-3 text-sky-300">${esc(r.stats.recPP || 0)}</td>
                             <td class="py-2.5 px-3">${esc(r.stats.assist || 0)}</td>
-                            <td class="py-2.5 px-3 text-rose-300 font-bold">${esc(r.metrics.totalErrors)}</td>
+                            <td class="py-2.5 px-3 text-rose-400">${esc(r.metrics.totalErrors)}</td>
+                            <td class="py-2.5 px-3 font-black text-amber-300">${esc(r.metrics.rating)}</td>
                           </tr>
                         `
                         )
                         .join('')
-                    : `<tr><td colspan="8" class="py-6 text-center text-slate-400">Todavía no hay estadísticas registradas.</td></tr>`
+                    : `<tr><td colspan="9" class="py-6 text-center text-slate-400">Todavía no hay estadísticas registradas en el partido actual.</td></tr>`
                 }
               </tbody>
             </table>
@@ -5633,46 +5504,17 @@
     }
 
     function renderRankingsTab() {
-      const filterScope = document.getElementById('rk-scope')?.value || 'all';
-      const filterTournamentId = document.getElementById('rk-tournament')?.value || 'all';
-      const filterSeason = document.getElementById('rk-season')?.value || 'all';
-
-      let matches = [...(appState.matches || [])];
-      if (filterTournamentId !== 'all') {
-        matches = matches.filter((m) => m.tournamentId === filterTournamentId);
-      }
-      if (filterSeason !== 'all') {
-        matches = matches.filter((m) => String(m.season || '') === filterSeason);
-      }
-      if (filterScope === 'fmv_annual') {
-        matches = matches.filter((m) => m.isFmvAnnual || isFmvAnnualTournament(m.tournamentId));
-      } else if (filterScope === 'last_match' && matches.length > 0) {
-        matches = [matches[0]];
-      }
-
-      const rows = aggregatePlayerStats(matches, filterScope === 'all');
-
-      const topScorer = [...rows].sort((a, b) => b.metrics.totalPoints - a.metrics.totalPoints)[0] || null;
-      const topBlocker = [...rows].sort((a, b) => (b.stats.blkPoint || 0) - (a.stats.blkPoint || 0))[0] || null;
-      const topServer = [...rows].sort((a, b) => ((b.stats.ace || 0) + (b.stats.srvPos || 0)) - ((a.stats.ace || 0) + (a.stats.srvPos || 0)))[0] || null;
-      const fewestErrors = [...rows].sort((a, b) => a.metrics.totalErrors - b.metrics.totalErrors)[0] || null;
-
-      const seasons = Array.from(new Set((appState.matches || []).map((m) => String(m.season || '')).filter(Boolean)));
-
-      const leaderCard = (title, icon, item, metricText) => `
-        <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-1">
-          <div class="text-xs font-extrabold text-slate-400">${icon} ${esc(title)}</div>
-          <div class="text-base font-black text-white">${item ? `#${esc(item.player.number || '-')} ${esc(item.player.name)}` : 'Sin datos'}</div>
-          <div class="text-xs font-bold text-emerald-400">${item ? esc(metricText) : '—'}</div>
-        </div>
-      `;
+      const allMatches = appState.matches || [];
+      const fmvMatches = allMatches.filter((m) => m.isFmvAnnual || isFmvAnnualTournament(m.tournamentId));
+      const rows = aggregatePlayerStats(allMatches, false);
+      const fmvRows = aggregatePlayerStats(fmvMatches, false);
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">🏆 Rankings</h2>
-              <p class="text-xs text-slate-400">Líderes por partido, torneo, temporada o Torneo Anual Metro FMV.</p>
+              <p class="text-xs text-slate-400">Acumulados históricos de partidos guardados y Torneo Anual Metro FMV.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -5680,39 +5522,55 @@
             </button>
           </div>
 
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-5">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Corte Temporal / Competencia</label>
-                <select id="rk-scope" onchange="renderApp()" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="all" ${filterScope === 'all' ? 'selected' : ''}>Acumulado General</option>
-                  <option value="last_match" ${filterScope === 'last_match' ? 'selected' : ''}>Por Último Partido</option>
-                  <option value="fmv_annual" ${filterScope === 'fmv_annual' ? 'selected' : ''}>Temporada Torneo Anual Metro FMV</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Torneo</label>
-                <select id="rk-tournament" onchange="renderApp()" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="all">Todos los torneos</option>
-                  ${(appState.tournaments || [])
-                    .map((tr) => `<option value="${esc(tr.id)}" ${filterTournamentId === tr.id ? 'selected' : ''}>${esc(formatTournamentLabel(tr))}</option>`)
-                    .join('')}
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Temporada</label>
-                <select id="rk-season" onchange="renderApp()" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="all">Todas las temporadas</option>
-                  ${seasons.map((yr) => `<option value="${esc(yr)}" ${filterSeason === yr ? 'selected' : ''}>${esc(yr)}</option>`).join('')}
-                </select>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
+              <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Ranking General Histórico</h3>
+              <div class="space-y-2">
+                ${
+                  rows.length
+                    ? rows
+                        .slice(0, 10)
+                        .map(
+                          (r, idx) => `
+                          <div class="flex items-center justify-between rounded-2xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                            <div>
+                              <span class="font-black text-amber-300 mr-2">#${idx + 1}</span>
+                              <span class="font-bold text-white">${esc(r.player.name)}</span>
+                              <span class="text-slate-400 ml-1.5">(${esc(r.matchesCount)} PJ)</span>
+                            </div>
+                            <div class="font-extrabold text-emerald-400">${esc(r.metrics.totalPoints)} pts • Ind ${esc(r.metrics.rating)}</div>
+                          </div>
+                        `
+                        )
+                        .join('')
+                    : `<div class="text-xs text-slate-500">Guardá partidos en Biblioteca para ver el ranking histórico.</div>`
+                }
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              ${leaderCard('Mejor Anotador', '🎯', topScorer, topScorer ? `${topScorer.metrics.totalPoints} puntos` : '')}
-              ${leaderCard('Mejor Bloqueador', '🧱', topBlocker, topBlocker ? `${topBlocker.stats.blkPoint || 0} bloqueos punto` : '')}
-              ${leaderCard('Mejor Sacador', '🚀', topServer, topServer ? `${topServer.stats.ace || 0} aces • ${topServer.stats.srvPos || 0} saque +` : '')}
-              ${leaderCard('Menos Errores', '🛡️', fewestErrors, fewestErrors ? `${fewestErrors.metrics.totalErrors} errores totales` : '')}
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
+              <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">Torneo Anual Metro FMV</h3>
+              <div class="space-y-2">
+                ${
+                  fmvRows.length
+                    ? fmvRows
+                        .slice(0, 10)
+                        .map(
+                          (r, idx) => `
+                          <div class="flex items-center justify-between rounded-2xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                            <div>
+                              <span class="font-black text-amber-300 mr-2">#${idx + 1}</span>
+                              <span class="font-bold text-white">${esc(r.player.name)}</span>
+                              <span class="text-slate-400 ml-1.5">(${esc(r.matchesCount)} PJ)</span>
+                            </div>
+                            <div class="font-extrabold text-amber-300">${esc(r.metrics.totalPoints)} pts • Ind ${esc(r.metrics.rating)}</div>
+                          </div>
+                        `
+                        )
+                        .join('')
+                    : `<div class="text-xs text-slate-500">Sin partidos registrados en el Torneo Anual Metro FMV.</div>`
+                }
+              </div>
             </div>
           </div>
         </section>
@@ -5721,8 +5579,7 @@
 
     function renderBibliotecaTab() {
       const matches = appState.matches || [];
-      const validIds = new Set(matches.map((m) => m.id));
-      selectedLibraryMatchIds = selectedLibraryMatchIds.filter((id) => validIds.has(id));
+      const selectedCount = selectedLibraryMatchIds.length;
       const allSelected = matches.length > 0 && matches.every((m) => selectedLibraryMatchIds.includes(m.id));
 
       return `
@@ -5730,22 +5587,22 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca de Partidos</h2>
-              <p class="text-xs text-slate-400">Seleccioná partidos para borrarlos, exportá en CSV o eliminá uno en particular.</p>
+              <p class="text-xs text-slate-400">Partidos guardados, exportación CSV y gestión de registros.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${
                 matches.length
                   ? `<button type="button" onclick="toggleSelectAllLibraryMatches()"
                       class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                      ${allSelected ? '☐ Desmarcar todos' : '☑️ Seleccionar todos'}
+                      ${allSelected ? '☐ Desmarcar todos' : '☑ Seleccionar todos'}
                     </button>`
                   : ''
               }
               ${
-                selectedLibraryMatchIds.length > 0
+                selectedCount > 0
                   ? `<button type="button" onclick="deleteSelectedLibraryMatches()"
-                      class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
-                      🗑️ Borrar seleccionados (${selectedLibraryMatchIds.length})
+                      class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs shadow-md shadow-rose-600/20">
+                      🗑️ Borrar seleccionados (${selectedCount})
                     </button>`
                   : ''
               }
@@ -5763,24 +5620,27 @@
                     .map((m) => {
                       const isChecked = selectedLibraryMatchIds.includes(m.id);
                       return `
-                        <div class="rounded-2xl border ${
-                          isChecked ? 'bg-rose-950/20 border-rose-400/50' : 'bg-slate-900/85 border-slate-800'
-                        } p-4 flex flex-wrap items-center justify-between gap-3 transition">
-                          <div class="flex items-center gap-3">
+                        <div class="rounded-3xl border ${isChecked ? 'bg-slate-900 border-rose-400/50' : 'bg-slate-900/85 border-slate-800'} p-5 flex flex-wrap items-center justify-between gap-4 transition">
+                          <div class="flex items-start gap-3">
                             <input type="checkbox" ${isChecked ? 'checked' : ''}
                               onchange="toggleSelectLibraryMatch('${esc(m.id)}')"
-                              class="h-4 w-4 rounded border-slate-700 bg-slate-950 text-rose-500 focus:ring-rose-500 cursor-pointer" />
+                              class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950 text-rose-500 focus:ring-rose-500" />
                             <div>
-                              <div class="text-sm font-black text-white">${esc(m.teamName)} vs ${esc(m.opponentName)}</div>
-                              <div class="text-xs text-slate-400">
-                                ${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')} (${esc(m.season || '')}) • Sets: ${esc(m.setsWon?.team ?? 0)}-${esc(m.setsWon?.opp ?? 0)}
+                              <div class="text-[11px] font-bold text-slate-400">
+                                ${esc(m.dateLabel || '')} • ${esc(m.teamName || '')} ${esc(m.teamCategory || '')} • ${esc(m.tournamentName || '')}
+                              </div>
+                              <div class="text-lg font-black text-white mt-0.5">
+                                vs ${esc(m.opponentName || 'Rival')} — <span class="text-emerald-400">${esc(m.setsWon?.team ?? 0)} : ${esc(m.setsWon?.opp ?? 0)}</span>
+                              </div>
+                              <div class="text-xs text-slate-400 mt-1">
+                                Sets: ${esc((m.setsHistory || []).map((s) => `S${s.setNumber}: ${s.teamScore}-${s.oppScore}`).join(' | ') || '—')}
                               </div>
                             </div>
                           </div>
-                          <div class="flex flex-wrap items-center gap-2">
+                          <div class="flex items-center gap-2">
                             <button type="button" onclick="exportMatchCsv('${esc(m.id)}')"
-                              class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3.5 py-2 text-xs">
-                              ⬇️ Exportar CSV
+                              class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-4 py-2 text-xs">
+                              ⬇ Exportar CSV
                             </button>
                             <button type="button" onclick="deleteSingleLibraryMatch('${esc(m.id)}')"
                               class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
@@ -5791,9 +5651,7 @@
                       `;
                     })
                     .join('')
-                : `<div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 text-center text-xs text-slate-400">
-                    Todavía no hay partidos guardados en la Biblioteca.
-                  </div>`
+                : `<div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-8 text-center text-xs text-slate-400">Todavía no hay partidos guardados en la biblioteca.</div>`
             }
           </div>
         </section>
@@ -5802,24 +5660,22 @@
 
     function renderAdminTab() {
       if (currentSession?.role !== 'admin') {
-        return `
-          <section class="max-w-7xl mx-auto px-4 py-6">
-            <div class="rounded-3xl bg-slate-900 border border-slate-800 p-6 text-xs text-slate-300">
-              Acceso restringido a administradores.
-            </div>
-          </section>
-        `;
+        return `<div class="max-w-4xl mx-auto p-6 text-xs text-rose-300">Acceso restringido a Administradores.</div>`;
       }
 
-      const teams = appState.teams || [];
-      const pendingRequests = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
+      const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
+      const allTeams = appState.teams || [];
+      const rawLogs = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+      const uniqueActors = Array.from(new Set(rawLogs.map((l) => l.actor).filter(Boolean)));
+      const uniqueActions = Array.from(new Set(rawLogs.map((l) => l.action).filter(Boolean)));
+      const filteredAudit = getFilteredAuditEntries();
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración</h2>
-              <p class="text-xs text-slate-400">Gestión de usuarios, solicitudes de reseteo de clave y conexión Supabase (exclusiva Admin).</p>
+              <p class="text-xs text-slate-400">Gestión de entrenadores, solicitudes de clave, conexión Supabase y auditoría del sistema.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -5827,40 +5683,40 @@
             </button>
           </div>
 
-          ${renderViewportSwitcherHtml()}
-
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-3">
-            <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">🔔 Solicitudes de Reseteo de Contraseña (${pendingRequests.length})</h3>
-            ${
-              pendingRequests.length
-                ? pendingRequests
+          ${
+            pendingResets.length
+              ? `<div class="rounded-3xl bg-amber-950/35 border border-amber-400/40 p-5 space-y-3">
+                  <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">🔑 Solicitudes de Reseteo de Contraseña (${pendingResets.length})</h3>
+                  ${pendingResets
                     .map(
-                      (reqItem) => `
-                      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                      (req) => `
+                      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-xs">
                         <div>
-                          <span class="font-extrabold text-white">${esc(reqItem.username)}</span>
-                          ${reqItem.note ? `<span class="text-slate-400 ml-2">— ${esc(reqItem.note)}</span>` : ''}
+                          <span class="font-extrabold text-white">${esc(req.username)}</span>
+                          <span class="text-slate-400 ml-2">${esc(req.note || '')}</span>
                         </div>
-                        <button type="button" onclick="approvePasswordReset('${esc(reqItem.id)}', '1234')"
-                          class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
-                          Blanquear a 1234
+                        <button type="button" onclick="approvePasswordReset('${esc(req.id)}', '1234')"
+                          class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                          Restablecer clave a "1234"
                         </button>
                       </div>
                     `
                     )
-                    .join('')
-                : `<div class="text-xs text-slate-400">No hay solicitudes pendientes.</div>`
-            }
-          </div>
+                    .join('')}
+                </div>`
+              : ''
+          }
 
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-            <h3 class="text-base font-black text-white">👥 Gestión de Usuarios y Planteles</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+            <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">
+              ${editingUserId ? 'Editar Usuario' : 'Nuevo Usuario / Entrenador'}
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <input id="adm-username" type="text" placeholder="Usuario (login)"
                 class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
               <input id="adm-fullname" type="text" placeholder="Nombre y apellido"
                 class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="adm-password" type="password" placeholder="Contraseña (por defecto 1234)"
+              <input id="adm-password" type="password" placeholder="Contraseña (vacío = 1234 al crear)"
                 class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
               <select id="adm-role" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                 <option value="coach">Entrenador (coach)</option>
@@ -5869,309 +5725,273 @@
             </div>
 
             <div class="space-y-1.5">
-              <div class="text-xs font-bold text-slate-300">Planteles asignados:</div>
+              <div class="text-[11px] font-bold uppercase text-slate-400">Planteles asignados:</div>
               <div class="flex flex-wrap gap-2">
-                ${
-                  teams.length
-                    ? teams
-                        .map(
-                          (tm) => `
-                          <label class="inline-flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200">
-                            <input type="checkbox" class="adm-team-checkbox" value="${esc(tm.id)}" />
-                            <span>${esc(formatTeamLabel(tm))}</span>
-                          </label>
-                        `
-                        )
-                        .join('')
-                    : `<span class="text-xs text-slate-500">No hay planteles creados todavía.</span>`
-                }
+                ${allTeams
+                  .map(
+                    (tm) => `
+                    <label class="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-200">
+                      <input type="checkbox" class="adm-team-checkbox" value="${esc(tm.id)}" />
+                      <span>${esc(formatTeamLabel(tm))}</span>
+                    </label>
+                  `
+                  )
+                  .join('')}
               </div>
             </div>
 
             <button type="button" onclick="saveUserFromAdminForm()"
               class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-              ${editingUserId ? 'Guardar Cambios de Usuario' : '+ Guardar Usuario'}
+              ${editingUserId ? 'Guardar Cambios' : '+ Crear Usuario'}
             </button>
 
-            <div class="divide-y divide-slate-800 pt-2">
+            <div class="space-y-2 pt-3 border-t border-slate-800">
               ${usersList
-                .map((u) => {
-                  const assignedLabels = (u.assignedTeamIds || [])
-                    .map((tid) => formatTeamLabel(getTeamById(tid)))
-                    .filter((lbl) => lbl && lbl !== 'Sin plantel');
-                  return `
-                    <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div>
-                        <span class="font-black text-white">${esc(u.username)}</span>
-                        <span class="text-slate-400 ml-1.5">(${esc(u.fullName || u.username)})</span>
-                        <span class="ml-2 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-sky-300">${esc(u.role)}</span>
-                        <div class="text-[11px] text-slate-400 mt-0.5">
-                          Planteles: ${assignedLabels.length ? esc(assignedLabels.join(', ')) : 'Todos / Ninguno asignado'}
-                        </div>
-                      </div>
-                      <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="startEditUser('${esc(u.id)}')"
-                          class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-2.5 py-1 text-[11px]">
-                          Editar
-                        </button>
-                        ${
-                          u.username !== 'defeadmin'
-                            ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
-                                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                                Eliminar
-                              </button>`
-                            : ''
-                        }
-                      </div>
+                .map(
+                  (u) => `
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                    <div>
+                      <span class="font-extrabold text-white">${esc(u.username)}</span>
+                      <span class="text-slate-400 ml-2">(${esc(u.fullName || u.username)} • ${esc(u.role)})</span>
                     </div>
-                  `;
-                })
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="startEditUser('${esc(u.id)}')"
+                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-2.5 py-1 text-[11px]">
+                        Editar
+                      </button>
+                      ${
+                        u.username !== 'defeadmin'
+                          ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
+                              class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                              Eliminar
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                `
+                )
                 .join('')}
             </div>
           </div>
 
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-            <h3 class="text-base font-black text-white">☁️ Conexión Supabase (Solo Administrador)</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://tu-proyecto.supabase.co"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="Supabase Anon Key"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}" placeholder="Tabla (voley_stats_db)"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}" placeholder="ID de fila (club_db_main)"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">☁️ Conexión Supabase (Nube)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">URL del Proyecto Supabase</label>
+                <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Key (Public)</label>
+                <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
+                <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Row ID</label>
+                <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
             </div>
             <label class="inline-flex items-center gap-2 text-xs text-slate-300">
               <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''} />
-              Sincronización automática activa para todos los usuarios que ingresen
+              Sincronización automática al guardar cambios
             </label>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button type="button" onclick="testSupabaseConnection()"
                 class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                Guardar y Probar Conexión
-              </button>
-              <button type="button" onclick="pullFromSupabaseIfConfigured()"
-                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
-                ⬇️ Traer Datos desde Supabase
+                Guardar y Probar Conexión Supabase
               </button>
               <button type="button" onclick="resetAllDataKeepAdmin()"
-                class="rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold px-4 py-2 text-xs">
-                🗑️ Reiniciar Datos Deportivos
+                class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold px-4 py-2 text-xs">
+                ⚠️ Reiniciar Base Deportiva (Conserva Admin)
               </button>
             </div>
           </div>
 
-          ${(() => {
-            const allAudit = Array.isArray(appState.auditLog) ? appState.auditLog : [];
-            const filteredAudit = getFilteredAuditEntries();
-            const uniqueActors = Array.from(new Set(allAudit.map((e) => String(e.actor || '')).filter(Boolean)));
-            const uniqueActions = Array.from(new Set(allAudit.map((e) => String(e.action || '')).filter(Boolean))).sort();
-            const accessCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'ACCESO').length;
-            const abmCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'ABM').length;
-            const matchCount = allAudit.filter((e) => (e.category || classifyAuditCategory(e.action)) === 'PARTIDO').length;
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div>
+                <div class="text-[11px] font-black uppercase tracking-wider text-violet-300">Submódulo de Auditoría</div>
+                <h3 class="text-base font-black text-white">🕵️ Registro de Accesos, ABM y Sucesos del Sistema</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Trazabilidad de inicios/cierres de sesión, altas/bajas/modificaciones y eventos de partido.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-[11px] font-bold text-slate-300">
+                  ${filteredAudit.length} registro${filteredAudit.length === 1 ? '' : 's'}
+                </span>
+                <button type="button" onclick="exportAuditCsv()"
+                  class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                  ⬇ Exportar CSV
+                </button>
+                <button type="button" onclick="clearAuditLogByAdmin()"
+                  class="rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold px-3 py-1.5 text-xs">
+                  🧹 Limpiar Log
+                </button>
+              </div>
+            </div>
 
-            return `
-              <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                  <div>
-                    <h3 class="text-base font-black text-white">🛡️ Auditoría y Registro de Actividad</h3>
-                    <p class="text-xs text-slate-400">Trazabilidad de inicios/cierres de sesión, blanqueo de claves, altas/bajas/modificaciones (ABM), pases de temporada y eventos de partidos.</p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
-                      ${filteredAudit.length} registro${filteredAudit.length === 1 ? '' : 's'}
-                    </span>
-                    <button type="button" onclick="exportAuditCsv()"
-                      class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-xs">
-                      ⬇️ Exportar CSV
-                    </button>
-                    <button type="button" onclick="clearAuditLogByAdmin()"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                      🧹 Limpiar Log
-                    </button>
-                  </div>
-                </div>
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tipo de Suceso</label>
+                <select onchange="auditFilterCategory=this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todos los tipos</option>
+                  <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>Accesos / Claves</option>
+                  <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Altas / Ediciones / Bajas)</option>
+                  <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>Partido / Rotación / Líbero</option>
+                  <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>Sistema / Nube</option>
+                </select>
+              </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
-                    <div class="text-[10px] font-bold uppercase text-slate-400">Total Eventos</div>
-                    <div class="text-lg font-black text-white mt-0.5">${allAudit.length}</div>
-                  </div>
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
-                    <div class="text-[10px] font-bold uppercase text-sky-300">Accesos y Claves</div>
-                    <div class="text-lg font-black text-sky-300 mt-0.5">${accessCount}</div>
-                  </div>
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
-                    <div class="text-[10px] font-bold uppercase text-emerald-300">Movimientos ABM</div>
-                    <div class="text-lg font-black text-emerald-300 mt-0.5">${abmCount}</div>
-                  </div>
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
-                    <div class="text-[10px] font-bold uppercase text-amber-300">Partidos y Config</div>
-                    <div class="text-lg font-black text-amber-300 mt-0.5">${matchCount}</div>
-                  </div>
-                </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
+                <select onchange="auditFilterActor=this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
+                  ${uniqueActors
+                    .map((act) => `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`)
+                    .join('')}
+                </select>
+              </div>
 
-                <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                  <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
-                    <select onchange="auditFilterCategory=this.value; renderApp();"
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                      <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
-                      <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>Accesos y Seguridad</option>
-                      <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Altas / Bajas / Ediciones)</option>
-                      <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>Partidos</option>
-                      <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>Sistema y Config</option>
-                    </select>
-                  </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Evento Específico</label>
+                <select onchange="auditFilterAction=this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todos los eventos</option>
+                  ${uniqueActions
+                    .map((ac) => `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`)
+                    .join('')}
+                </select>
+              </div>
 
-                  <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
-                    <select onchange="auditFilterActor=this.value; renderApp();"
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                      <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
-                      ${uniqueActors
-                        .map((act) => `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`)
-                        .join('')}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo de Suceso</label>
-                    <select onchange="auditFilterAction=this.value; renderApp();"
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                      <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todos los sucesos</option>
-                      ${uniqueActions
-                        .map((ac) => `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`)
-                        .join('')}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en Detalle</label>
-                    <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
-                      placeholder="Texto, jugador, plantel..."
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
-                  </div>
-
-                  <div>
-                    <button type="button"
-                      onclick="auditFilterCategory='ALL'; auditFilterActor='ALL'; auditFilterAction='ALL'; auditFilterSearch=''; renderApp();"
-                      class="w-full rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2 text-xs">
-                      Limpiar Filtros
-                    </button>
-                  </div>
-                </div>
-
-                <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800/80">
-                  <table class="w-full text-left border-collapse text-xs">
-                    <thead class="sticky top-0 bg-slate-950 border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                      <tr>
-                        <th class="py-2.5 px-3">Fecha y Hora</th>
-                        <th class="py-2.5 px-3">Categoría</th>
-                        <th class="py-2.5 px-3">Usuario</th>
-                        <th class="py-2.5 px-3">Evento</th>
-                        <th class="py-2.5 px-3">Detalle</th>
-                      </tr>
-                    </thead>
-                    <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
-                      ${renderAuditRowsHtml(filteredAudit)}
-                    </tbody>
-                  </table>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Buscar en Detalle</label>
+                <div class="flex gap-1.5">
+                  <input id="admin-audit-search" type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
+                    placeholder="Jugador, plantel, acción..."
+                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  <button type="button" onclick="auditFilterCategory='ALL'; auditFilterActor='ALL'; auditFilterAction='ALL'; auditFilterSearch=''; renderApp();"
+                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-2 text-xs shrink-0" title="Limpiar filtros">
+                    ✕
+                  </button>
                 </div>
               </div>
-            `;
-          })()}
+            </div>
+
+            <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800/80">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-slate-950 z-10">
+                  <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                    <th class="py-2.5 px-3">Fecha y Hora</th>
+                    <th class="py-2.5 px-3">Tipo</th>
+                    <th class="py-2.5 px-3">Usuario</th>
+                    <th class="py-2.5 px-3">Acción</th>
+                    <th class="py-2.5 px-3">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70 bg-slate-900/60">
+                  ${renderAuditRowsHtml(filteredAudit)}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
       `;
+    }
+
+    function getViewportFrameClasses() {
+      if (viewportPreviewMode === 'mobile') {
+        return 'w-full max-w-[390px] mx-auto my-4 rounded-[2.25rem] border-[6px] border-slate-700/90 shadow-2xl overflow-x-clip bg-[#060b14]';
+      }
+      if (viewportPreviewMode === 'tablet') {
+        return 'w-full max-w-[768px] mx-auto my-4 rounded-[2rem] border-[6px] border-slate-700/80 shadow-2xl overflow-x-clip bg-[#060b14]';
+      }
+      if (viewportPreviewMode === 'tablet_land') {
+        return 'w-full max-w-[1024px] mx-auto my-4 rounded-[1.75rem] border-[5px] border-slate-700/75 shadow-2xl overflow-x-clip bg-[#060b14]';
+      }
+      return 'w-full min-h-screen flex flex-col';
     }
 
     function renderApp() {
       const root = document.getElementById('app');
       if (!root) return;
-
       if (!appState) {
         loadAll();
       }
-
       if (!currentSession) {
         root.innerHTML = renderLoginView();
         return;
       }
 
-      let bodyHtml = '';
+      syncActiveLiveMatchPointer();
+
+      let tabContent = '';
       switch (appState.activeTab) {
         case 'equipos':
-          bodyHtml = renderEquiposTab();
+          tabContent = renderEquiposTab();
           break;
         case 'prepartido':
-          bodyHtml = renderPrepartidoTab();
+          tabContent = renderPrepartidoTab();
           break;
         case 'vivo':
-          bodyHtml = renderVivoTab();
+          tabContent = renderVivoTab();
           break;
         case 'rendimiento':
-          bodyHtml = renderRendimientoTab();
+          tabContent = renderRendimientoTab();
           break;
         case 'rankings':
-          bodyHtml = renderRankingsTab();
+          tabContent = renderRankingsTab();
           break;
         case 'biblioteca':
-          bodyHtml = renderBibliotecaTab();
+          tabContent = renderBibliotecaTab();
           break;
         case 'admin':
-          bodyHtml = renderAdminTab();
+          tabContent = renderAdminTab();
           break;
         case 'inicio':
         default:
-          bodyHtml = renderInicioTab();
+          tabContent = renderInicioTab();
           break;
       }
 
-      const frameClass =
-        viewportPreviewMode === 'mobile'
-          ? 'max-w-[390px] mx-auto border-x border-slate-800/90 shadow-2xl'
-          : viewportPreviewMode === 'tablet'
-          ? 'max-w-[768px] mx-auto border-x border-slate-800/80 shadow-xl'
-          : viewportPreviewMode === 'tablet_land'
-          ? 'max-w-[1024px] mx-auto border-x border-slate-800/80 shadow-xl'
-          : 'w-full';
-
       root.innerHTML = `
-        <div class="min-h-screen flex flex-col transition-all duration-200 ${frameClass}">
+        <div class="${getViewportFrameClasses()}">
           ${renderTopBar()}
           <div id="status-banner">${renderBannerHtml()}</div>
-          <main class="flex-1">${bodyHtml}</main>
+          <main class="flex-1 pb-10">${tabContent}</main>
         </div>
       `;
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function bootstrapApp() {
       try {
         loadAll();
         renderApp();
-        if (currentSession && supabaseConfig.url && supabaseConfig.anonKey) {
+        startSupabaseLivePolling();
+        if (supabaseConfig.url && supabaseConfig.anonKey && currentSession) {
           pullFromSupabaseIfConfigured();
         }
-        startSupabaseLivePolling();
       } catch (err) {
         const root = document.getElementById('app');
         if (root) {
-          root.innerHTML = `
-            <div class="min-h-screen flex items-center justify-center p-4 bg-[#060b14] text-slate-100">
-              <div class="max-w-md w-full rounded-2xl bg-slate-900 border border-rose-500/40 p-6 space-y-3">
-                <div class="text-sm font-black text-rose-300">Error al iniciar la vista previa</div>
-                <div class="text-xs text-slate-300">${esc(err?.message || String(err))}</div>
-                <button type="button" onclick="localStorage.clear(); sessionStorage.clear(); location.reload();"
-                  class="rounded-xl bg-emerald-500 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                  Reiniciar estado local y recargar
-                </button>
-              </div>
-            </div>
-          `;
+          root.innerHTML = `<div class="p-6 text-rose-300 text-xs">Error al iniciar: ${esc(err?.message || String(err))}</div>`;
         }
       }
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
   </script>
 </body>
 </html>
