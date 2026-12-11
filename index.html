@@ -4833,11 +4833,13 @@
         .filter((p) => p.id !== flowReceiver?.id)
         .sort((a, b) => (isLiberoPlayer(b) ? 1 : 0) - (isLiberoPlayer(a) ? 1 : 0));
 
+      const remainingCandidateIds = new Set(setterCandidatesForTouched.map((p) => p.id));
       const attackerCandidates = onCourtPlayers.filter((p) => !isLiberoPlayer(p) && p.id !== flowSetter?.id);
       const effectiveAttacker = isSetterTouchedFlow
-        ? ((activePlayer && activePlayer.id !== flowReceiver?.id ? activePlayer : null) ||
-          liberoInCourt ||
+        ? ((activePlayer && activePlayer.id !== flowReceiver?.id && !isLiberoPlayer(activePlayer) ? activePlayer : null) ||
           attackerCandidates[0] ||
+          (activePlayer && activePlayer.id !== flowReceiver?.id ? activePlayer : null) ||
+          setterCandidatesForTouched[0] ||
           activePlayer)
         : ((activePlayer && !isLiberoPlayer(activePlayer) && activePlayer.id !== flowSetter?.id
             ? activePlayer
@@ -4852,11 +4854,14 @@
         const playerNum = getPlayerNumberForTeam(player, lm.teamId) || '-';
         const isServer = zKey === 'Z1' && lm.servingTeam === 'team';
         const isSelected = Boolean(player && activePlayer && activePlayer.id === player.id);
+        const isRemainingOption = Boolean(isSetterTouchedFlow && player && remainingCandidateIds.has(player.id));
         return `
           <button type="button" onclick="if('${esc(pid || '')}') { matchJustFinishedReset = false; selectedCourtRotationZone='${zKey}'; selectedLivePlayerId='${esc(pid || '')}'; renderApp(); }"
             class="text-left rounded-2xl ${
               isSelected
                 ? 'bg-emerald-950/70 border-emerald-400 ring-2 ring-emerald-400/40'
+                : isRemainingOption
+                ? 'bg-sky-950/45 border-sky-400/70 ring-1 ring-sky-400/35 hover:border-sky-300'
                 : isServer
                 ? 'bg-emerald-950/40 border-emerald-500/60 hover:border-emerald-400'
                 : 'bg-slate-950/90 border-slate-800 hover:border-slate-600'
@@ -4865,6 +4870,7 @@
               <span class="text-slate-400">${esc(zLabel)}</span>
               <div class="flex items-center gap-1">
                 ${activeSwap?.zone === zKey ? '<span class="rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 px-2 py-0.5 text-[10px] font-black">LÍBERO</span>' : ''}
+                ${isRemainingOption && !isSelected ? '<span class="rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-200 px-2 py-0.5 text-[10px] font-black">ARMA / ATACA</span>' : ''}
                 ${isSelected ? '<span class="rounded-full bg-emerald-400 text-slate-950 px-2 py-0.5 text-[10px] font-black">SELEC.</span>' : ''}
                 ${isServer ? '<span class="rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2 py-0.5 text-[10px] font-black">SAQUE</span>' : ''}
               </div>
@@ -5118,16 +5124,16 @@
 
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">🎯 Jugador que arma (1ª opción: Líbero)</label>
+                          <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">🎯 ¿Quién armó? (1ª opción: Líbero)</label>
                           <select id="pp-set-error-player" onchange="getCurrentUserLiveMatch(true).receptionFlow.setterId=this.value; renderApp();"
                             class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
                             ${(setterCandidatesForTouched.length ? setterCandidatesForTouched : onCourtPlayers)
-                              .map((p) => `<option value="${esc(p.id)}" ${flowSetter?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
+                              .map((p, idx) => `<option value="${esc(p.id)}" ${flowSetter?.id === p.id ? 'selected' : ''}>${idx === 0 ? '⭐ ' : ''}#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`)
                               .join('')}
                           </select>
                         </div>
                         <div>
-                          <label class="block text-[11px] font-bold uppercase text-rose-300 mb-1">⚔️ Jugador que ejecuta acción (Ataque / Free Ball)</label>
+                          <label class="block text-[11px] font-bold uppercase text-rose-300 mb-1">⚔️ Jugador que ataca / pasa Free Ball</label>
                           <select id="pp-attacker-select" onchange="selectedLivePlayerId=this.value; renderApp();"
                             class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-bold">
                             ${(setterCandidatesForTouched.length ? setterCandidatesForTouched : onCourtPlayers)
@@ -5137,55 +5143,35 @@
                         </div>
                       </div>
 
-                      ${
-                        isFlowPlayerLibero
-                          ? `<div class="space-y-2">
-                              <div class="text-[11px] font-bold text-sky-300">🛡️ Líbero seleccionado — Solo opciones de Armado y Free Ball habilitadas:</div>
-                              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_PERFECT_ONLY')"
-                                  class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2.5 text-xs">
-                                  🎯 Armado Positivo
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_ERROR')"
-                                  class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
-                                  ⚠️ Error de Armado
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
-                                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-extrabold py-2.5 text-xs">
-                                  🎈 Free Ball (Pasa sin ataque)
-                                </button>
-                              </div>
-                            </div>`
-                          : `<div class="space-y-2">
-                              <div class="text-[11px] font-bold text-slate-300">Opciones de Armado y Ataque / Free Ball para el jugador seleccionado:</div>
-                              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'SET_PERFECT_ONLY')"
-                                  class="rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
-                                  🎯 Armado +
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_ERROR')"
-                                  class="rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-500/40 text-sky-200 font-extrabold py-2.5 text-xs">
-                                  ⚠️ Error Armado
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'KILL')"
-                                  class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2.5 text-xs">
-                                  ⚔️ Ataque Pt (+Pt)
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'IN_PLAY')"
-                                  class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2.5 text-xs">
-                                  🔄 En Juego
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
-                                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-extrabold py-2.5 text-xs">
-                                  🎈 Free Ball
-                                </button>
-                                <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'ERROR')"
-                                  class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2.5 text-xs">
-                                  ❌ Error Ataque
-                                </button>
-                              </div>
-                            </div>`
-                      }
+                      <div class="space-y-2">
+                        <div class="text-[11px] font-bold text-slate-300">Opciones de Ataque, Free Ball y Error de Armado (se registra el armado en estadísticas):</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'KILL')"
+                            class="rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold py-2.5 text-xs">
+                            ⚔️ Ataque Pt (+Pt)
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'IN_PLAY')"
+                            class="rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-extrabold py-2.5 text-xs">
+                            🔄 Ataque en Juego
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'ERROR')"
+                            class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold py-2.5 text-xs">
+                            ❌ Error de Ataque
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value || '${esc(effectiveAttacker?.id || '')}', 'FREE_BALL')"
+                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-extrabold py-2.5 text-xs">
+                            🎈 Free Ball
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_ERROR')"
+                            class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-extrabold py-2.5 text-xs">
+                            ⚠️ Error de Armado
+                          </button>
+                          <button type="button" onclick="resolvePerfectSetAttack('${esc(effectiveAttacker?.id || '')}', 'SET_PERFECT_ONLY')"
+                            class="rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-500/40 text-sky-200 font-extrabold py-2.5 text-xs">
+                            🎯 Solo Armado +
+                          </button>
+                        </div>
+                      </div>
                     </div>`
                   : `<div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-4 space-y-3.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/25 pb-2.5">
