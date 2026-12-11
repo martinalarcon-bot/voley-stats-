@@ -2654,6 +2654,7 @@
       newLive.doubleSubSetterId = doubleSubSetterId;
       newLive.doubleSubOppositeId = doubleSubOppositeId;
       newLive.statsByPlayer = statsByPlayer;
+      newLive.awaitingServe = true;
       newLive.plays = [{
         id: uid('play'),
         setNumber: 1,
@@ -2831,13 +2832,17 @@
         lm.activeLiberoRotationSwap.zone = rotOrder[lm.activeLiberoRotationSwap.zone] || lm.activeLiberoRotationSwap.zone;
       }
       applyLiberoOnRotation(lm, outgoingZ1, nextCourt.Z1);
+      const server = getPlayerById(lm.court.Z1);
       if (!silent) {
-        const server = getPlayerById(lm.court.Z1);
         lm.plays.unshift({
           id: uid('play'),
           setNumber: lm.currentSet || 1,
           text: `Rotación horario → Nuevo sacador en Z1: ${server ? `#${server.number} ${server.name}` : 'Jugador'}.`
         });
+      }
+      if (lm.servingTeam === 'team' && server) {
+        selectedCourtRotationZone = 'Z1';
+        selectedLivePlayerId = server.id;
       }
     }
 
@@ -2897,6 +2902,11 @@
         lm.currentSet += 1;
         lm.score = { team: 0, opp: 0 };
         lm.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
+        lm.awaitingServe = lm.servingTeam === 'team';
+        if (lm.awaitingServe && lm.court?.Z1) {
+          selectedCourtRotationZone = 'Z1';
+          selectedLivePlayerId = lm.court.Z1;
+        }
         lm.plays.unshift({
           id: uid('play'),
           setNumber: lm.currentSet,
@@ -2917,6 +2927,17 @@
 
       if (cameAfterOppPoint) {
         rotateCourtClockwise(lm, true);
+        lm.awaitingServe = true;
+        if (lm.court?.Z1) {
+          selectedCourtRotationZone = 'Z1';
+          selectedLivePlayerId = lm.court.Z1;
+        }
+      } else {
+        lm.awaitingServe = true;
+        if (lm.court?.Z1) {
+          selectedCourtRotationZone = 'Z1';
+          selectedLivePlayerId = lm.court.Z1;
+        }
       }
 
       lm.plays.unshift({
@@ -2932,6 +2953,7 @@
       lm.score.opp = (Number(lm.score.opp) || 0) + 1;
       lm.servingTeam = 'opp';
       lm.lastPointWinner = 'opp';
+      lm.awaitingServe = false;
       lm.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
 
       lm.plays.unshift({
@@ -2947,8 +2969,11 @@
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
-      const player = getPlayerById(playerId);
+      const serverId = lm.awaitingServe && lm.court?.Z1 ? lm.court.Z1 : playerId;
+      const player = getPlayerById(serverId);
       if (!player) return;
+
+      lm.awaitingServe = false;
 
       if (kind === 'ACE') {
         addStats(lm.statsByPlayer[player.id], { ace: 1, points: 1 });
@@ -4670,6 +4695,8 @@
       const activeDouble = lm.activeDoubleSub || null;
       const hasActiveDouble = Boolean(activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0);
       const rotationSelection = getSelectedCourtRotationPlayer(lm);
+      const isAwaitingServe = Boolean(!matchJustFinishedReset && lm.servingTeam === 'team' && lm.awaitingServe && lm.court?.Z1);
+      const servePlayer = isAwaitingServe ? getPlayerById(lm.court.Z1) : null;
       const isSelectedLibero = Boolean(activePlayer && isLiberoPlayer(activePlayer));
       const recFlow = lm.receptionFlow && lm.receptionFlow.active ? lm.receptionFlow : null;
       const courtSetter = findActiveSetterInCourt(lm);
@@ -4905,7 +4932,38 @@
             </div>
 
             ${
-              recFlow
+              isAwaitingServe && servePlayer
+                ? `<div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/25 pb-2.5">
+                      <div>
+                        <div class="text-xs font-black uppercase tracking-wider text-emerald-300">
+                          🏐 Turno de Saque (Z1) — Solo Acciones de Saque
+                        </div>
+                        <div class="text-xs text-slate-300 mt-0.5">
+                          Sacador en Z1: <strong class="text-white">#${esc(getPlayerNumberForTeam(servePlayer, lm.teamId) || '-')} ${esc(servePlayer.name)} (${esc(formatPlayerPositions(servePlayer))})</strong>
+                        </div>
+                      </div>
+                      <span class="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
+                        SAQUE ACTIVO
+                      </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <button type="button" onclick="recordServeAction('${esc(servePlayer.id)}', 'ACE')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-xs shadow-md shadow-emerald-500/20">
+                        Ace (+Pt)
+                      </button>
+                      <button type="button" onclick="recordServeAction('${esc(servePlayer.id)}', 'POS')"
+                        class="rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-extrabold py-3 text-xs">
+                        Saque +
+                      </button>
+                      <button type="button" onclick="recordServeAction('${esc(servePlayer.id)}', 'ERR')"
+                        class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold py-3 text-xs">
+                        Error Saque
+                      </button>
+                    </div>
+                  </div>`
+                : recFlow
                 ? `<div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-4 space-y-3.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/25 pb-2.5">
                       <div>
