@@ -1191,6 +1191,14 @@
               ...buildDefaultSeed(),
               ...row.state_json,
               passwordResetRequests: mergedResetRequests,
+              preMatch:
+                appState.activeTab === 'prepartido' && appState.preMatch?.teamId
+                  ? { ...appState.preMatch }
+                  : {
+                      ...buildDefaultSeed().preMatch,
+                      ...(row.state_json.preMatch || {}),
+                      ...(appState.preMatch?.teamId ? { teamId: appState.preMatch.teamId } : {})
+                    },
               liveMatchByUser: {
                 ...remoteLiveByUser,
                 ...localLiveByUser
@@ -2583,8 +2591,23 @@
       const liberos = players.filter((p) => String(p.position || '').toUpperCase().includes('LIB') || String(p.position || '').toUpperCase().includes('LÍB'));
       pm.defLiberoId = liberos[0]?.id || null;
       pm.recLiberoId = liberos[1]?.id || liberos[0]?.id || null;
-      persistAll(true);
+      pm.doubleSubSetterId = null;
+      pm.doubleSubOppositeId = null;
+      persistAll();
       renderApp();
+    }
+
+    function updatePreMatchField(field, value, subKey = null) {
+      if (!appState?.preMatch) return;
+      if (field === 'court' && subKey) {
+        appState.preMatch.court = appState.preMatch.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+        appState.preMatch.court[subKey] = value || null;
+      } else if (field === 'bestOf') {
+        appState.preMatch.bestOf = Number(value) === 3 ? 3 : 5;
+      } else {
+        appState.preMatch[field] = value || null;
+      }
+      persistAll(true);
     }
 
     function startLiveMatchFromPrepartido() {
@@ -4475,7 +4498,8 @@
       const teams = getVisibleTeams();
       const tournaments = appState.tournaments || [];
       const pm = appState.preMatch;
-      if (!pm.teamId && teams[0]) {
+      const hasValidSelectedTeam = Boolean(pm.teamId && teams.some((t) => t.id === pm.teamId));
+      if (!hasValidSelectedTeam && teams[0]) {
         pm.teamId = teams[0].id;
         pm.rosterIds = getTeamPlayers(teams[0].id).map((p) => p.id);
       }
@@ -4524,11 +4548,13 @@
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Equipo Rival</label>
                 <input id="pre-opponent" type="text" value="${esc(pm.opponentName || '')}" placeholder="Nombre del rival"
+                  oninput="updatePreMatchField('opponentName', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Formato</label>
-                <select id="pre-bestof" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <select id="pre-bestof" onchange="updatePreMatchField('bestOf', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="5" ${Number(pm.bestOf) === 5 ? 'selected' : ''}>Al mejor de 5 sets</option>
                   <option value="3" ${Number(pm.bestOf) === 3 ? 'selected' : ''}>Al mejor de 3 sets</option>
                 </select>
@@ -4543,7 +4569,8 @@
                     (z) => `
                     <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
                       <label class="block text-[11px] font-black text-slate-400">${z}${z === 'Z1' ? ' (Saque inicial)' : ''}</label>
-                      <select id="pre-${z.toLowerCase()}" class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <select id="pre-${z.toLowerCase()}" onchange="updatePreMatchField('court', this.value, '${z}')"
+                        class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                         <option value="">-- Seleccionar --</option>
                         ${renderPlayerOptions(pm.court?.[z])}
                       </select>
@@ -4557,28 +4584,32 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
               <div>
                 <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">🛡️ Líbero de Defensa</label>
-                <select id="pre-def-libero" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <select id="pre-def-libero" onchange="updatePreMatchField('defLiberoId', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="">-- Sin asignar --</option>
                   ${renderPlayerOptions(pm.defLiberoId)}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">📥 Líbero de Recepción</label>
-                <select id="pre-rec-libero" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <select id="pre-rec-libero" onchange="updatePreMatchField('recLiberoId', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="">-- Sin asignar --</option>
                   ${renderPlayerOptions(pm.recLiberoId)}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Armador Suplente (Doble Cambio)</label>
-                <select id="pre-sub-setter" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <select id="pre-sub-setter" onchange="updatePreMatchField('doubleSubSetterId', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="">-- Opcional --</option>
                   ${renderPlayerOptions(pm.doubleSubSetterId)}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Opuesto Suplente (Doble Cambio)</label>
-                <select id="pre-sub-opposite" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <select id="pre-sub-opposite" onchange="updatePreMatchField('doubleSubOppositeId', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="">-- Opcional --</option>
                   ${renderPlayerOptions(pm.doubleSubOppositeId)}
                 </select>
