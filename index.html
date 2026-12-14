@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.29" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.29)</title>
+  <meta name="app-version" content="v1.10.30" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.30)</title>
   <style>
     /* =====================================================================
        RESET, TIPOGRAFÍA Y ESTILOS OSCUROS DE ALTO CONTRASTE (v1.10.29)
@@ -96,6 +96,30 @@
       opacity: 0;
       transform: translateY(-6px);
       pointer-events: none;
+    }
+
+    /* Tarjeta de zona en rotación con alto contraste oscuro (evita fondos claros que opaquen el texto) */
+    .court-zone-card {
+      background-color: #091120;
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .court-zone-card:hover {
+      border-color: #334155;
+      background-color: #0d172a;
+    }
+
+    .court-zone-card.is-selected-zone {
+      background: linear-gradient(135deg, #07261e 0%, #0b1829 100%);
+      border-color: #34d399;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35), 0 10px 20px -8px rgba(16, 185, 129, 0.35);
+    }
+
+    .court-zone-card.is-server-zone {
+      background: linear-gradient(135deg, #0b2e26 0%, #0c1b2e 100%);
+      border-color: #34d399;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45), 0 10px 22px -8px rgba(16, 185, 129, 0.4);
     }
 
     /* =====================================================================
@@ -416,13 +440,13 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.29';
+    const APP_VERSION = 'v1.10.30';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión v1.10.29 con categorías oficiales FMV y del club (Sub-12 a Sub-21, Mayores [Primera / División de Honor] y Maxivoley, sin Sub-17), Pase de Temporada por edad, ABM de planteles y banners auto-ocultables.'
+      notes: 'Versión v1.10.30 con tarjeta del sacador en Z1 de alto contraste oscuro en Cancha en Rotación y todas las dinámicas del módulo En Vivo.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -5770,22 +5794,23 @@
                     const isSelected = selectedCourtEntry?.zone === z;
                     const isServer = z === 'Z1' && lm.servingTeam === 'team';
                     const pNum = p ? getPlayerNumberForTeam(p, lm.teamId) : '';
+                    const zoneStateClass = isServer
+                      ? 'is-server-zone'
+                      : isSelected
+                      ? 'is-selected-zone'
+                      : '';
                     return `
                       <button type="button"
                         onclick="selectedCourtRotationZone='${z}'; selectedLivePlayerId='${esc(p?.id || '')}'; renderApp();"
-                        class="text-left rounded-2xl border p-3.5 transition ${
-                          isSelected
-                            ? 'bg-emerald-950/40 border-emerald-400 shadow-md'
-                            : 'bg-slate-950/90 border-slate-800 hover:border-slate-700'
-                        }">
-                        <div class="flex items-center justify-between text-[10px] font-black uppercase mb-1">
-                          <span class="text-sky-300">${z}</span>
-                          ${isServer ? '<span class="rounded-full bg-amber-400/20 text-amber-300 px-2 py-0.5">SAQUE</span>' : ''}
+                        class="court-zone-card ${zoneStateClass} text-left rounded-2xl border p-3.5 transition">
+                        <div class="flex items-center justify-between gap-1 text-[10px] font-black uppercase mb-1">
+                          <span class="${isServer ? 'text-emerald-300' : 'text-sky-300'}">${z}</span>
+                          ${isServer ? '<span class="rounded-full bg-emerald-400/20 border border-emerald-400/50 text-emerald-200 px-2 py-0.5">SAQUE</span>' : ''}
                         </div>
                         ${
                           p
                             ? `<div class="text-sm font-black text-white">#${esc(pNum || '-')} ${esc(p.name)}</div>
-                               <div class="text-[11px] text-slate-400">${esc(p.position || '')}</div>`
+                               <div class="text-[11px] ${isServer ? 'text-emerald-200/80' : 'text-slate-400'}">${esc(p.position || '')}</div>`
                             : `<div class="text-xs text-slate-600 italic">Vacío</div>`
                         }
                       </button>
