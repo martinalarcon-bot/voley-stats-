@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.20" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.20)</title>
+  <meta name="app-version" content="v1.10.21" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.21)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +45,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.20';
+    const APP_VERSION = 'v1.10.21';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
@@ -75,6 +75,9 @@
     let supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG };
     let statusBanner = { message: '', type: 'info' };
     let editingUserId = null;
+    let editingUserDraftManagedIds = [];
+    let adminPermFilterSeason = 'ALL';
+    let adminPermFilterLine = 'ALL';
     let editingTeamId = null;
     let editingPlayerId = null;
     let activeEquiposSubmenu = null;
@@ -1046,9 +1049,13 @@
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     }
 
+    function isEditingEntityInForm() {
+      return Boolean(editingUserId || editingTeamId || selectedProfilePlayerId);
+    }
+
     function shouldAllowBackgroundSync() {
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return false;
-      if (document.hidden || isUserCurrentlyTyping()) return false;
+      if (document.hidden || isUserCurrentlyTyping() || isEditingEntityInForm()) return false;
       if (!currentSession) {
         return Boolean(showForgotPasswordForm);
       }
@@ -1058,7 +1065,7 @@
     async function pullFromSupabaseIfConfigured(options = {}) {
       const force = Boolean(options?.force);
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
-      if (!force && (document.hidden || isUserCurrentlyTyping())) return;
+      if (!force && (document.hidden || isUserCurrentlyTyping() || isEditingEntityInForm())) return;
       const table = supabaseConfig.table || 'voley_stats_db';
       const rowId = supabaseConfig.rowId || 'club_db_main';
       try {
@@ -1156,7 +1163,7 @@
         }
         lastSupabaseSyncTime = formatSupabaseSyncClock(row.updated_at ? new Date(row.updated_at) : new Date());
         persistAll(true);
-        if (!isUserCurrentlyTyping()) {
+        if (!isUserCurrentlyTyping() && !isEditingEntityInForm()) {
           renderApp();
         }
       } catch (_err) {}
@@ -3826,13 +3833,48 @@
     // =========================================================================
     // ADMINISTRACIÓN DE USUARIOS Y REINICIO DE DATOS
     // =========================================================================
+    function toggleDraftManagedTeam(teamId, isChecked) {
+      if (!teamId) return;
+      const set = new Set(editingUserDraftManagedIds);
+      if (isChecked) set.add(teamId);
+      else set.delete(teamId);
+      editingUserDraftManagedIds = Array.from(set);
+      renderApp();
+    }
+
+    function applyBulkDraftManagedTeams(mode, visibleTeamIds = []) {
+      if (mode === 'CLEAR_ALL') {
+        editingUserDraftManagedIds = [];
+      } else if (mode === 'SELECT_VISIBLE') {
+        editingUserDraftManagedIds = Array.from(new Set([...editingUserDraftManagedIds, ...visibleTeamIds]));
+      } else if (mode === 'CLEAR_VISIBLE') {
+        const removeSet = new Set(visibleTeamIds);
+        editingUserDraftManagedIds = editingUserDraftManagedIds.filter((id) => !removeSet.has(id));
+      }
+      renderApp();
+    }
+
+    function resetUserPasswordFromAdmin(userId) {
+      if (currentSession?.role !== 'admin') return;
+      const target = usersList.find((u) => u.id === userId);
+      if (!target) return;
+      target.password = '1234';
+      target.mustChangePassword = true;
+      target.active = true;
+      logAudit('ADMIN_RESET_USER_PASSWORD', `Blanqueó clave de ${target.username} a "1234" con cambio obligatorio`);
+      persistAll();
+      setBanner(`Contraseña de "${target.username}" blanqueada a "1234" (deberá cambiarla al ingresar).`, 'success');
+      renderApp();
+    }
+
     function saveUserFromAdminForm() {
       if (currentSession?.role !== 'admin') return;
       const username = (document.getElementById('adm-username')?.value || '').trim();
       const fullName = (document.getElementById('adm-fullname')?.value || '').trim();
       const password = document.getElementById('adm-password')?.value || '';
       const role = document.getElementById('adm-role')?.value === 'admin' ? 'admin' : 'coach';
-      const checkedManagedTeamIds = Array.from(document.querySelectorAll('.adm-team-checkbox:checked')).map((el) => el.value);
+      const validTeamIds = new Set((appState?.teams || []).map((t) => t.id));
+      const checkedManagedTeamIds = Array.from(new Set(editingUserDraftManagedIds)).filter((id) => validTeamIds.has(id));
 
       if (!username) {
         setBanner('Ingresá el login/usuario.', 'warning');
@@ -3864,6 +3906,7 @@
           setBanner(`Usuario "${username}" actualizado.`, 'success');
         }
         editingUserId = null;
+        editingUserDraftManagedIds = [];
       } else {
         if (usersList.some((item) => String(item.username || '').toLowerCase() === username.toLowerCase())) {
           setBanner('Ya existe un usuario con ese nombre.', 'warning');
@@ -3881,6 +3924,7 @@
         });
         logAudit('ADD_USER', `Creó usuario ${username} (${checkedManagedTeamIds.length} equipo(s) como Gestor)`);
         setBanner(`Usuario "${username}" creado.`, 'success');
+        editingUserDraftManagedIds = [];
       }
 
       persistAll();
@@ -3891,23 +3935,19 @@
       const u = usersList.find((item) => item.id === userId);
       if (!u) return;
       editingUserId = u.id;
-      const managedSet = new Set(getManagedTeamIdsForUser(u));
+      editingUserDraftManagedIds = [...getManagedTeamIdsForUser(u)];
+      adminPermFilterSeason = 'ALL';
+      adminPermFilterLine = 'ALL';
       renderApp();
-      setTimeout(() => {
-        if (document.getElementById('adm-username')) {
-          document.getElementById('adm-username').value = u.username || '';
-          document.getElementById('adm-fullname').value = u.fullName || '';
-          document.getElementById('adm-password').value = '';
-          document.getElementById('adm-role').value = u.role || 'coach';
-        }
-        document.querySelectorAll('.adm-team-checkbox').forEach((chk) => {
-          chk.checked = managedSet.has(chk.value);
-        });
-      }, 0);
+      const formEl = document.getElementById('admin-user-editor-card');
+      if (formEl && typeof formEl.scrollIntoView === 'function') {
+        formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
     }
 
     function cancelEditUser() {
       editingUserId = null;
+      editingUserDraftManagedIds = [];
       renderApp();
     }
 
@@ -3920,7 +3960,10 @@
         return;
       }
       usersList = usersList.filter((u) => u.id !== userId);
-      if (editingUserId === userId) editingUserId = null;
+      if (editingUserId === userId) {
+        editingUserId = null;
+        editingUserDraftManagedIds = [];
+      }
       logAudit('DELETE_USER', `Eliminó usuario ${target.username}`);
       persistAll();
       setBanner(`Usuario "${target.username}" eliminado.`, 'success');
@@ -5986,6 +6029,21 @@
       const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
       const pendingMgrReqs = (appState.managerPermissionRequests || []).filter((r) => r.status === 'pending');
       const allTeams = appState.teams || [];
+      const editingUserObj = editingUserId ? usersList.find((u) => u.id === editingUserId) || null : null;
+      const draftManagedSet = new Set(editingUserDraftManagedIds || []);
+      const permSeasons = Array.from(new Set(allTeams.map((t) => String(t.season || '')).filter(Boolean))).sort(
+        (a, b) => Number(b) - Number(a)
+      );
+      const permLines = Array.from(
+        new Set(allTeams.map((t) => String(t.line || 'ÚNICA').toUpperCase()).filter(Boolean))
+      );
+      const filteredPermTeams = allTeams.filter((tm) => {
+        const matchSeason = adminPermFilterSeason === 'ALL' || String(tm.season || '') === String(adminPermFilterSeason);
+        const matchLine =
+          adminPermFilterLine === 'ALL' || String(tm.line || 'ÚNICA').toUpperCase() === String(adminPermFilterLine);
+        return matchSeason && matchLine;
+      });
+      const visiblePermTeamIdsJson = esc(JSON.stringify(filteredPermTeams.map((t) => t.id)));
       const rawAuditLogs = Array.isArray(appState.auditLog) ? appState.auditLog : [];
       const auditActors = Array.from(new Set(rawAuditLogs.map((e) => e.actor).filter(Boolean)));
       const auditActions = Array.from(new Set(rawAuditLogs.map((e) => e.action).filter(Boolean)));
@@ -6002,136 +6060,129 @@
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
               🏠 Menú Principal
             </button>
-          </div>
-
-          ${renderViewportSwitcherHtml()}
-
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-            <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">☁️ Sincronización con Supabase (Base Compartida)</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div id="admin-user-editor-card" class="rounded-3xl bg-slate-900/85 border ${editingUserObj ? 'border-amber-400/50' : 'border-slate-800'} p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Project URL</label>
-                <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">
+                  👥 ${editingUserObj ? `Editando Perfil: ${esc(editingUserObj.username)}` : 'Nuevo Usuario y Permisos de Gestor por Equipo'}
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
+                </p>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Public Key</label>
-                <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
-                <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
-                <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <label class="inline-flex items-center gap-2 text-xs text-slate-300">
-                <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''} />
-                Sincronización automática al guardar cambios
-              </label>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="testSupabaseConnection()"
-                  class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                  Guardar y Probar Conexión
-                </button>
-              </div>
-            </div>
-          </div>
-
-          ${
-            pendingMgrReqs.length
-              ? `
-              <div class="rounded-3xl bg-emerald-950/30 border border-emerald-400/40 p-5 space-y-3">
-                <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">✉️ Solicitudes de Permiso de Gestor de Contenido (${pendingMgrReqs.length})</h3>
-                ${pendingMgrReqs
-                  .map(
-                    (r) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
-                      <div>
-                        <span class="font-extrabold text-white">${esc(r.username)}</span>
-                        <span class="text-slate-300 ml-2">solicita ser Gestor de <strong>${esc(r.teamLabel || r.teamId)}</strong></span>
-                      </div>
-                      <button type="button" onclick="approveManagerPermissionRequest('${esc(r.id)}')"
-                        class="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                        Otorgar Permiso de Gestor
-                      </button>
-                    </div>`
-                  )
-                  .join('')}
-              </div>
-            `
-              : ''
-          }
-
-          ${
-            pendingResets.length
-              ? `
-              <div class="rounded-3xl bg-amber-950/30 border border-amber-400/40 p-5 space-y-3">
-                <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">🔑 Solicitudes de Reseteo de Contraseña (${pendingResets.length})</h3>
-                ${pendingResets
-                  .map(
-                    (r) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
-                      <div><span class="font-extrabold text-white">${esc(r.username)}</span> <span class="text-slate-400 ml-2">${esc(r.note || '')}</span></div>
-                      <button type="button" onclick="approvePasswordReset('${esc(r.id)}', '1234')"
-                        class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                        Restablecer Clave (1234)
-                      </button>
-                    </div>`
-                  )
-                  .join('')}
-              </div>
-            `
-              : ''
-          }
-
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-            <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">👥 Usuarios y Permisos de Gestor por Equipo</h3>
-            <p class="text-xs text-slate-400">
-              Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que este usuario tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input id="adm-username" type="text" placeholder="Usuario (login)"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="adm-fullname" type="text" placeholder="Nombre completo"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="adm-password" type="password" placeholder="Contraseña (vacío = mantener)"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <select id="adm-role" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="coach">Entrenador (Lector global + Gestor en equipos marcados)</option>
-                <option value="admin">Administrador (Control total)</option>
-              </select>
-            </div>
-
-            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
-              <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Permisos de Gestor de Contenido por Equipo</div>
               ${
-                allTeams.length
+                editingUserObj
+                  ? `<span class="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-[11px] font-extrabold text-amber-200">
+                      🔒 Edición protegida (sincro pausada hasta guardar o cancelar)
+                    </span>`
+                  : ''
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario (login)</label>
+                <input id="adm-username" type="text" value="${esc(editingUserObj?.username || '')}" placeholder="Usuario (login)"
+                  ${editingUserObj?.username === 'defeadmin' ? 'readonly' : ''}
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white read-only:opacity-70" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre completo</label>
+                <input id="adm-fullname" type="text" value="${esc(editingUserObj?.fullName || '')}" placeholder="Nombre completo"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Contraseña</label>
+                <input id="adm-password" type="password" value="" placeholder="${editingUserObj ? 'Dejar vacío para mantener clave actual' : 'Contraseña inicial (defecto: 1234)'}"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Rol del Sistema</label>
+                <select id="adm-role"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="coach" ${(editingUserObj?.role || 'coach') === 'coach' ? 'selected' : ''}>Entrenador (Lector global + Gestor en equipos marcados)</option>
+                  <option value="admin" ${editingUserObj?.role === 'admin' ? 'selected' : ''}>Administrador (Control total)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+                  Permisos de Gestor de Contenido por Equipo (${draftManagedSet.size} asignado${draftManagedSet.size === 1 ? '' : 's'})
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select onchange="adminPermFilterSeason=this.value; renderApp();"
+                    class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
+                    <option value="ALL" ${adminPermFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                    ${permSeasons
+                      .map((yr) => `<option value="${esc(yr)}" ${adminPermFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`)
+                      .join('')}
+                  </select>
+                  <select onchange="adminPermFilterLine=this.value; renderApp();"
+                    class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
+                    <option value="ALL" ${adminPermFilterLine === 'ALL' ? 'selected' : ''}>Todas las tiras</option>
+                    ${permLines
+                      .map((ln) => `<option value="${esc(ln)}" ${adminPermFilterLine === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`)
+                      .join('')}
+                  </select>
+                  ${
+                    filteredPermTeams.length
+                      ? `<button type="button" onclick='applyBulkDraftManagedTeams("SELECT_VISIBLE", ${visiblePermTeamIdsJson})'
+                          class="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-1 text-[11px]">
+                          + Seleccionar visibles
+                        </button>
+                        <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_VISIBLE", ${visiblePermTeamIdsJson})'
+                          class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                          Quitar visibles
+                        </button>`
+                      : ''
+                  }
+                  ${
+                    draftManagedSet.size > 0
+                      ? `<button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL")'
+                          class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                          Quitar todos
+                        </button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              ${
+                filteredPermTeams.length
                   ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      ${allTeams
-                        .map(
-                          (tm) => `<label class="flex items-center gap-2 rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-slate-200 cursor-pointer">
-                            <input type="checkbox" value="${esc(tm.id)}" class="adm-team-checkbox rounded border-slate-700" />
+                      ${filteredPermTeams
+                        .map((tm) => {
+                          const isChecked = draftManagedSet.has(tm.id);
+                          return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs cursor-pointer transition ${
+                            isChecked
+                              ? 'bg-emerald-950/35 border-emerald-400/50 text-white'
+                              : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                          }">
+                            <input type="checkbox" value="${esc(tm.id)}" ${isChecked ? 'checked' : ''}
+                              onchange="toggleDraftManagedTeam('${esc(tm.id)}', this.checked)"
+                              class="adm-team-checkbox rounded border-slate-700" />
                             <span class="truncate font-semibold">${esc(formatTeamLabel(tm))}</span>
-                          </label>`
-                        )
+                          </label>`;
+                        })
                         .join('')}
                     </div>`
-                  : `<div class="text-xs text-slate-500">No hay equipos creados todavía.</div>`
+                  : `<div class="text-xs text-slate-500">No hay equipos que coincidan con los filtros seleccionados.</div>`
               }
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="saveUserFromAdminForm()"
                 class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                ${editingUserId ? 'Guardar Cambios de Usuario' : '+ Guardar Usuario'}
+                ${editingUserObj ? '💾 Guardar Cambios de Usuario' : '+ Guardar Usuario'}
               </button>
               ${
-                editingUserId
+                editingUserObj
                   ? `<button type="button" onclick="cancelEditUser()"
                       class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
                       Cancelar Edición
@@ -6148,8 +6199,11 @@
                     .map((tid) => getTeamById(tid))
                     .filter(Boolean)
                     .map((t) => formatTeamLabel(t));
+                  const isBeingEdited = editingUserObj?.id === u.id;
                   return `
-                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+                    isBeingEdited ? 'bg-amber-950/20 border-amber-400/50' : 'bg-slate-950 border-slate-800'
+                  }">
                     <div class="space-y-0.5">
                       <div>
                         <span class="font-extrabold text-white">${esc(u.username)}</span>
@@ -6167,14 +6221,18 @@
                         }</strong>
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
                       <button type="button" onclick="startEditUser('${esc(u.id)}')"
                         class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 text-[11px]">
                         Editar
                       </button>
                       ${
                         u.username !== 'defeadmin'
-                          ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
+                          ? `<button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
+                              class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
+                              🔑 Blanquear clave (1234)
+                            </button>
+                            <button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
                               class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
                               Eliminar
                             </button>`
