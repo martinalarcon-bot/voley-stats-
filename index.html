@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
+    /* Estilos base del tema oscuro y scrollbars personalizados */
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: #060b14;
@@ -37,11 +38,15 @@
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
+    // =========================================================================
+    // CONSTANTES Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN
+    // =========================================================================
     const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
     const APP_VERSION = 'v1.10.20';
+
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
@@ -61,6 +66,9 @@
     const CATEGORIES = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-17', 'Sub-18', 'Sub-21', 'Primera'];
     const DEFAULT_LINES = ['VERDE', 'BLANCA', 'NEGRA', 'ÚNICA'];
 
+    // =========================================================================
+    // ESTADO EN MEMORIA Y VARIABLES DE UI
+    // =========================================================================
     let appState = null;
     let usersList = [];
     let currentSession = null;
@@ -96,6 +104,9 @@
     let auditFilterAction = 'ALL';
     let auditFilterSearch = '';
 
+    // =========================================================================
+    // UTILIDADES GENERALES Y NOTIFICACIONES
+    // =========================================================================
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
@@ -134,9 +145,12 @@
       `;
     }
 
+    // =========================================================================
+    // AUDITORÍA DEL SISTEMA
+    // =========================================================================
     function classifyAuditCategory(action = '') {
       const act = String(action || '').toUpperCase();
-      if (act.includes('LOGIN') || act.includes('LOGOUT') || act.includes('RESET_REQUEST') || act.includes('RESET_PASSWORD')) {
+      if (act.includes('LOGIN') || act.includes('LOGOUT') || act.includes('RESET_REQUEST') || act.includes('RESET_PASSWORD') || act.includes('PASSWORD_CHANGED')) {
         return 'ACCESO';
       }
       if (
@@ -155,7 +169,7 @@
       ) {
         return 'ABM';
       }
-      if (act.includes('MATCH') || act.includes('LIVE') || act.includes('SET') || act.includes('LIBERO')) {
+      if (act.includes('MATCH') || act.includes('LIVE') || act.includes('SET') || act.includes('LIBERO') || act.includes('DOUBLE_SUB')) {
         return 'PARTIDO';
       }
       return 'SISTEMA';
@@ -286,6 +300,9 @@
       }
     }
 
+    // =========================================================================
+    // ESTADÍSTICAS Y MÉTRICAS DE JUGADORES
+    // =========================================================================
     function emptyPlayerStats() {
       return {
         points: 0,
@@ -341,6 +358,9 @@
       };
     }
 
+    // =========================================================================
+    // SEMILLA INICIAL DE DATOS Y PERSISTENCIA LOCAL
+    // =========================================================================
     function createDefaultLiveMatch(teamId = null, tournamentId = null) {
       return {
         teamId,
@@ -353,6 +373,8 @@
         opponentName: 'Rival',
         servingTeam: 'team',
         lastPointWinner: null,
+        awaitingServe: true,
+        awaitingOpponentServeReception: false,
         rosterIds: [],
         court: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
         benchIds: [],
@@ -361,11 +383,13 @@
         activeLiberoId: null,
         replacedByLiberoId: null,
         activeLiberoRotationSwap: null,
+        activeDoubleSub: null,
         doubleSubUsed: false,
         doubleSubSetterId: null,
         doubleSubOppositeId: null,
         receptionFlow: {
           active: false,
+          mode: 'PERFECT_PP',
           receiverId: null,
           setterId: null,
           setQuality: null
@@ -379,9 +403,21 @@
     function buildDefaultSeed() {
       const currentYear = new Date().getFullYear();
       const defaultTournamentId = 'trn_fmv_anual';
+      const demoTeamId = 'tm_demo_sub14_verde';
+      const demoPlayers = [
+        { id: 'ply_demo_1', number: '4', name: 'Sofía Martínez', position: 'ARMADOR', birthDate: `${currentYear - 14}-03-12`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_2', number: '9', name: 'Valentina Gómez', position: 'OPUESTO', birthDate: `${currentYear - 14}-07-21`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_3', number: '12', name: 'Camila Rodríguez', position: 'CENTRAL', birthDate: `${currentYear - 14}-01-08`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_4', number: '7', name: 'Martina López', position: 'PUNTA', birthDate: `${currentYear - 14}-05-19`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_5', number: '11', name: 'Lucía Fernández', position: 'PUNTA', birthDate: `${currentYear - 14}-09-04`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_6', number: '15', name: 'Julieta Álvarez', position: 'CENTRAL', birthDate: `${currentYear - 14}-11-30`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_7', number: '2', name: 'Agustina Díaz', position: 'LÍBERO', birthDate: `${currentYear - 14}-04-14`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] },
+        { id: 'ply_demo_8', number: '14', name: 'Emma Suárez', position: 'ARMADOR', birthDate: `${currentYear - 14}-06-27`, line: 'VERDE', createdBy: 'defeadmin', teamIds: [demoTeamId] }
+      ];
+
       return {
         activeTab: 'inicio',
-        activeTeamId: null,
+        activeTeamId: demoTeamId,
         activeTournamentId: defaultTournamentId,
         clubConfig: {
           clubName: 'Mi Club',
@@ -396,27 +432,43 @@
             bestOf: 5
           }
         ],
-        teams: [],
-        playersDb: [],
+        teams: [
+          {
+            id: demoTeamId,
+            name: 'Club Atlético Base',
+            category: 'Sub-14',
+            line: 'VERDE',
+            season: currentYear,
+            createdBy: 'defeadmin'
+          }
+        ],
+        playersDb: demoPlayers,
         matches: [],
         ignoredDuplicatePairs: [],
         passwordResetRequests: [],
         managerPermissionRequests: [],
         auditLog: [],
         preMatch: {
-          teamId: null,
+          teamId: demoTeamId,
           tournamentId: defaultTournamentId,
-          opponentName: '',
+          opponentName: 'Club San Martín',
           bestOf: 5,
-          rosterIds: [],
-          court: { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null },
-          defLiberoId: null,
-          recLiberoId: null,
-          doubleSubSetterId: null,
+          rosterIds: demoPlayers.map((p) => p.id),
+          court: {
+            Z1: 'ply_demo_1',
+            Z2: 'ply_demo_2',
+            Z3: 'ply_demo_3',
+            Z4: 'ply_demo_4',
+            Z5: 'ply_demo_5',
+            Z6: 'ply_demo_6'
+          },
+          defLiberoId: 'ply_demo_7',
+          recLiberoId: 'ply_demo_7',
+          doubleSubSetterId: 'ply_demo_8',
           doubleSubOppositeId: null
         },
         liveMatchByUser: {},
-        liveMatch: createDefaultLiveMatch(null, defaultTournamentId)
+        liveMatch: createDefaultLiveMatch(demoTeamId, defaultTournamentId)
       };
     }
 
@@ -687,6 +739,9 @@
       }
     }
 
+    // =========================================================================
+    // CONSULTAS DE ENTIDADES Y PERMISOS (LECTOR GLOBAL / GESTOR POR EQUIPO)
+    // =========================================================================
     function getPlayerById(playerId) {
       if (!playerId || !appState) return null;
       return (appState.playersDb || []).find((p) => p.id === playerId) || null;
@@ -723,7 +778,6 @@
       return secondary && secondary !== primary ? `${primary} / ${secondary}` : primary;
     }
 
-    // ==================== PERMISOS: LECTOR (TODOS) VS GESTOR DE CONTENIDO ====================
     function getUserRecord(sessionObj = currentSession) {
       if (!sessionObj) return null;
       return (
@@ -742,7 +796,6 @@
       return [];
     }
 
-    // Todos los usuarios autenticados tienen visibilidad de lectura para TODOS los equipos creados
     function getVisibleTeams() {
       if (!currentSession) return [];
       return Array.isArray(appState?.teams) ? appState.teams : [];
@@ -905,277 +958,9 @@
       return null;
     }
 
-    function toggleLiberoRotationSwap() {
-      const lm = getCurrentUserLiveMatch(true);
-      if (!lm) return;
-      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
-      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
-
-      snapshotLiveMatch();
-
-      const activeSwap = lm.activeLiberoRotationSwap;
-      if (activeSwap && activeSwap.zone && activeSwap.liberoId && activeSwap.outgoingPlayerId) {
-        const outgoingPlayer = getPlayerById(activeSwap.outgoingPlayerId);
-        const liberoPlayer = getPlayerById(activeSwap.liberoId);
-
-        if (lm.court[activeSwap.zone] === activeSwap.liberoId) {
-          lm.court[activeSwap.zone] = activeSwap.outgoingPlayerId;
-        }
-        lm.benchIds = lm.benchIds.filter((id) => id !== activeSwap.outgoingPlayerId);
-        if (!lm.benchIds.includes(activeSwap.liberoId)) {
-          lm.benchIds.push(activeSwap.liberoId);
-        }
-
-        lm.activeLiberoRotationSwap = null;
-        if (lm.activeLiberoId === activeSwap.liberoId) {
-          lm.activeLiberoId = null;
-          lm.replacedByLiberoId = null;
-        }
-
-        selectedLivePlayerId = activeSwap.outgoingPlayerId;
-        selectedCourtRotationZone = activeSwap.zone;
-
-        lm.plays.unshift({
-          id: uid('play'),
-          setNumber: lm.currentSet || 1,
-          text: `Retorna #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || 'Jugador'} por líbero #${liberoPlayer?.number || '-'} ${liberoPlayer?.name || 'Líbero'} en ${activeSwap.zone}.`
-        });
-        logAudit(
-          'LIBERO_ROTATION_RETURN',
-          `Retornó #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || activeSwap.outgoingPlayerId} por líbero defensa en ${activeSwap.zone}`
-        );
-        persistAll();
-        setBanner(
-          `Cambio deshecho: volvió ${outgoingPlayer?.name || 'el jugador'} en ${activeSwap.zone}.`,
-          'info'
-        );
-        renderApp();
-        return;
-      }
-
-      const defLiberoId = lm.defLiberoId || appState.preMatch?.defLiberoId || null;
-      const defLibero = getPlayerById(defLiberoId);
-      if (!defLibero) {
-        setBanner('Seleccioná primero un Líbero de Defensa para realizar el cambio.', 'warning');
-        renderApp();
-        return;
-      }
-
-      const selectedEntry = getSelectedCourtRotationPlayer(lm);
-      if (!selectedEntry) {
-        setBanner('Seleccioná un jugador en "Cancha en Rotación" para realizar el cambio por líbero.', 'warning');
-        renderApp();
-        return;
-      }
-
-      const { zone, player: outgoingPlayer } = selectedEntry;
-      if (outgoingPlayer.id === defLibero.id) {
-        setBanner('El líbero de defensa ya está en esa posición.', 'info');
-        renderApp();
-        return;
-      }
-
-      for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
-        const curId = lm.court[z];
-        const curPlayer = getPlayerById(curId);
-        if (curPlayer && isLiberoPlayer(curPlayer) && curPlayer.id !== defLibero.id && lm.replacedByLiberoId) {
-          lm.court[z] = lm.replacedByLiberoId;
-          lm.benchIds = lm.benchIds.filter((id) => id !== lm.replacedByLiberoId);
-          if (!lm.benchIds.includes(curPlayer.id)) {
-            lm.benchIds.push(curPlayer.id);
-          }
-        }
-      }
-
-      lm.court[zone] = defLibero.id;
-      lm.benchIds = lm.benchIds.filter((id) => id !== defLibero.id);
-      if (!lm.benchIds.includes(outgoingPlayer.id)) {
-        lm.benchIds.push(outgoingPlayer.id);
-      }
-
-      lm.activeLiberoRotationSwap = {
-        zone,
-        liberoId: defLibero.id,
-        outgoingPlayerId: outgoingPlayer.id
-      };
-      lm.activeLiberoId = defLibero.id;
-      lm.replacedByLiberoId = outgoingPlayer.id;
-      selectedLivePlayerId = defLibero.id;
-      selectedCourtRotationZone = zone;
-
-      lm.plays.unshift({
-        id: uid('play'),
-        setNumber: lm.currentSet || 1,
-        text: `Líbero defensa #${defLibero.number || '-'} ${defLibero.name} entra en ${zone} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name}.`
-      });
-      logAudit(
-        'LIBERO_ROTATION_SWAP',
-        `Entró líbero defensa #${defLibero.number || '-'} ${defLibero.name} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name} en ${zone}`
-      );
-      persistAll();
-      setBanner(
-        `Entró ${defLibero.name} por ${outgoingPlayer.name} en ${zone}. Presioná nuevamente el botón para deshacer.`,
-        'success'
-      );
-      renderApp();
-    }
-
-    function isSetterPlayer(player) {
-      if (!player) return false;
-      const pos = String(player.position || '').toUpperCase();
-      const sec = String(player.secondaryPosition || '').toUpperCase();
-      return pos.includes('ARM') || sec.includes('ARM');
-    }
-
-    function isOppositePlayer(player) {
-      if (!player) return false;
-      const pos = String(player.position || '').toUpperCase();
-      const sec = String(player.secondaryPosition || '').toUpperCase();
-      return pos.includes('OP') || sec.includes('OP');
-    }
-
-    function toggleDoubleSubstitution() {
-      const lm = getCurrentUserLiveMatch(true);
-      if (!lm) return;
-      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
-      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
-
-      snapshotLiveMatch();
-
-      const activeDouble = lm.activeDoubleSub || null;
-      if (activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0) {
-        const revertedNames = [];
-        const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
-        activeDouble.swaps.forEach((sw) => {
-          const inSub = getPlayerById(sw.subId);
-          const outStarter = getPlayerById(sw.starterId);
-          const currentSubZone = zones.find((z) => lm.court[z] === sw.subId);
-          if (currentSubZone && sw.starterId) {
-            lm.court[currentSubZone] = sw.starterId;
-          } else if (sw.zone && !lm.court[sw.zone] && sw.starterId) {
-            lm.court[sw.zone] = sw.starterId;
-          }
-          lm.benchIds = lm.benchIds.filter((id) => id !== sw.starterId);
-          if (sw.subId && !lm.benchIds.includes(sw.subId)) {
-            lm.benchIds.push(sw.subId);
-          }
-          if (outStarter && inSub) {
-            revertedNames.push(`#${outStarter.number || '-'} ${outStarter.name} por #${inSub.number || '-'} ${inSub.name}`);
-          }
-        });
-
-        lm.activeDoubleSub = null;
-        if (selectedCourtRotationZone && lm.court[selectedCourtRotationZone]) {
-          selectedLivePlayerId = lm.court[selectedCourtRotationZone];
-        }
-
-        lm.plays.unshift({
-          id: uid('play'),
-          setNumber: lm.currentSet || 1,
-          text: `Doble cambio deshecho: regresan ${revertedNames.join(' y ')}.`
-        });
-        logAudit('DOUBLE_SUB_UNDO', `Deshizo doble cambio: ${revertedNames.join(' / ')}`);
-        persistAll();
-        setBanner('Doble cambio deshecho: volvieron los jugadores titulares.', 'info');
-        renderApp();
-        return;
-      }
-
-      const roster = getMatchRoster(lm);
-      const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
-      const courtIds = new Set(zones.map((z) => lm.court[z]).filter(Boolean));
-      const benchPool = roster.filter((p) => !courtIds.has(p.id) && !isLiberoPlayer(p));
-
-      const subSetter =
-        getPlayerById(lm.doubleSubSetterId || appState.preMatch?.doubleSubSetterId) ||
-        benchPool.find((p) => isSetterPlayer(p)) ||
-        null;
-
-      const subOpposite =
-        getPlayerById(lm.doubleSubOppositeId || appState.preMatch?.doubleSubOppositeId) ||
-        benchPool.find((p) => isOppositePlayer(p) && p.id !== subSetter?.id) ||
-        null;
-
-      const swaps = [];
-
-      if (subSetter) {
-        const starterSetterZone = zones.find((z) => {
-          const p = getPlayerById(lm.court[z]);
-          return p && isSetterPlayer(p) && !isLiberoPlayer(p) && p.id !== subSetter.id;
-        });
-        if (starterSetterZone) {
-          const starterSetter = getPlayerById(lm.court[starterSetterZone]);
-          lm.court[starterSetterZone] = subSetter.id;
-          lm.benchIds = lm.benchIds.filter((id) => id !== subSetter.id);
-          if (!lm.benchIds.includes(starterSetter.id)) lm.benchIds.push(starterSetter.id);
-          swaps.push({
-            role: 'ARMADOR',
-            zone: starterSetterZone,
-            subId: subSetter.id,
-            starterId: starterSetter.id
-          });
-        }
-      }
-
-      if (subOpposite) {
-        const starterOppZone = zones.find((z) => {
-          const p = getPlayerById(lm.court[z]);
-          return (
-            p &&
-            isOppositePlayer(p) &&
-            !isLiberoPlayer(p) &&
-            p.id !== subOpposite.id &&
-            !swaps.some((s) => s.zone === z)
-          );
-        });
-        if (starterOppZone) {
-          const starterOpp = getPlayerById(lm.court[starterOppZone]);
-          lm.court[starterOppZone] = subOpposite.id;
-          lm.benchIds = lm.benchIds.filter((id) => id !== subOpposite.id);
-          if (!lm.benchIds.includes(starterOpp.id)) lm.benchIds.push(starterOpp.id);
-          swaps.push({
-            role: 'OPUESTO',
-            zone: starterOppZone,
-            subId: subOpposite.id,
-            starterId: starterOpp.id
-          });
-        }
-      }
-
-      if (!swaps.length) {
-        setBanner(
-          'Asigná un Armador y/o un Opuesto suplente en Prepartido (o tenelos en banca) para ejecutar el Doble Cambio.',
-          'warning'
-        );
-        renderApp();
-        return;
-      }
-
-      lm.activeDoubleSub = {
-        swaps,
-        appliedAt: new Date().toISOString()
-      };
-      lm.doubleSubUsed = true;
-
-      const summary = swaps
-        .map((sw) => {
-          const inP = getPlayerById(sw.subId);
-          const outP = getPlayerById(sw.starterId);
-          return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''} (${sw.zone})`;
-        })
-        .join(' y ');
-
-      lm.plays.unshift({
-        id: uid('play'),
-        setNumber: lm.currentSet || 1,
-        text: `Doble cambio aplicado: entran ${summary}.`
-      });
-      logAudit('DOUBLE_SUB_IN', `Aplicó doble cambio: ${summary}`);
-      persistAll();
-      setBanner(`Doble cambio realizado: ${summary}. Presioná nuevamente para deshacer.`, 'success');
-      renderApp();
-    }
-
+    // =========================================================================
+    // SINCRONIZACIÓN CON SUPABASE (REST API)
+    // =========================================================================
     function formatSupabaseSyncClock(dateObj = new Date()) {
       return dateObj.toLocaleTimeString('es-AR', {
         hour: '2-digit',
@@ -1420,6 +1205,9 @@
       } catch (_err) {}
     }
 
+    // =========================================================================
+    // AUTENTICACIÓN Y CAMBIO OBLIGATORIO DE CONTRASEÑA
+    // =========================================================================
     function isValidStrongPassword(pwd = '') {
       const clean = String(pwd || '');
       return clean.length >= 8 && /[A-Za-z]/.test(clean) && /[0-9]/.test(clean);
@@ -1623,7 +1411,9 @@
       renderApp();
     }
 
-    // ==================== NAVEGACIÓN Y DETECCIÓN DE DISPOSITIVO ====================
+    // =========================================================================
+    // NAVEGACIÓN Y SIMULADOR DE VIEWPORT
+    // =========================================================================
     function detectRealDeviceViewportMode() {
       const width = typeof window !== 'undefined' ? Number(window.innerWidth || 1280) : 1280;
       const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
@@ -1727,7 +1517,9 @@
       `;
     }
 
-    // ==================== TU CLUB (ABM TIRAS Y TORNEOS) ====================
+    // =========================================================================
+    // TU CLUB (TIRAS Y TORNEOS)
+    // =========================================================================
     function addClubLine() {
       if (currentSession?.role !== 'admin') {
         setBanner('Solo el Administrador puede modificar las tiras del club.', 'warning');
@@ -1877,7 +1669,9 @@
       renderApp();
     }
 
-    // ==================== PLANTELES & DB GENERAL DE JUGADORES ====================
+    // =========================================================================
+    // PLANTELES, BASE DE JUGADORES, DUPLICADOS Y PASE DE TEMPORADA
+    // =========================================================================
     function saveTeamFromForm() {
       const name = (document.getElementById('team-name')?.value || '').trim();
       const category = document.getElementById('team-category')?.value || 'Sub-14';
@@ -2705,7 +2499,6 @@
       renderApp();
     }
 
-    // ==================== PASE DE TEMPORADA ====================
     function suggestCategoryForPlayer(player, originTeam, targetYear) {
       const originCatIdx = CATEGORIES.indexOf(originTeam?.category || 'Sub-14');
       let minAllowedCatIdx = originCatIdx >= 0
@@ -2865,7 +2658,9 @@
       renderApp();
     }
 
-    // ==================== PREPARTIDO ====================
+    // =========================================================================
+    // PREPARTIDO Y MOTOR EN VIVO (ROTACIÓN, LÍBERO, DOBLE CAMBIO, PUNTOS)
+    // =========================================================================
     function syncPreMatchTeamRoster(teamId) {
       const pm = appState.preMatch;
       pm.teamId = teamId;
@@ -2985,7 +2780,6 @@
       renderApp();
     }
 
-    // ==================== EN VIVO: ROTACIÓN, LÍBEROS Y JUGADAS ====================
     function snapshotLiveMatch() {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -2998,7 +2792,8 @@
         court: { ...(lm.court || {}) },
         benchIds: [...(lm.benchIds || [])],
         activeLiberoRotationSwap: lm.activeLiberoRotationSwap ? { ...lm.activeLiberoRotationSwap } : null,
-        receptionFlow: { ...(lm.receptionFlow || { active: false, receiverId: null, setterId: null, setQuality: null }) },
+        activeDoubleSub: lm.activeDoubleSub ? JSON.parse(JSON.stringify(lm.activeDoubleSub)) : null,
+        receptionFlow: { ...(lm.receptionFlow || { active: false, mode: 'PERFECT_PP', receiverId: null, setterId: null, setQuality: null }) },
         statsByPlayer: JSON.parse(JSON.stringify(lm.statsByPlayer || {})),
         plays: JSON.parse(JSON.stringify(lm.plays || [])),
         history: []
@@ -3019,6 +2814,10 @@
       const prev = lm.history.pop();
       const restoredHistory = [...lm.history];
       setCurrentUserLiveMatch({ ...prev, history: restoredHistory });
+      if (prev.court?.Z1) {
+        selectedCourtRotationZone = 'Z1';
+        selectedLivePlayerId = prev.court.Z1;
+      }
       persistAll();
       setBanner('Última jugada deshecha.', 'info');
       renderApp();
@@ -3033,6 +2832,20 @@
       if (!player) return false;
       const pos = String(player.position || '').toUpperCase();
       return pos.includes('LIB') || pos.includes('LÍB');
+    }
+
+    function isSetterPlayer(player) {
+      if (!player) return false;
+      const pos = String(player.position || '').toUpperCase();
+      const sec = String(player.secondaryPosition || '').toUpperCase();
+      return pos.includes('ARM') || sec.includes('ARM');
+    }
+
+    function isOppositePlayer(player) {
+      if (!player) return false;
+      const pos = String(player.position || '').toUpperCase();
+      const sec = String(player.secondaryPosition || '').toUpperCase();
+      return pos.includes('OP') || sec.includes('OP');
     }
 
     function applyLiberoOnRotation(lm, _outgoingFromZ1Id, incomingToZ1Id) {
@@ -3149,6 +2962,263 @@
       renderApp();
     }
 
+    function toggleLiberoRotationSwap() {
+      const lm = getCurrentUserLiveMatch(true);
+      if (!lm) return;
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
+
+      snapshotLiveMatch();
+
+      const activeSwap = lm.activeLiberoRotationSwap;
+      if (activeSwap && activeSwap.zone && activeSwap.liberoId && activeSwap.outgoingPlayerId) {
+        const outgoingPlayer = getPlayerById(activeSwap.outgoingPlayerId);
+        const liberoPlayer = getPlayerById(activeSwap.liberoId);
+
+        if (lm.court[activeSwap.zone] === activeSwap.liberoId) {
+          lm.court[activeSwap.zone] = activeSwap.outgoingPlayerId;
+        }
+        lm.benchIds = lm.benchIds.filter((id) => id !== activeSwap.outgoingPlayerId);
+        if (!lm.benchIds.includes(activeSwap.liberoId)) {
+          lm.benchIds.push(activeSwap.liberoId);
+        }
+
+        lm.activeLiberoRotationSwap = null;
+        if (lm.activeLiberoId === activeSwap.liberoId) {
+          lm.activeLiberoId = null;
+          lm.replacedByLiberoId = null;
+        }
+
+        selectedLivePlayerId = activeSwap.outgoingPlayerId;
+        selectedCourtRotationZone = activeSwap.zone;
+
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Retorna #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || 'Jugador'} por líbero #${liberoPlayer?.number || '-'} ${liberoPlayer?.name || 'Líbero'} en ${activeSwap.zone}.`
+        });
+        logAudit(
+          'LIBERO_ROTATION_RETURN',
+          `Retornó #${outgoingPlayer?.number || '-'} ${outgoingPlayer?.name || activeSwap.outgoingPlayerId} por líbero defensa en ${activeSwap.zone}`
+        );
+        persistAll();
+        setBanner(
+          `Cambio deshecho: volvió ${outgoingPlayer?.name || 'el jugador'} en ${activeSwap.zone}.`,
+          'info'
+        );
+        renderApp();
+        return;
+      }
+
+      const defLiberoId = lm.defLiberoId || appState.preMatch?.defLiberoId || null;
+      const defLibero = getPlayerById(defLiberoId);
+      if (!defLibero) {
+        setBanner('Seleccioná primero un Líbero de Defensa para realizar el cambio.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const selectedEntry = getSelectedCourtRotationPlayer(lm);
+      if (!selectedEntry) {
+        setBanner('Seleccioná un jugador en "Cancha en Rotación" para realizar el cambio por líbero.', 'warning');
+        renderApp();
+        return;
+      }
+
+      const { zone, player: outgoingPlayer } = selectedEntry;
+      if (outgoingPlayer.id === defLibero.id) {
+        setBanner('El líbero de defensa ya está en esa posición.', 'info');
+        renderApp();
+        return;
+      }
+
+      for (const z of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']) {
+        const curId = lm.court[z];
+        const curPlayer = getPlayerById(curId);
+        if (curPlayer && isLiberoPlayer(curPlayer) && curPlayer.id !== defLibero.id && lm.replacedByLiberoId) {
+          lm.court[z] = lm.replacedByLiberoId;
+          lm.benchIds = lm.benchIds.filter((id) => id !== lm.replacedByLiberoId);
+          if (!lm.benchIds.includes(curPlayer.id)) {
+            lm.benchIds.push(curPlayer.id);
+          }
+        }
+      }
+
+      lm.court[zone] = defLibero.id;
+      lm.benchIds = lm.benchIds.filter((id) => id !== defLibero.id);
+      if (!lm.benchIds.includes(outgoingPlayer.id)) {
+        lm.benchIds.push(outgoingPlayer.id);
+      }
+
+      lm.activeLiberoRotationSwap = {
+        zone,
+        liberoId: defLibero.id,
+        outgoingPlayerId: outgoingPlayer.id
+      };
+      lm.activeLiberoId = defLibero.id;
+      lm.replacedByLiberoId = outgoingPlayer.id;
+      selectedLivePlayerId = defLibero.id;
+      selectedCourtRotationZone = zone;
+
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: `Líbero defensa #${defLibero.number || '-'} ${defLibero.name} entra en ${zone} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name}.`
+      });
+      logAudit(
+        'LIBERO_ROTATION_SWAP',
+        `Entró líbero defensa #${defLibero.number || '-'} ${defLibero.name} por #${outgoingPlayer.number || '-'} ${outgoingPlayer.name} en ${zone}`
+      );
+      persistAll();
+      setBanner(
+        `Entró ${defLibero.name} por ${outgoingPlayer.name} en ${zone}. Presioná nuevamente el botón para deshacer.`,
+        'success'
+      );
+      renderApp();
+    }
+
+    function toggleDoubleSubstitution() {
+      const lm = getCurrentUserLiveMatch(true);
+      if (!lm) return;
+      lm.court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      lm.benchIds = Array.isArray(lm.benchIds) ? [...lm.benchIds] : [];
+
+      snapshotLiveMatch();
+
+      const activeDouble = lm.activeDoubleSub || null;
+      if (activeDouble && Array.isArray(activeDouble.swaps) && activeDouble.swaps.length > 0) {
+        const revertedNames = [];
+        const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
+        activeDouble.swaps.forEach((sw) => {
+          const inSub = getPlayerById(sw.subId);
+          const outStarter = getPlayerById(sw.starterId);
+          const currentSubZone = zones.find((z) => lm.court[z] === sw.subId);
+          if (currentSubZone && sw.starterId) {
+            lm.court[currentSubZone] = sw.starterId;
+          } else if (sw.zone && !lm.court[sw.zone] && sw.starterId) {
+            lm.court[sw.zone] = sw.starterId;
+          }
+          lm.benchIds = lm.benchIds.filter((id) => id !== sw.starterId);
+          if (sw.subId && !lm.benchIds.includes(sw.subId)) {
+            lm.benchIds.push(sw.subId);
+          }
+          if (outStarter && inSub) {
+            revertedNames.push(`#${outStarter.number || '-'} ${outStarter.name} por #${inSub.number || '-'} ${inSub.name}`);
+          }
+        });
+
+        lm.activeDoubleSub = null;
+        if (selectedCourtRotationZone && lm.court[selectedCourtRotationZone]) {
+          selectedLivePlayerId = lm.court[selectedCourtRotationZone];
+        }
+
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Doble cambio deshecho: regresan ${revertedNames.join(' y ')}.`
+        });
+        logAudit('DOUBLE_SUB_UNDO', `Deshizo doble cambio: ${revertedNames.join(' / ')}`);
+        persistAll();
+        setBanner('Doble cambio deshecho: volvieron los jugadores titulares.', 'info');
+        renderApp();
+        return;
+      }
+
+      const roster = getMatchRoster(lm);
+      const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'];
+      const courtIds = new Set(zones.map((z) => lm.court[z]).filter(Boolean));
+      const benchPool = roster.filter((p) => !courtIds.has(p.id) && !isLiberoPlayer(p));
+
+      const subSetter =
+        getPlayerById(lm.doubleSubSetterId || appState.preMatch?.doubleSubSetterId) ||
+        benchPool.find((p) => isSetterPlayer(p)) ||
+        null;
+
+      const subOpposite =
+        getPlayerById(lm.doubleSubOppositeId || appState.preMatch?.doubleSubOppositeId) ||
+        benchPool.find((p) => isOppositePlayer(p) && p.id !== subSetter?.id) ||
+        null;
+
+      const swaps = [];
+
+      if (subSetter) {
+        const starterSetterZone = zones.find((z) => {
+          const p = getPlayerById(lm.court[z]);
+          return p && isSetterPlayer(p) && !isLiberoPlayer(p) && p.id !== subSetter.id;
+        });
+        if (starterSetterZone) {
+          const starterSetter = getPlayerById(lm.court[starterSetterZone]);
+          lm.court[starterSetterZone] = subSetter.id;
+          lm.benchIds = lm.benchIds.filter((id) => id !== subSetter.id);
+          if (!lm.benchIds.includes(starterSetter.id)) lm.benchIds.push(starterSetter.id);
+          swaps.push({
+            role: 'ARMADOR',
+            zone: starterSetterZone,
+            subId: subSetter.id,
+            starterId: starterSetter.id
+          });
+        }
+      }
+
+      if (subOpposite) {
+        const starterOppZone = zones.find((z) => {
+          const p = getPlayerById(lm.court[z]);
+          return (
+            p &&
+            isOppositePlayer(p) &&
+            !isLiberoPlayer(p) &&
+            p.id !== subOpposite.id &&
+            !swaps.some((s) => s.zone === z)
+          );
+        });
+        if (starterOppZone) {
+          const starterOpp = getPlayerById(lm.court[starterOppZone]);
+          lm.court[starterOppZone] = subOpposite.id;
+          lm.benchIds = lm.benchIds.filter((id) => id !== subOpposite.id);
+          if (!lm.benchIds.includes(starterOpp.id)) lm.benchIds.push(starterOpp.id);
+          swaps.push({
+            role: 'OPUESTO',
+            zone: starterOppZone,
+            subId: subOpposite.id,
+            starterId: starterOpp.id
+          });
+        }
+      }
+
+      if (!swaps.length) {
+        setBanner(
+          'Asigná un Armador y/o un Opuesto suplente en Prepartido (o tenelos en banca) para ejecutar el Doble Cambio.',
+          'warning'
+        );
+        renderApp();
+        return;
+      }
+
+      lm.activeDoubleSub = {
+        swaps,
+        appliedAt: new Date().toISOString()
+      };
+      lm.doubleSubUsed = true;
+
+      const summary = swaps
+        .map((sw) => {
+          const inP = getPlayerById(sw.subId);
+          const outP = getPlayerById(sw.starterId);
+          return `#${inP?.number || '-'} ${inP?.name || ''} por #${outP?.number || '-'} ${outP?.name || ''} (${sw.zone})`;
+        })
+        .join(' y ');
+
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: `Doble cambio aplicado: entran ${summary}.`
+      });
+      logAudit('DOUBLE_SUB_IN', `Aplicó doble cambio: ${summary}`);
+      persistAll();
+      setBanner(`Doble cambio realizado: ${summary}. Presioná nuevamente para deshacer.`, 'success');
+      renderApp();
+    }
+
     function assignLiberoRole(roleType, playerId) {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -3190,6 +3260,7 @@
             setNumber: lm.currentSet,
             text: `¡Partido finalizado! Resultado en sets: ${lm.setsWon.team} - ${lm.setsWon.opp}.`
           });
+          pendingFinishMatchModal = true;
           return true;
         }
         lm.currentSet += 1;
@@ -3260,6 +3331,13 @@
       checkSetCompletion(lm);
     }
 
+    function lmAwardManual(side) {
+      const lm = getCurrentUserLiveMatch(true);
+      if (!lm) return;
+      if (side === 'team') awardPointToTeam(lm, 'Punto manual');
+      else awardPointToOpponent(lm, 'Punto manual rival');
+    }
+
     function recordServeAction(playerId, kind) {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -3268,6 +3346,7 @@
       const player = getPlayerById(serverId);
       if (!player) return;
 
+      lm.statsByPlayer[player.id] = lm.statsByPlayer[player.id] || emptyPlayerStats();
       lm.awaitingServe = false;
 
       if (kind === 'ACE') {
@@ -3294,6 +3373,8 @@
       snapshotLiveMatch();
       const player = getPlayerById(playerId);
       if (!player) return;
+
+      lm.statsByPlayer[player.id] = lm.statsByPlayer[player.id] || emptyPlayerStats();
 
       if (kind === 'POINT') {
         addStats(lm.statsByPlayer[player.id], { blkPoint: 1, points: 1 });
@@ -3349,6 +3430,16 @@
       );
     }
 
+    function findActiveSetterInCourt(lm) {
+      const roster = getMatchRoster(lm);
+      const courtIds = Object.values(lm?.court || {}).filter(Boolean);
+      const inCourtSetter = roster.find(
+        (p) => courtIds.includes(p.id) && String(p.position || '').toUpperCase().includes('ARM')
+      );
+      if (inCourtSetter) return inCourtSetter;
+      return roster.find((p) => String(p.position || '').toUpperCase().includes('ARM')) || null;
+    }
+
     function recordReceptionAction(playerId, grade) {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -3367,6 +3458,10 @@
         setterId: null,
         setQuality: null
       };
+
+      if (player) {
+        lm.statsByPlayer[player.id] = lm.statsByPlayer[player.id] || emptyPlayerStats();
+      }
 
       if (cleanGrade === 'ERR' || cleanGrade === 'ERROR') {
         lm.receptionFlow.active = false;
@@ -3428,6 +3523,7 @@
           );
         }
         if (setter) {
+          lm.statsByPlayer[setter.id] = lm.statsByPlayer[setter.id] || emptyPlayerStats();
           addStats(lm.statsByPlayer[setter.id], { setPerfect: 1 });
         }
         lm.plays = lm.plays || [];
@@ -3473,14 +3569,8 @@
       renderApp();
     }
 
-    function findActiveSetterInCourt(lm) {
-      const roster = getMatchRoster(lm);
-      const courtIds = Object.values(lm?.court || {}).filter(Boolean);
-      const inCourtSetter = roster.find(
-        (p) => courtIds.includes(p.id) && String(p.position || '').toUpperCase().includes('ARM')
-      );
-      if (inCourtSetter) return inCourtSetter;
-      return roster.find((p) => String(p.position || '').toUpperCase().includes('ARM')) || null;
+    function activePlayerFallback(lm) {
+      return getPlayerById(selectedLivePlayerId) || getPlayerById(lm?.court?.Z4) || getPlayerById(lm?.court?.Z2) || null;
     }
 
     function resolvePerfectSetAttack(attackerId, attackOutcome) {
@@ -3494,29 +3584,6 @@
       const setter =
         getPlayerById(selectedSetterId) ||
         (isSetterTouchedMode ? findAlternativeSetterInCourt(lm, flow.receiverId) : findActiveSetterInCourt(lm));
-
-      if (attackOutcome === 'SET_PERFECT_ONLY') {
-        if (setter) {
-          lm.statsByPlayer[setter.id] = lm.statsByPlayer[setter.id] || emptyPlayerStats();
-          addStats(lm.statsByPlayer[setter.id], { setPerfect: 1 });
-        }
-        lm.receptionFlow = {
-          active: true,
-          mode: isSetterTouchedMode ? 'SETTER_TOUCHED' : 'PERFECT_PP',
-          receiverId: flow.receiverId || null,
-          setterId: setter?.id || null,
-          setQuality: 'ARMADO_REGISTRADO'
-        };
-        lm.plays = lm.plays || [];
-        lm.plays.unshift({
-          id: uid('play'),
-          setNumber: lm.currentSet || 1,
-          text: `Armado registrado por ${setter ? `#${setter.number} ${setter.name}` : 'Jugador en cancha'} → Elegí definición de ataque o Free Ball.`
-        });
-        persistAll();
-        renderApp();
-        return;
-      }
 
       if (attackOutcome === 'SET_ERROR') {
         if (setter) {
@@ -3601,10 +3668,6 @@
       renderApp();
     }
 
-    function activePlayerFallback(lm) {
-      return getPlayerById(selectedLivePlayerId) || getPlayerById(lm?.court?.Z4) || getPlayerById(lm?.court?.Z2) || null;
-    }
-
     function cancelPerfectReceptionFlow() {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
@@ -3613,6 +3676,9 @@
       renderApp();
     }
 
+    // =========================================================================
+    // CIERRE DE PARTIDO, BIBLIOTECA Y EXPORTACIÓN CSV
+    // =========================================================================
     function openFinishMatchPrompt() {
       if (!getCurrentUserLiveMatch(true)) return;
       pendingFinishMatchModal = true;
@@ -3757,7 +3823,9 @@
       URL.revokeObjectURL(url);
     }
 
-    // ==================== ADMIN (USUARIOS, GESTOR DE CONTENIDO & REINICIO) ====================
+    // =========================================================================
+    // ADMINISTRACIÓN DE USUARIOS Y REINICIO DE DATOS
+    // =========================================================================
     function saveUserFromAdminForm() {
       if (currentSession?.role !== 'admin') return;
       const username = (document.getElementById('adm-username')?.value || '').trim();
@@ -3870,7 +3938,9 @@
       renderApp();
     }
 
-    // ==================== RENDERIZADO DE VISTAS ====================
+    // =========================================================================
+    // COMPONENTES DE INTERFAZ (LOGIN, HEADER Y PESTAÑAS)
+    // =========================================================================
     function renderLoginView() {
       if (pendingForcePasswordUserId) {
         const targetUser = usersList.find((u) => u.id === pendingForcePasswordUserId);
@@ -3943,7 +4013,7 @@
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
                 <input id="login-username" type="text" required autocomplete="username"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  placeholder="Ingresá tu usuario"
+                  placeholder="Ingresá tu usuario (ej. defeadmin)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
               </div>
               <div>
@@ -4090,7 +4160,7 @@
         { tab: 'vivo', icon: '⚡', title: 'Partido en Vivo', desc: 'Rotaciones, Recepción PP y Marcador' },
         { tab: 'rendimiento', icon: '📊', title: 'Rendimiento & MVP', desc: 'Planilla individual y jugador destacado' },
         { tab: 'rankings', icon: '🏆', title: 'Rankings', desc: 'Líderes por partido, torneo y temporada' },
-        { tab: 'biblioteca', label: '📚 Biblioteca', title: 'Biblioteca', desc: 'Partidos guardados y exportación CSV' }
+        { tab: 'biblioteca', icon: '📚', title: 'Biblioteca', desc: 'Partidos guardados y exportación CSV' }
       ];
       if (currentSession?.role === 'admin') {
         cards.push({
@@ -4118,7 +4188,7 @@
                   class="text-left rounded-3xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-emerald-400/50 p-6 transition group shadow-lg">
                   <div class="flex items-center justify-between mb-4">
                     <span class="h-14 w-14 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-3xl group-hover:scale-105 transition">
-                      ${c.icon || '📚'}
+                      ${c.icon}
                     </span>
                     <span class="text-slate-500 group-hover:text-emerald-400 font-bold text-sm">→</span>
                   </div>
@@ -5138,12 +5208,10 @@
 
       const renderPlayerOptions = (selectedId) =>
         teamPlayers
-          .map(
-            (p) => {
-              const pNum = getPlayerNumberForTeam(p, selectedTeam?.id) || '-';
-              return `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
-            }
-          )
+          .map((p) => {
+            const pNum = getPlayerNumberForTeam(p, selectedTeam?.id) || '-';
+            return `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
+          })
           .join('');
 
       return `
@@ -5185,24 +5253,24 @@
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Formato</label>
                 <select id="pre-bestof" onchange="updatePreMatchField('bestOf', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="5" ${Number(pm.bestOf) === 5 ? 'selected' : ''}>Al mejor de 5 sets</option>
-                  <option value="3" ${Number(pm.bestOf) === 3 ? 'selected' : ''}>Al mejor de 3 sets</option>
+                  <option value="5" ${(pm.bestOf || 5) === 5 ? 'selected' : ''}>Al mejor de 5 sets (Bo5)</option>
+                  <option value="3" ${pm.bestOf === 3 ? 'selected' : ''}>Al mejor de 3 sets (Bo3)</option>
                 </select>
               </div>
             </div>
 
             <div class="space-y-3">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Formación Inicial (Z1 a Z6) — Centrales en Z3 y Z6</div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                ${['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
+              <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Rotación Inicial en Cancha (Z1–Z6)</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']
                   .map(
-                    (z) => `
-                    <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
-                      <label class="block text-[11px] font-black text-slate-400">${z}${z === 'Z1' ? ' (Saque inicial)' : ''}</label>
-                      <select id="pre-${z.toLowerCase()}" onchange="updatePreMatchField('court', this.value, '${z}')"
+                    (zone) => `
+                    <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                      <label class="block text-[11px] font-extrabold text-sky-300 mb-1">${zone} ${zone === 'Z1' ? '(Sacador inicial)' : ''}</label>
+                      <select id="pre-${zone.toLowerCase()}" onchange="updatePreMatchField('court', this.value, '${zone}')"
                         class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                        <option value="">-- Seleccionar --</option>
-                        ${renderPlayerOptions(pm.court?.[z])}
+                        <option value="">-- Sin asignar --</option>
+                        ${renderPlayerOptions(pm.court?.[zone])}
                       </select>
                     </div>
                   `
@@ -5213,40 +5281,40 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
               <div>
-                <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">🛡️ Líbero de Defensa</label>
+                <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Líbero de Defensa</label>
                 <select id="pre-def-libero" onchange="updatePreMatchField('defLiberoId', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Sin asignar --</option>
+                  <option value="">-- Ninguno --</option>
                   ${renderPlayerOptions(pm.defLiberoId)}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">📥 Líbero de Recepción</label>
+                <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Líbero de Recepción</label>
                 <select id="pre-rec-libero" onchange="updatePreMatchField('recLiberoId', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Sin asignar --</option>
+                  <option value="">-- Ninguno --</option>
                   ${renderPlayerOptions(pm.recLiberoId)}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Armador Suplente (Doble Cambio)</label>
+                <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Doble Cambio: Armador Suplente</label>
                 <select id="pre-sub-setter" onchange="updatePreMatchField('doubleSubSetterId', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Opcional --</option>
+                  <option value="">-- Ninguno --</option>
                   ${renderPlayerOptions(pm.doubleSubSetterId)}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Opuesto Suplente (Doble Cambio)</label>
+                <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Doble Cambio: Opuesto Suplente</label>
                 <select id="pre-sub-opposite" onchange="updatePreMatchField('doubleSubOppositeId', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Opcional --</option>
+                  <option value="">-- Ninguno --</option>
                   ${renderPlayerOptions(pm.doubleSubOppositeId)}
                 </select>
               </div>
             </div>
 
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
               <button type="button" onclick="startLiveMatchFromPrepartido()"
                 class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-sm shadow-lg shadow-emerald-500/20">
                 ⚡ Iniciar Partido en Vivo
@@ -5257,99 +5325,108 @@
       `;
     }
 
-    function renderVivoTab() {
+    function renderLiveTab() {
       const lm = getCurrentUserLiveMatch(true);
+      const team = getTeamById(lm.teamId) || getTeamById(appState.activeTeamId);
       const roster = getMatchRoster(lm);
-      const team = getTeamById(lm.teamId);
-      const tournament = getTournamentById(lm.tournamentId);
-      const fmvAnnual = isFmvAnnualTournament(lm.tournamentId);
+      const courtIds = Object.values(lm.court || {}).filter(Boolean);
+      const onCourtPlayers = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
+        .map((z) => ({ zone: z, player: getPlayerById(lm.court?.[z]) }))
+        .filter((item) => Boolean(item.player));
+      const benchPlayers = roster.filter((p) => !courtIds.includes(p.id));
+      const activePlayer =
+        getPlayerById(selectedLivePlayerId) ||
+        onCourtPlayers[0]?.player ||
+        roster[0] ||
+        null;
 
-      const hasActiveLiveMatch = Boolean(lm.teamId) && !matchJustFinishedReset;
+      const isOppServeTurn = Boolean(lm.servingTeam === 'opp' || lm.awaitingOpponentServeReception);
+      const isTeamServeTurn = Boolean(lm.servingTeam === 'team' && lm.awaitingServe);
+      const currentServer =
+        getPlayerById(lm.court?.Z1) ||
+        (isTeamServeTurn ? activePlayer : null);
 
-      if (!hasActiveLiveMatch) {
-        return `
-          <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="text-2xl font-black tracking-tight text-white">⚡ Partido en Vivo</h2>
-                <p class="text-xs text-slate-400">Listo para iniciar un nuevo encuentro desde Prepartido.</p>
-              </div>
-              <button type="button" onclick="goToMainMenu()"
-                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Volver al menú principal
-              </button>
-            </div>
-
-            <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-8 text-center space-y-4">
-              <div class="text-4xl">🏐</div>
-              <div class="text-lg font-black text-white">No hay un partido en curso</div>
-              <p class="text-xs text-slate-400 max-w-md mx-auto">
-                Configurá el plantel, rival, rotación Z1–Z6 y líberos en <strong>Prepartido</strong> para comenzar a registrar jugadas en vivo.
-              </p>
-              <button type="button" onclick="setTab('prepartido')"
-                class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-xs">
-                📋 Ir a Prepartido
-              </button>
-            </div>
-          </section>
-        `;
-      }
-
-      const zonesDisplay = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'];
-      if (!selectedCourtRotationZone && lm.court?.Z1) {
-        selectedCourtRotationZone = 'Z1';
-      }
-      if (!selectedLivePlayerId && selectedCourtRotationZone && lm.court?.[selectedCourtRotationZone]) {
-        selectedLivePlayerId = lm.court[selectedCourtRotationZone];
-      }
-      const activePlayer = getPlayerById(selectedLivePlayerId) || getPlayerById(lm.court?.Z1) || roster[0] || null;
-      const z1Server = getPlayerById(lm.court?.Z1);
-      const isAwaitingServe = Boolean(lm.awaitingServe && lm.servingTeam === 'team' && z1Server);
-      const isAwaitingOppServeReception = Boolean(lm.awaitingOpponentServeReception && lm.servingTeam === 'opp');
-      const flow = lm.receptionFlow || {};
-      const isPerfectFlowActive = Boolean(flow.active && flow.mode === 'PERFECT_PP');
-      const isSetterTouchedFlowActive = Boolean(flow.active && flow.mode === 'SETTER_TOUCHED');
-      const isForcedPMinusFlowActive = Boolean(flow.active && flow.mode === 'FORCED_P_MINUS');
-      const isAnyReceptionPostFlowActive = Boolean(
-        flow.active && (isPerfectFlowActive || isSetterTouchedFlowActive || isForcedPMinusFlowActive)
-      );
-
-      const actionTargetPlayer = isAwaitingServe ? z1Server : activePlayer;
-      const courtPlayerIds = new Set(Object.values(lm.court || {}).filter(Boolean));
-      const courtPlayers = roster.filter((p) => courtPlayerIds.has(p.id));
-      const candidatesForPostReception = courtPlayers.length ? courtPlayers : roster;
+      const flow = lm.receptionFlow || { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
       const receiverPlayer = getPlayerById(flow.receiverId);
-      const setterCandidates = isSetterTouchedFlowActive
-        ? candidatesForPostReception.filter((p) => p.id !== flow.receiverId)
-        : candidatesForPostReception;
-      const defaultSetterInFlow =
-        (isSetterTouchedFlowActive ? findAlternativeSetterInCourt(lm, flow.receiverId) : findActiveSetterInCourt(lm)) ||
-        setterCandidates[0] ||
-        null;
-      const defaultAttackerInFlow =
-        candidatesForPostReception.find((p) => !isLiberoPlayer(p) && p.id !== defaultSetterInFlow?.id) ||
-        candidatesForPostReception[0] ||
-        null;
+      const isSetterTouchedMode = flow.mode === 'SETTER_TOUCHED';
+      const activeSetterInCourt = isSetterTouchedMode
+        ? getPlayerById(flow.setterId) || findAlternativeSetterInCourt(lm, flow.receiverId)
+        : findActiveSetterInCourt(lm);
+
+      const attackers = roster.filter((p) => !isLiberoPlayer(p));
+      const setterCandidates = roster.filter((p) => !isLiberoPlayer(p) && p.id !== flow.receiverId);
+      const activeLiberoSwap = lm.activeLiberoRotationSwap || null;
+      const isLiberoSwapActive = Boolean(activeLiberoSwap && activeLiberoSwap.zone && activeLiberoSwap.liberoId);
+      const activeDoubleSub = lm.activeDoubleSub || null;
+      const isDoubleSubActive = Boolean(activeDoubleSub && Array.isArray(activeDoubleSub.swaps) && activeDoubleSub.swaps.length > 0);
+      const selectedRotationEntry = getSelectedCourtRotationPlayer(lm);
+      const selectedRotationPlayer = selectedRotationEntry?.player || null;
+      const canUndoPlay = Array.isArray(lm.history) && lm.history.length > 0;
+
+      const setsSummaryHtml = (lm.setsHistory || []).length
+        ? `<div class="flex flex-wrap justify-center gap-2 mt-2">
+            ${(lm.setsHistory || [])
+              .map(
+                (s) => `<span class="rounded-full bg-slate-950/90 border border-slate-800 px-3 py-0.5 text-[11px] font-bold text-slate-300">
+                  Set ${esc(s.setNumber)}: ${esc(s.teamScore)} - ${esc(s.oppScore)}
+                </span>`
+              )
+              .join('')}
+          </div>`
+        : '';
+
+      const finishMatchModalHtml = pendingFinishMatchModal
+        ? `
+          <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-5">
+              <div class="space-y-1.5">
+                <div class="text-xs font-black uppercase tracking-wider text-emerald-400">Cierre de Partido</div>
+                <h3 class="text-xl font-black text-white">¿Deseás guardar el partido en la Biblioteca?</h3>
+                <p class="text-xs text-slate-400">
+                  Marcador de sets: <strong class="text-white">${esc(team?.name || 'Equipo')} ${esc(lm.setsWon?.team || 0)} - ${esc(lm.setsWon?.opp || 0)} ${esc(lm.opponentName || 'Rival')}</strong>.
+                  Al finalizar, el módulo En Vivo se reiniciará listo para un nuevo partido.
+                </p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <button type="button" onclick="finalizeLiveMatch(true)"
+                  class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 px-4 text-xs">
+                  💾 Guardar en Biblioteca
+                </button>
+                <button type="button" onclick="finalizeLiveMatch(false)"
+                  class="flex-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-extrabold py-2.5 px-4 text-xs">
+                  🏁 Finalizar sin guardar
+                </button>
+                <button type="button" onclick="cancelFinishMatchPrompt()"
+                  class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-4 text-xs">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+        : '';
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+          ${finishMatchModalHtml}
+
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="text-2xl font-black tracking-tight text-white">⚡ Partido en Vivo</h2>
-                ${fmvAnnual ? '<span class="rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 px-3 py-0.5 text-[11px] font-extrabold">REGLA FMV ANUAL</span>' : ''}
-              </div>
-              <p class="text-xs text-slate-400">
-                ${esc(formatTeamLabel(team))} vs <strong class="text-white">${esc(lm.opponentName || 'Rival')}</strong> • ${esc(formatTournamentLabel(tournament))}
-              </p>
+              <h2 class="text-2xl font-black tracking-tight text-white">⚡ Partido en Vivo</h2>
+              <p class="text-xs text-slate-400">${esc(formatTeamLabel(team))} vs <strong class="text-white">${esc(lm.opponentName || 'Rival')}</strong></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="undoLastPlay()"
-                class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold px-3.5 py-2 text-xs">
+                ${canUndoPlay ? '' : 'disabled'}
+                class="rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
+                  canUndoPlay
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200 cursor-pointer'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+                }">
                 ↩️ Deshacer Jugada
               </button>
               <button type="button" onclick="openFinishMatchPrompt()"
-                class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
+                class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
                 🏁 Finalizar Partido
               </button>
               <button type="button" onclick="goToMainMenu()"
@@ -5359,378 +5436,291 @@
             </div>
           </div>
 
-          ${
-            pendingFinishMatchModal
-              ? `
-              <div class="rounded-3xl bg-slate-950 border-2 border-rose-500/60 p-6 shadow-2xl space-y-4">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <div class="text-xs font-black uppercase tracking-wider text-rose-400">Confirmar cierre de partido</div>
-                    <h3 class="text-lg font-black text-white mt-0.5">
-                      ¿Querés guardar el partido contra ${esc(lm.opponentName || 'Rival')} en la Biblioteca?
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-1">
-                      Si elegís <strong>Guardar en Biblioteca</strong>, se registran las estadísticas, sets y jugadas y se reinicia el módulo En Vivo. Si elegís <strong>Finalizar sin guardar</strong>, se reinicia En Vivo sin guardar el registro.
-                    </p>
-                  </div>
-                  <button type="button" onclick="cancelFinishMatchPrompt()"
-                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                    ✕
-                  </button>
+          <div class="rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 p-6">
+            <div class="grid grid-cols-3 items-center text-center gap-4">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                  ${esc(team?.name || 'Equipo')} ${lm.servingTeam === 'team' ? '🏐' : ''}
                 </div>
-                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-                  <button type="button" onclick="cancelFinishMatchPrompt()"
-                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-2.5 text-xs">
-                    Cancelar
-                  </button>
-                  <button type="button" onclick="finalizeLiveMatch(false)"
-                    class="rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold px-4 py-2.5 text-xs">
-                    🗑️ Finalizar sin guardar
-                  </button>
-                  <button type="button" onclick="finalizeLiveMatch(true)"
-                    class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-5 py-2.5 text-xs">
-                    💾 Guardar en Biblioteca
-                  </button>
-                </div>
+                <div class="text-5xl font-black text-white mt-1">${esc(lm.score?.team ?? 0)}</div>
+                <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-emerald-300">${esc(lm.setsWon?.team ?? 0)}</strong></div>
               </div>
-            `
-              : ''
-          }
 
-          <!-- Marcador Principal -->
-          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 grid grid-cols-3 items-center gap-4 text-center">
-            <div>
-              <div class="text-xs font-extrabold uppercase text-emerald-400">${esc(team?.name || 'Nuestro Equipo')}</div>
-              <div class="text-4xl sm:text-5xl font-black text-white mt-1">${esc(lm.score?.team ?? 0)}</div>
-              <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-emerald-300">${esc(lm.setsWon?.team ?? 0)}</strong></div>
-            </div>
-            <div class="space-y-1">
-              <span class="inline-block rounded-full bg-slate-950 border border-slate-800 px-3.5 py-1 text-xs font-black text-amber-300">
-                SET ${esc(lm.currentSet || 1)} / Bo${esc(lm.bestOf || 5)}
-              </span>
-              <div class="text-[11px] text-slate-400">
-                Saque: <strong class="text-white">${lm.servingTeam === 'team' ? esc(team?.name || 'Equipo') : esc(lm.opponentName || 'Rival')}</strong>
+              <div class="space-y-1">
+                <span class="inline-block rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-black text-emerald-300">
+                  SET ${esc(lm.currentSet || 1)} • ${lm.bestOf === 3 ? 'Bo3' : 'Bo5'}
+                </span>
+                <div class="text-[11px] text-slate-400">
+                  ${
+                    isTeamServeTurn
+                      ? `Saque propio: ${currentServer ? `#${currentServer.number} ${currentServer.name}` : 'Jugador en Z1'}`
+                      : isOppServeTurn
+                      ? `Saque rival (${esc(lm.opponentName || 'Rival')})`
+                      : 'Peloteo activo'
+                  }
+                </div>
+                ${setsSummaryHtml}
               </div>
-              <div class="flex items-center justify-center gap-1.5 pt-1">
-                <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('team'); persistAll(); renderApp();"
-                  class="rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-2.5 py-1 text-[11px]">
-                  +1 ${esc(team?.name || 'Equipo')}
-                </button>
-                <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('opp'); persistAll(); renderApp();"
-                  class="rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-2.5 py-1 text-[11px]">
-                  +1 Rival
-                </button>
+
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-300">
+                  ${esc(lm.opponentName || 'Rival')} ${lm.servingTeam === 'opp' ? '🏐' : ''}
+                </div>
+                <div class="text-5xl font-black text-white mt-1">${esc(lm.score?.opp ?? 0)}</div>
+                <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-rose-300">${esc(lm.setsWon?.opp ?? 0)}</strong></div>
               </div>
             </div>
-            <div>
-              <div class="text-xs font-extrabold uppercase text-rose-400">${esc(lm.opponentName || 'Rival')}</div>
-              <div class="text-4xl sm:text-5xl font-black text-white mt-1">${esc(lm.score?.opp ?? 0)}</div>
-              <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-rose-300">${esc(lm.setsWon?.opp ?? 0)}</strong></div>
+
+            <div class="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2.5">
+              <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('team'); persistAll(); renderApp();"
+                class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-4 py-2 text-xs">
+                +1 Equipo (Manual)
+              </button>
+              <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('opp'); persistAll(); renderApp();"
+                class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-4 py-2 text-xs">
+                +1 Rival (Manual)
+              </button>
+              <button type="button" onclick="manualRotateCourt()"
+                class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-4 py-2 text-xs">
+                🔄 Rotar (Horario)
+              </button>
+              <button type="button" onclick="toggleLiberoRotationSwap()"
+                class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
+                  isLiberoSwapActive
+                    ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 shadow-md shadow-amber-400/20'
+                    : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/40 text-amber-200'
+                }">
+                ${isLiberoSwapActive ? '↩️ Deshacer Cambio Líbero' : '🔁 Cambio Líbero'}
+              </button>
+              <button type="button" onclick="toggleDoubleSubstitution()"
+                class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
+                  isDoubleSubActive
+                    ? 'bg-violet-400 hover:bg-violet-300 border-violet-300 text-slate-950 shadow-md shadow-violet-400/20'
+                    : 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/40 text-violet-200'
+                }">
+                ${isDoubleSubActive ? '↩️ Deshacer Doble Cambio' : '🔄 Doble Cambio'}
+              </button>
             </div>
           </div>
 
-          <!-- Cancha en Rotación Z1-Z6 -->
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Cancha en Rotación (Z1–Z6)</h3>
-                <p class="text-xs text-slate-400">Tocá un jugador en cancha para seleccionarlo o rotá manualmente.</p>
+                <span class="text-xs text-slate-400">
+                  Seleccionado para rotación/líbero: <strong class="text-amber-300">${selectedRotationPlayer ? `${selectedRotationEntry.zone} • #${selectedRotationPlayer.number} ${selectedRotationPlayer.name}` : 'Ninguno'}</strong>
+                </span>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="toggleLiberoRotationSwap()"
-                  class="rounded-xl font-extrabold px-3.5 py-2 text-xs border transition ${
-                    lm.activeLiberoRotationSwap
-                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300 shadow'
-                      : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
-                  }">
-                  ${
-                    lm.activeLiberoRotationSwap
-                      ? '↩️ Deshacer Cambio Líbero'
-                      : '🔄 Cambio Líbero'
-                  }
-                </button>
-                <button type="button" onclick="toggleDoubleSubstitution()"
-                  class="rounded-xl font-extrabold px-3.5 py-2 text-xs border transition ${
-                    lm.activeDoubleSub
-                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300 shadow'
-                      : 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/40 text-violet-200'
-                  }">
-                  ${
-                    lm.activeDoubleSub
-                      ? '↩️ Deshacer Doble Cambio'
-                      : '🔁 Doble Cambio'
-                  }
-                </button>
-                <button type="button" onclick="manualRotateCourt()"
-                  class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-3.5 py-2 text-xs">
-                  ↻ Rotar Horario
-                </button>
-              </div>
-            </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              ${zonesDisplay
-                .map((z) => {
-                  const pid = lm.court?.[z];
-                  const p = getPlayerById(pid);
-                  const pNum = getPlayerNumberForTeam(p, lm.teamId) || '-';
-                  const isSelectedZone = selectedCourtRotationZone === z || (p && activePlayer?.id === p.id);
-                  const isServerZone = z === 'Z1' && lm.servingTeam === 'team';
-                  return `
-                    <button type="button"
-                      onclick="selectedCourtRotationZone='${z}'; ${p ? `selectedLivePlayerId='${esc(p.id)}';` : ''} renderApp();"
-                      class="rounded-2xl p-3.5 text-left border transition ${
-                        isSelectedZone
-                          ? 'bg-emerald-950/50 border-emerald-400 shadow-md'
-                          : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                      }">
-                      <div class="flex items-center justify-between text-[11px] font-black">
-                        <span class="text-slate-400">${z}</span>
-                        ${isServerZone ? '<span class="rounded-full bg-amber-400/20 text-amber-300 px-2 py-0.5 text-[10px]">SAQUE</span>' : ''}
-                      </div>
-                      ${
-                        p
-                          ? `<div class="mt-1.5 text-sm font-black text-white">#${esc(pNum)} ${esc(p.name)}</div>
-                             <div class="text-[11px] text-slate-400">${esc(formatPlayerPositions(p))}</div>`
-                          : `<div class="mt-1.5 text-xs text-slate-500 italic">Vacío</div>`
-                      }
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-
-            <!-- Líberos de Defensa y Recepción -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-800">
-              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-emerald-300">🛡️ Líbero Defensa</span>
-                <select onchange="assignLiberoRole('def', this.value)"
-                  class="rounded-xl bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${roster
-                    .map(
-                      (p) =>
-                        `<option value="${esc(p.id)}" ${lm.defLiberoId === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)}</option>`
-                    )
-                    .join('')}
-                </select>
-              </div>
-              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-sky-300">📥 Líbero Recepción</span>
-                <select onchange="assignLiberoRole('rec', this.value)"
-                  class="rounded-xl bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${roster
-                    .map(
-                      (p) =>
-                        `<option value="${esc(p.id)}" ${lm.recLiberoId === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)}</option>`
-                    )
-                    .join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Panel de Registro de Jugadas -->
-          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="text-xs font-black uppercase tracking-wider text-sky-300">
-                  Jugador activo: ${actionTargetPlayer ? `#${esc(getPlayerNumberForTeam(actionTargetPlayer, lm.teamId) || '-')} ${esc(actionTargetPlayer.name)} (${esc(formatPlayerPositions(actionTargetPlayer))})` : 'Seleccioná un jugador'}
-                </div>
-                <p class="text-xs text-slate-400">
-                  ${
-                    isAwaitingServe
-                      ? 'Turno de saque del equipo: registrá el saque del jugador en Z1.'
-                      : isAwaitingOppServeReception
-                      ? 'El rival sacó: seleccioná quién recibe y calificá la recepción (PP, P+, P-, ERR).'
-                      : 'Registrá saque, recepción, ataque o bloqueo.'
-                  }
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${courtPlayers
-                  .map((p) => {
-                    const isSel = actionTargetPlayer?.id === p.id;
+              <div class="grid grid-cols-3 gap-2.5">
+                ${['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
+                  .map((zone) => {
+                    const pid = lm.court?.[zone];
+                    const p = getPlayerById(pid);
+                    const isSelected = selectedRotationEntry?.zone === zone || (p && activePlayer?.id === p.id);
+                    const isServerZone = zone === 'Z1' && lm.servingTeam === 'team';
                     return `
-                      <button type="button" onclick="selectedLivePlayerId='${esc(p.id)}'; renderApp();"
-                        class="rounded-xl px-3 py-1.5 text-xs font-bold border ${
-                          isSel
-                            ? 'bg-sky-500 text-slate-950 border-sky-400'
-                            : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                      <button type="button"
+                        onclick="${p ? `selectedLivePlayerId='${esc(p.id)}'; selectedCourtRotationZone='${zone}'; renderApp();` : `selectedCourtRotationZone='${zone}'; renderApp();`}"
+                        class="rounded-2xl p-3 text-left border transition ${
+                          isSelected
+                            ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                            : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-700'
                         }">
-                        #${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)}
+                        <div class="flex items-center justify-between text-[10px] font-black uppercase">
+                          <span class="text-sky-300">${zone}</span>
+                          ${isServerZone ? '<span class="text-emerald-300">🏐 SAQUE</span>' : ''}
+                        </div>
+                        ${
+                          p
+                            ? `<div class="text-xs font-extrabold text-white mt-1 truncate">#${esc(p.number || '-')} ${esc(p.name)}</div>
+                               <div class="text-[10px] text-slate-400">${esc(formatPlayerPositions(p))}</div>`
+                            : `<div class="text-xs text-slate-600 mt-1 italic">Vacío</div>`
+                        }
                       </button>
                     `;
                   })
                   .join('')}
               </div>
+
+              <div class="pt-3 border-t border-slate-800 space-y-2">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Banca (${benchPlayers.length})</div>
+                <div class="flex flex-wrap gap-2">
+                  ${
+                    benchPlayers.length
+                      ? benchPlayers
+                          .map(
+                            (bp) => `<span class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-300">
+                              #${esc(bp.number || '-')} ${esc(bp.name)} <span class="text-slate-500">(${esc(bp.position)})</span>
+                            </span>`
+                          )
+                          .join('')
+                      : `<span class="text-xs text-slate-500 italic">Sin jugadores en banca</span>`
+                  }
+                </div>
+              </div>
             </div>
 
-            ${
-              isAnyReceptionPostFlowActive
-                ? `
-                <div class="rounded-2xl bg-sky-950/40 border border-sky-400/40 p-4 space-y-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="text-xs font-black text-sky-200">
-                      ${
-                        isSetterTouchedFlowActive
-                          ? `🔀 Armado por otro jugador en cancha (recibió/tocó el armador #${esc(getPlayerNumberForTeam(receiverPlayer, lm.teamId) || '-')} ${esc(receiverPlayer?.name || '')})`
-                          : isForcedPMinusFlowActive
-                          ? `⚠️ Recepción P- de ${receiverPlayer ? `#${esc(getPlayerNumberForTeam(receiverPlayer, lm.teamId) || '-')} ${esc(receiverPlayer.name)}` : 'Jugador'} → Armado forzado`
-                          : `✨ Recepción ${esc(flow.setQuality || 'PP')} de ${receiverPlayer ? `#${esc(getPlayerNumberForTeam(receiverPlayer, lm.teamId) || '-')} ${esc(receiverPlayer.name)}` : 'Jugador'} → Continuación de jugada`
-                      }
-                    </div>
-                    <button type="button" onclick="cancelPerfectReceptionFlow()"
-                      class="text-xs font-bold text-slate-400 hover:text-white">
-                      Cancelar
-                    </button>
-                  </div>
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
+              <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">Registro de Jugada</h3>
 
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
-                        ${isSetterTouchedFlowActive ? 'Jugador que arma (distinto al armador)' : 'Armador'}
-                      </label>
-                      <select id="pp-set-error-player" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                        ${setterCandidates
-                          .map(
-                            (p) =>
-                              `<option value="${esc(p.id)}" ${defaultSetterInFlow?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`
-                          )
-                          .join('')}
-                      </select>
-                    </div>
-                    <div>
-                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Atacante / Definidor</label>
-                      <select id="pp-attacker-select" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                        ${candidatesForPostReception
-                          .filter((p) => !isLiberoPlayer(p))
-                          .map(
-                            (p) =>
-                              `<option value="${esc(p.id)}" ${defaultAttackerInFlow?.id === p.id ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(p, lm.teamId) || '-')} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`
-                          )
-                          .join('')}
-                      </select>
-                    </div>
-                  </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Jugador Activo</label>
+                <select onchange="selectedLivePlayerId=this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  ${roster
+                    .map(
+                      (p) =>
+                        `<option value="${esc(p.id)}" ${activePlayer?.id === p.id ? 'selected' : ''}>#${esc(p.number || '-')} ${esc(p.name)} (${esc(p.position)})</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
 
-                  <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value, 'KILL')"
-                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-2 text-xs">
-                      🏐 Ataque Ganador (+1)
-                    </button>
-                    <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value, 'ERROR')"
-                      class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                      ❌ Error de Ataque
-                    </button>
-                    <button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value, 'FREE_BALL')"
-                      class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-3.5 py-2 text-xs">
-                      🎈 Free Ball
-                    </button>
-                    <button type="button" onclick="resolvePerfectSetAttack(null, 'SET_ERROR')"
-                      class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold px-3.5 py-2 text-xs">
-                      ⚠️ Error de Armado
-                    </button>
-                    ${
-                      isForcedPMinusFlowActive
-                        ? `<button type="button" onclick="resolvePerfectSetAttack(document.getElementById('pp-attacker-select')?.value, 'UNFORCED_ERROR')"
-                            class="rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                            💥 Error No Forzado
-                          </button>`
-                        : ''
-                    }
-                  </div>
-                </div>
-              `
-                : `
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <!-- Saque -->
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3.5 space-y-2">
-                    <div class="text-[11px] font-black uppercase text-amber-300">Saque</div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button type="button" onclick="recordServeAction('${esc(actionTargetPlayer?.id || '')}', 'ACE')"
-                        class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3 py-1.5 text-xs">
+              ${
+                isTeamServeTurn
+                  ? `
+                  <div class="rounded-2xl bg-emerald-950/35 border border-emerald-500/30 p-3.5 space-y-2.5">
+                    <div class="text-xs font-extrabold text-emerald-300">
+                      🏐 Turno de Saque: ${currentServer ? `#${currentServer.number} ${currentServer.name}` : 'Jugador'}
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'ACE')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2 text-xs">
                         Ace (+1)
                       </button>
-                      <button type="button" onclick="recordServeAction('${esc(actionTargetPlayer?.id || '')}', 'POS')"
-                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-3 py-1.5 text-xs">
-                        Positivo
+                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'POS')"
+                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
+                        Saque +
                       </button>
-                      <button type="button" onclick="recordServeAction('${esc(actionTargetPlayer?.id || '')}', 'ERR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3 py-1.5 text-xs">
-                        Error
+                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'ERR')"
+                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                        Error Saque
                       </button>
                     </div>
                   </div>
+                `
+                  : ''
+              }
 
-                  <!-- Recepción -->
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3.5 space-y-2">
-                    <div class="text-[11px] font-black uppercase text-sky-300">Recepción</div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button type="button" onclick="recordReceptionAction('${esc(actionTargetPlayer?.id || '')}', 'PP')"
-                        class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3 py-1.5 text-xs">
-                        PP
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(actionTargetPlayer?.id || '')}', 'P+')"
-                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-3 py-1.5 text-xs">
-                        P+
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(actionTargetPlayer?.id || '')}', 'P-')"
-                        class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold px-3 py-1.5 text-xs">
-                        P-
-                      </button>
-                      <button type="button" onclick="recordReceptionAction('${esc(actionTargetPlayer?.id || '')}', 'ERR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3 py-1.5 text-xs">
-                        ERR
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Ataque y Bloqueo -->
-                  <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3.5 space-y-2">
-                    <div class="text-[11px] font-black uppercase text-emerald-300">Ataque / Bloqueo</div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button type="button" onclick="resolvePerfectSetAttack('${esc(actionTargetPlayer?.id || '')}', 'KILL')"
-                        class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3 py-1.5 text-xs">
-                        Ataque +1
-                      </button>
-                      <button type="button" onclick="resolvePerfectSetAttack('${esc(actionTargetPlayer?.id || '')}', 'ERROR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3 py-1.5 text-xs">
-                        Error Atq
-                      </button>
-                      <button type="button" onclick="recordBlockAction('${esc(actionTargetPlayer?.id || '')}', 'POINT')"
-                        class="rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200 font-extrabold px-3 py-1.5 text-xs">
-                        Bloqueo +1
-                      </button>
-                      <button type="button" onclick="recordBlockAction('${esc(actionTargetPlayer?.id || '')}', 'TOUCH')"
-                        class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                        Toque / Def
-                      </button>
-                    </div>
-                  </div>
+              <div class="space-y-2">
+                <div class="text-[11px] font-extrabold uppercase text-amber-300">Recepción</div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'PP')"
+                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                    PP
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'P+')"
+                    class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
+                    P+
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'P-')"
+                    class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-xs">
+                    P-
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'ERR')"
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                    Error
+                  </button>
                 </div>
-              `
-            }
+              </div>
+
+              ${
+                flow.active
+                  ? `
+                  <div class="rounded-2xl bg-sky-950/40 border border-sky-400/40 p-3.5 space-y-2.5">
+                    <div class="text-xs font-extrabold text-sky-200">
+                      ${
+                        isSetterTouchedMode
+                          ? `Toque del armador ${receiverPlayer ? `#${receiverPlayer.number} ${receiverPlayer.name}` : ''} → Armado libre:`
+                          : `Continuidad tras recepción (${esc(flow.setQuality || 'PP')}):`
+                      }
+                    </div>
+                    ${
+                      isSetterTouchedMode
+                        ? `<div>
+                            <label class="block text-[10px] font-bold uppercase text-sky-300 mb-1">Jugador que arma (por defecto Líbero/Jugador en cancha)</label>
+                            <select id="pp-set-error-player" onchange="if (appState?.liveMatch?.receptionFlow) { appState.liveMatch.receptionFlow.setterId = this.value; persistAll(true); }"
+                              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+                              ${setterCandidates
+                                .map(
+                                  (sc) => `<option value="${esc(sc.id)}" ${activeSetterInCourt?.id === sc.id ? 'selected' : ''}>#${esc(sc.number || '-')} ${esc(sc.name)} (${esc(sc.position)})</option>`
+                                )
+                                .join('')}
+                            </select>
+                          </div>`
+                        : ''
+                    }
+                    <div class="grid grid-cols-2 gap-1.5">
+                      ${attackers
+                        .map(
+                          (atk) => `<button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'KILL')"
+                            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 px-2 text-[11px] truncate">
+                            ⚔️ #${esc(atk.number || '-')} ${esc(atk.name)} (+1)
+                          </button>`
+                        )
+                        .join('')}
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 pt-1">
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'FREE_BALL')"
+                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-1.5 text-[11px]">
+                        Free Ball
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'SET_ERROR')"
+                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
+                        Err. Armado
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'UNFORCED_ERROR')"
+                        class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-1.5 text-[11px]">
+                        Err. No Forzado
+                      </button>
+                    </div>
+                    <button type="button" onclick="cancelPerfectReceptionFlow()"
+                      class="w-full rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-1 text-[11px]">
+                      Cerrar continuidad
+                    </button>
+                  </div>
+                `
+                  : ''
+              }
+
+              <div class="space-y-2 pt-2 border-t border-slate-800">
+                <div class="text-[11px] font-extrabold uppercase text-violet-300">Ataque y Bloqueo Directo</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'KILL')"
+                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                    Ataque Punto (+1)
+                  </button>
+                  <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'ERROR')"
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                    Error Ataque
+                  </button>
+                  <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id)}', 'POINT')"
+                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                    Bloqueo Punto (+1)
+                  </button>
+                  <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id)}', 'TOUCH')"
+                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 text-xs">
+                    Toque / Defensa
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- Historial de jugadas -->
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
-            <h3 class="text-sm font-black uppercase tracking-wider text-slate-300">Cronología del Partido</h3>
-            <div class="max-h-56 overflow-y-auto space-y-1.5 text-xs">
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-2.5">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Historial Reciente del Partido</h3>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto">
               ${
                 (lm.plays || []).length
                   ? (lm.plays || [])
                       .map(
-                        (pl) => `
-                        <div class="rounded-xl bg-slate-950 border border-slate-800/80 px-3.5 py-2 flex items-center justify-between gap-2">
-                          <span class="text-slate-200">${esc(pl.text)}</span>
-                          <span class="text-[10px] font-bold text-slate-500 shrink-0">Set ${esc(pl.setNumber || 1)}</span>
-                        </div>
-                      `
+                        (pl) => `<div class="rounded-xl bg-slate-950 border border-slate-800/80 px-3.5 py-2 text-xs text-slate-300">
+                          <span class="text-emerald-400 font-bold mr-2">[Set ${esc(pl.setNumber || 1)}]</span>${esc(pl.text)}
+                        </div>`
                       )
                       .join('')
-                  : `<div class="text-slate-500 italic">Todavía no se registraron jugadas.</div>`
+                  : `<div class="text-xs text-slate-500 italic">Todavía no hay jugadas registradas.</div>`
               }
             </div>
           </div>
@@ -5738,45 +5728,21 @@
       `;
     }
 
-    function lmAwardManual(side) {
-      const lm = getCurrentUserLiveMatch(true);
-      if (!lm) return;
-      if (side === 'team') awardPointToTeam(lm, 'Punto manual');
-      else awardPointToOpponent(lm, 'Punto manual rival');
-    }
-
-    function aggregatePlayerStats(matches = [], includeLive = false) {
+    function aggregatePlayerStats(matchList = [], includeLive = false) {
       const map = new Map();
-      const ensureEntry = (pid) => {
-        if (!pid) return null;
-        if (!map.has(pid)) {
-          const p = getPlayerById(pid) || {
-            id: pid,
-            name: `Jugador (${pid})`,
-            number: '',
-            position: 'PUNTA',
-            teamIds: []
-          };
-          map.set(pid, {
-            player: p,
-            matchesPlayed: 0,
-            stats: emptyPlayerStats()
-          });
+      const ensureEntry = (playerId) => {
+        if (!playerId) return null;
+        if (!map.has(playerId)) {
+          const p = getPlayerById(playerId) || { id: playerId, name: playerId, number: '', position: '' };
+          map.set(playerId, { player: p, stats: emptyPlayerStats() });
         }
-        return map.get(pid);
+        return map.get(playerId);
       };
 
-      (matches || []).forEach((m) => {
-        const seenInMatch = new Set();
+      (matchList || []).forEach((m) => {
         Object.entries(m.statsByPlayer || {}).forEach(([pid, st]) => {
           const entry = ensureEntry(pid);
-          if (!entry) return;
-          addStats(entry.stats, st);
-          seenInMatch.add(pid);
-        });
-        seenInMatch.forEach((pid) => {
-          const entry = ensureEntry(pid);
-          if (entry) entry.matchesPlayed += 1;
+          if (entry) addStats(entry.stats, st);
         });
       });
 
@@ -5787,14 +5753,16 @@
         });
       }
 
-      return Array.from(map.values()).map((item) => ({
-        ...item,
-        metrics: computeMetrics(item.stats)
-      }));
+      return Array.from(map.values())
+        .map((item) => ({
+          ...item,
+          metrics: computeMetrics(item.stats)
+        }))
+        .sort((a, b) => b.metrics.rating - a.metrics.rating || b.metrics.totalPoints - a.metrics.totalPoints);
     }
 
     function renderRendimientoTab() {
-      const rows = aggregatePlayerStats(appState.matches || [], true).sort((a, b) => b.metrics.rating - a.metrics.rating);
+      const rows = aggregatePlayerStats(appState.matches || [], true);
       const mvp = rows[0] || null;
 
       return `
@@ -5802,48 +5770,41 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento & MVP</h2>
-              <p class="text-xs text-slate-400">Planilla individual acumulada y cálculo de MVP.</p>
+              <p class="text-xs text-slate-400">Consolidado de estadísticas y jugador destacado.</p>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
-                class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3.5 py-2 text-xs">
-                ℹ️ Criterio MVP
+                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold px-3.5 py-2 text-xs">
+                ℹ️ Criterio del MVP
               </button>
               <button type="button" onclick="goToMainMenu()"
                 class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Volver al menú principal
+                🏠 Menú Principal
               </button>
             </div>
           </div>
 
           ${
             showMvpScoringHelp
-              ? `
-              <div class="rounded-2xl bg-slate-950 border border-sky-400/30 p-4 text-xs text-slate-300 space-y-1">
-                <div class="font-extrabold text-sky-300">Fórmula del Índice MVP</div>
-                <div>• Cada punto anotado (Ace, Ataque ganador o Bloqueo punto): <strong>+2.0</strong></div>
-                <div>• Recepción perfecta (PP) y Asistencia: <strong>+0.5</strong> cada una</div>
-                <div>• Cada error (Saque, Recepción, Ataque o Armado): <strong>-1.25</strong></div>
-              </div>
-            `
+              ? `<div class="rounded-2xl bg-sky-950/40 border border-sky-400/30 p-4 text-xs text-sky-100">
+                  El <strong>Índice MVP</strong> suma <strong>+2.0</strong> por punto anotado (ace, ataque ganador o bloqueo punto), <strong>+0.5</strong> por recepción perfecta (PP) y <strong>+0.5</strong> por asistencia, y resta <strong>-1.25</strong> por error.
+                </div>`
               : ''
           }
 
           ${
             mvp
-              ? `
-              <div class="rounded-3xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-emerald-500/15 border border-amber-400/40 p-5 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div class="text-xs font-black uppercase tracking-wider text-amber-300">🏅 MVP Destacado</div>
-                  <div class="text-xl font-black text-white mt-1">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
-                  <div class="text-xs text-slate-300">${esc(mvp.player.position)} • ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.stats.recPP)} Rec PP</div>
-                </div>
-                <div class="text-right">
-                  <div class="text-[11px] uppercase text-slate-400 font-bold">Índice</div>
-                  <div class="text-3xl font-black text-amber-300">${esc(mvp.metrics.rating)}</div>
-                </div>
-              </div>
-            `
+              ? `<div class="rounded-3xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-900 border border-amber-400/30 p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-amber-300">⭐ Jugador Destacado (MVP)</div>
+                    <div class="text-xl font-black text-white mt-1">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
+                    <div class="text-xs text-slate-400">${esc(mvp.player.position || '')} • ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.metrics.totalErrors)} err</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-3xl font-black text-amber-300">${esc(mvp.metrics.rating)}</div>
+                    <div class="text-[11px] text-slate-400 font-bold">Índice MVP</div>
+                  </div>
+                </div>`
               : ''
           }
 
@@ -5851,11 +5812,12 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                  <th class="py-2.5 px-3">#</th>
                   <th class="py-2.5 px-3">Jugador</th>
                   <th class="py-2.5 px-3">Pts</th>
                   <th class="py-2.5 px-3">Ace</th>
                   <th class="py-2.5 px-3">Atq Pt</th>
-                  <th class="py-2.5 px-3">Bloq Pt</th>
+                  <th class="py-2.5 px-3">Blk Pt</th>
                   <th class="py-2.5 px-3">Rec PP</th>
                   <th class="py-2.5 px-3">Asist</th>
                   <th class="py-2.5 px-3">Err</th>
@@ -5867,22 +5829,21 @@
                   rows.length
                     ? rows
                         .map(
-                          (r) => `
-                          <tr class="hover:bg-slate-950/60">
-                            <td class="py-2.5 px-3 font-bold text-white">#${esc(r.player.number || '-')} ${esc(r.player.name)}</td>
-                            <td class="py-2.5 px-3 font-extrabold text-emerald-400">${esc(r.metrics.totalPoints)}</td>
-                            <td class="py-2.5 px-3">${esc(r.stats.ace || 0)}</td>
-                            <td class="py-2.5 px-3">${esc(r.stats.atkKill || 0)}</td>
-                            <td class="py-2.5 px-3">${esc(r.stats.blkPoint || 0)}</td>
+                          (r) => `<tr>
+                            <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(r.player.number || '-')}</td>
+                            <td class="py-2.5 px-3 font-bold text-white">${esc(r.player.name)}</td>
+                            <td class="py-2.5 px-3 font-extrabold text-white">${esc(r.metrics.totalPoints)}</td>
+                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.ace || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.atkKill || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.blkPoint || 0)}</td>
                             <td class="py-2.5 px-3 text-sky-300">${esc(r.stats.recPP || 0)}</td>
-                            <td class="py-2.5 px-3">${esc(r.stats.assist || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.assist || 0)}</td>
                             <td class="py-2.5 px-3 text-rose-400">${esc(r.metrics.totalErrors)}</td>
                             <td class="py-2.5 px-3 text-right font-black text-amber-300">${esc(r.metrics.rating)}</td>
-                          </tr>
-                        `
+                          </tr>`
                         )
                         .join('')
-                    : `<tr><td colspan="9" class="py-6 text-center text-slate-400">Todavía no hay estadísticas registradas.</td></tr>`
+                    : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Todavía no hay estadísticas registradas.</td></tr>`
                 }
               </tbody>
             </table>
@@ -5893,27 +5854,25 @@
 
     function renderRankingsTab() {
       const rows = aggregatePlayerStats(appState.matches || [], true);
-      const byPoints = [...rows].sort((a, b) => b.metrics.totalPoints - a.metrics.totalPoints).slice(0, 5);
-      const byRecPP = [...rows].sort((a, b) => (b.stats.recPP || 0) - (a.stats.recPP || 0)).slice(0, 5);
-      const byBlocks = [...rows].sort((a, b) => (b.stats.blkPoint || 0) - (a.stats.blkPoint || 0)).slice(0, 5);
+      const topScorers = [...rows].sort((a, b) => b.metrics.totalPoints - a.metrics.totalPoints).slice(0, 5);
+      const topServers = [...rows].sort((a, b) => (b.stats.ace || 0) - (a.stats.ace || 0)).slice(0, 5);
+      const topBlockers = [...rows].sort((a, b) => (b.stats.blkPoint || 0) - (a.stats.blkPoint || 0)).slice(0, 5);
 
-      const renderLeaderCard = (title, list, valFn) => `
+      const renderLeaderCard = (title, items, valueFn, unit) => `
         <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
-          <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">${esc(title)}</h3>
-          <div class="space-y-2 text-xs">
+          <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">${esc(title)}</h3>
+          <div class="space-y-2">
             ${
-              list.length
-                ? list
+              items.length
+                ? items
                     .map(
-                      (item, idx) => `
-                      <div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2">
-                        <span class="font-bold text-white">${idx + 1}. #${esc(item.player.number || '-')} ${esc(item.player.name)}</span>
-                        <span class="font-black text-emerald-400">${esc(valFn(item))}</span>
-                      </div>
-                    `
+                      (it, idx) => `<div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs">
+                        <div><span class="font-black text-amber-300 mr-2">${idx + 1}.</span><span class="font-bold text-white">${esc(it.player.name)}</span></div>
+                        <span class="font-extrabold text-emerald-400">${esc(valueFn(it))} ${esc(unit)}</span>
+                      </div>`
                     )
                     .join('')
-                : `<div class="text-slate-500 italic">Sin datos todavía.</div>`
+                : `<div class="text-xs text-slate-500 italic">Sin datos</div>`
             }
           </div>
         </div>
@@ -5924,18 +5883,17 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">🏆 Rankings</h2>
-              <p class="text-xs text-slate-400">Tabla de líderes por rubro.</p>
+              <p class="text-xs text-slate-400">Tabla de líderes por fundamentos.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Volver al menú principal
+              🏠 Menú Principal
             </button>
           </div>
-
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            ${renderLeaderCard('Máximos Anotadores', byPoints, (x) => `${x.metrics.totalPoints} pts`)}
-            ${renderLeaderCard('Mejores en Recepción PP', byRecPP, (x) => `${x.stats.recPP || 0} PP`)}
-            ${renderLeaderCard('Líderes en Bloqueo Punto', byBlocks, (x) => `${x.stats.blkPoint || 0} blq`)}
+            ${renderLeaderCard('Máximos Anotadores', topScorers, (r) => r.metrics.totalPoints, 'pts')}
+            ${renderLeaderCard('Líderes en Saque (Aces)', topServers, (r) => r.stats.ace || 0, 'aces')}
+            ${renderLeaderCard('Líderes en Bloqueo', topBlockers, (r) => r.stats.blkPoint || 0, 'pts')}
           </div>
         </section>
       `;
@@ -5943,20 +5901,23 @@
 
     function renderBibliotecaTab() {
       const matches = appState.matches || [];
+      const validIds = new Set(matches.map((m) => m.id));
+      selectedLibraryMatchIds = selectedLibraryMatchIds.filter((id) => validIds.has(id));
       const allSelected = matches.length > 0 && matches.every((m) => selectedLibraryMatchIds.includes(m.id));
+
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca</h2>
-              <p class="text-xs text-slate-400">Partidos finalizados y exportación a CSV.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca de Partidos</h2>
+              <p class="text-xs text-slate-400">Partidos finalizados y guardados con exportación CSV.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${
                 matches.length
                   ? `<button type="button" onclick="toggleSelectAllLibraryMatches()"
-                      class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                      ${allSelected ? '☑️ Desmarcar todos' : '☐ Seleccionar todos'}
+                      class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                      ${allSelected ? '☐ Desmarcar todos' : '☑️ Seleccionar todos'}
                     </button>`
                   : ''
               }
@@ -5964,13 +5925,13 @@
                 selectedLibraryMatchIds.length
                   ? `<button type="button" onclick="deleteSelectedLibraryMatches()"
                       class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
-                      🗑️ Borrar seleccionados (${selectedLibraryMatchIds.length})
+                      🗑️ Eliminar seleccionados (${selectedLibraryMatchIds.length})
                     </button>`
                   : ''
               }
               <button type="button" onclick="goToMainMenu()"
                 class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Volver al menú principal
+                🏠 Menú Principal
               </button>
             </div>
           </div>
@@ -5982,35 +5943,35 @@
                     .map((m) => {
                       const isChecked = selectedLibraryMatchIds.includes(m.id);
                       return `
-                      <div class="rounded-3xl bg-slate-900/85 border ${isChecked ? 'border-rose-400/60' : 'border-slate-800'} p-5 flex flex-wrap items-center justify-between gap-4">
+                      <div class="rounded-3xl bg-slate-900/85 border ${isChecked ? 'border-emerald-400/60' : 'border-slate-800'} p-5 flex flex-wrap items-center justify-between gap-4">
                         <div class="flex items-start gap-3">
                           <input type="checkbox" ${isChecked ? 'checked' : ''}
                             onchange="toggleSelectLibraryMatch('${esc(m.id)}')"
-                            class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950 text-rose-500" />
+                            class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" />
                           <div>
-                            <div class="text-sm font-black text-white">
-                              ${esc(m.teamName || 'Equipo')} ${esc(m.teamCategory || '')} vs ${esc(m.opponentName || 'Rival')}
-                            </div>
-                            <div class="text-xs text-slate-400 mt-0.5">
-                              ${esc(m.dateLabel || '')} • ${esc(m.tournamentName || 'Torneo')} • Sets: <strong class="text-emerald-300">${esc(m.setsWon?.team ?? 0)} - ${esc(m.setsWon?.opp ?? 0)}</strong>
+                            <div class="text-xs font-bold text-slate-400">${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')}</div>
+                            <div class="text-base font-black text-white mt-0.5">
+                              ${esc(m.teamName || 'Plantel')} <span class="text-emerald-400">${esc(m.setsWon?.team ?? 0)} - ${esc(m.setsWon?.opp ?? 0)}</span> ${esc(m.opponentName || 'Rival')}
                             </div>
                           </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-2">
                           <button type="button" onclick="exportMatchCsv('${esc(m.id)}')"
                             class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-4 py-2 text-xs">
-                            📥 Exportar CSV
+                            ⬇️ Exportar CSV
                           </button>
                           <button type="button" onclick="deleteSingleLibraryMatch('${esc(m.id)}')"
-                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                            Borrar
+                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                            Eliminar
                           </button>
                         </div>
                       </div>
                     `;
                     })
                     .join('')
-                : `<div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">Todavía no hay partidos guardados en la Biblioteca.</div>`
+                : `<div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-8 text-center text-xs text-slate-400">
+                    Todavía no hay partidos guardados en la Biblioteca. Finalizá un partido desde "En Vivo" para registrarlo.
+                  </div>`
             }
           </div>
         </section>
@@ -6019,354 +5980,321 @@
 
     function renderAdminTab() {
       if (currentSession?.role !== 'admin') {
-        return `<div class="max-w-7xl mx-auto px-4 py-8 text-xs text-rose-300">Acceso restringido al Administrador.</div>`;
+        return `<section class="max-w-7xl mx-auto px-4 py-6"><div class="rounded-2xl bg-rose-950/50 border border-rose-500/30 p-4 text-xs text-rose-200">Acceso restringido a Administradores.</div></section>`;
       }
 
       const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
       const pendingMgrReqs = (appState.managerPermissionRequests || []).filter((r) => r.status === 'pending');
       const allTeams = appState.teams || [];
-      const editingUser = editingUserId ? usersList.find((u) => u.id === editingUserId) : null;
-      const editingManagedSet = new Set(getManagedTeamIdsForUser(editingUser));
-      const rawLogs = appState.auditLog || [];
-      const auditActors = Array.from(new Set(rawLogs.map((e) => e.actor).filter(Boolean)));
-      const auditActions = Array.from(new Set(rawLogs.map((e) => e.action).filter(Boolean)));
-      const filteredLogs = getFilteredAuditEntries();
+      const rawAuditLogs = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+      const auditActors = Array.from(new Set(rawAuditLogs.map((e) => e.actor).filter(Boolean)));
+      const auditActions = Array.from(new Set(rawAuditLogs.map((e) => e.action).filter(Boolean)));
+      const filteredAuditEntries = getFilteredAuditEntries();
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración</h2>
-              <p class="text-xs text-slate-400">Gestión de usuarios, permisos de Gestor de contenido, blanqueo de claves, auditoría y Supabase.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración del Sistema</h2>
+              <p class="text-xs text-slate-400">Gestión de usuarios, permisos de Gestor de contenido, restablecimiento de contraseñas y Supabase.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Volver al menú principal
+              🏠 Menú Principal
             </button>
           </div>
 
           ${renderViewportSwitcherHtml()}
 
-          <!-- Solicitudes de Permiso de Gestor de Contenido -->
-          <div class="rounded-3xl bg-slate-900/90 border border-emerald-400/40 p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">
-                ✏️ Solicitudes de Gestor de Contenido (${pendingMgrReqs.length} pendiente${pendingMgrReqs.length === 1 ? '' : 's'})
-              </h3>
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+            <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">☁️ Sincronización con Supabase (Base Compartida)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Project URL</label>
+                <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Public Key</label>
+                <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
+                <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
+                <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+              </div>
             </div>
-            ${
-              pendingMgrReqs.length
-                ? `<div class="space-y-2">
-                    ${pendingMgrReqs
-                      .map(
-                        (r) => `
-                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-xs">
-                          <div>
-                            <span class="font-black text-white">${esc(r.username)}</span>
-                            <span class="text-slate-400 ml-1.5">solicita ser Gestor de contenido en</span>
-                            <strong class="text-emerald-300 ml-1">${esc(r.teamLabel || getTeamById(r.teamId)?.name || r.teamId)}</strong>
-                          </div>
-                          <button type="button" onclick="approveManagerPermissionRequest('${esc(r.id)}')"
-                            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                            ✓ Otorgar Gestor
-                          </button>
-                        </div>
-                      `
-                      )
-                      .join('')}
-                  </div>`
-                : `<div class="text-xs text-slate-400">No hay solicitudes pendientes de Gestor de contenido.</div>`
-            }
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+                <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''} />
+                Sincronización automática al guardar cambios
+              </label>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="testSupabaseConnection()"
+                  class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                  Guardar y Probar Conexión
+                </button>
+              </div>
+            </div>
           </div>
 
-          <!-- Solicitudes de Reseteo de Contraseña -->
-          <div class="rounded-3xl bg-slate-900/90 border border-amber-400/40 p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">
-                🔑 Solicitudes de Reseteo de Contraseña (${pendingResets.length})
-              </h3>
-            </div>
-            ${
-              pendingResets.length
-                ? `<div class="space-y-2">
-                    ${pendingResets
-                      .map(
-                        (r) => `
-                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-xs">
-                          <div>
-                            <span class="font-black text-white">${esc(r.username)}</span>
-                            ${r.note ? `<span class="text-slate-400 ml-2">— ${esc(r.note)}</span>` : ''}
-                          </div>
-                          <button type="button" onclick="approvePasswordReset('${esc(r.id)}', '1234')"
-                            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                            ✓ Restablecer clave (1234)
-                          </button>
-                        </div>
-                      `
-                      )
-                      .join('')}
-                  </div>`
-                : `<div class="text-xs text-slate-400">No hay solicitudes pendientes.</div>`
-            }
-          </div>
+          ${
+            pendingMgrReqs.length
+              ? `
+              <div class="rounded-3xl bg-emerald-950/30 border border-emerald-400/40 p-5 space-y-3">
+                <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">✉️ Solicitudes de Permiso de Gestor de Contenido (${pendingMgrReqs.length})</h3>
+                ${pendingMgrReqs
+                  .map(
+                    (r) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                      <div>
+                        <span class="font-extrabold text-white">${esc(r.username)}</span>
+                        <span class="text-slate-300 ml-2">solicita ser Gestor de <strong>${esc(r.teamLabel || r.teamId)}</strong></span>
+                      </div>
+                      <button type="button" onclick="approveManagerPermissionRequest('${esc(r.id)}')"
+                        class="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                        Otorgar Permiso de Gestor
+                      </button>
+                    </div>`
+                  )
+                  .join('')}
+              </div>
+            `
+              : ''
+          }
 
-          <!-- ABM de Usuarios y Permisos de Gestor por Equipo -->
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">
-                ${editingUser ? `Editando Usuario: ${esc(editingUser.username)}` : 'Gestión de Usuarios y Permisos de Gestor'}
-              </h3>
+          ${
+            pendingResets.length
+              ? `
+              <div class="rounded-3xl bg-amber-950/30 border border-amber-400/40 p-5 space-y-3">
+                <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">🔑 Solicitudes de Reseteo de Contraseña (${pendingResets.length})</h3>
+                ${pendingResets
+                  .map(
+                    (r) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                      <div><span class="font-extrabold text-white">${esc(r.username)}</span> <span class="text-slate-400 ml-2">${esc(r.note || '')}</span></div>
+                      <button type="button" onclick="approvePasswordReset('${esc(r.id)}', '1234')"
+                        class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                        Restablecer Clave (1234)
+                      </button>
+                    </div>`
+                  )
+                  .join('')}
+              </div>
+            `
+              : ''
+          }
+
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+            <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">👥 Usuarios y Permisos de Gestor por Equipo</h3>
+            <p class="text-xs text-slate-400">
+              Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que este usuario tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <input id="adm-username" type="text" placeholder="Usuario (login)"
+                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              <input id="adm-fullname" type="text" placeholder="Nombre completo"
+                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              <input id="adm-password" type="password" placeholder="Contraseña (vacío = mantener)"
+                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              <select id="adm-role" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="coach">Entrenador (Lector global + Gestor en equipos marcados)</option>
+                <option value="admin">Administrador (Control total)</option>
+              </select>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Permisos de Gestor de Contenido por Equipo</div>
               ${
-                editingUser
+                allTeams.length
+                  ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      ${allTeams
+                        .map(
+                          (tm) => `<label class="flex items-center gap-2 rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                            <input type="checkbox" value="${esc(tm.id)}" class="adm-team-checkbox rounded border-slate-700" />
+                            <span class="truncate font-semibold">${esc(formatTeamLabel(tm))}</span>
+                          </label>`
+                        )
+                        .join('')}
+                    </div>`
+                  : `<div class="text-xs text-slate-500">No hay equipos creados todavía.</div>`
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="saveUserFromAdminForm()"
+                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                ${editingUserId ? 'Guardar Cambios de Usuario' : '+ Guardar Usuario'}
+              </button>
+              ${
+                editingUserId
                   ? `<button type="button" onclick="cancelEditUser()"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-xs">
-                      Cancelar edición
+                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
+                      Cancelar Edición
                     </button>`
                   : ''
               }
             </div>
 
-            <div class="rounded-2xl bg-slate-950/80 border border-slate-800 px-4 py-2.5 text-xs text-slate-400">
-              Por defecto, todos los usuarios tienen visibilidad de <strong>Lector</strong> en todos los equipos. Marcá abajo los equipos donde el usuario será <strong>Gestor de contenido</strong>.
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input id="adm-username" type="text" placeholder="Usuario (login)"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="adm-fullname" type="text" placeholder="Nombre visible"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <input id="adm-password" type="password" placeholder="${editingUser ? 'Nueva clave (opcional)' : 'Contraseña (def. 1234)'}"
-                class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              <select id="adm-role" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="coach">Entrenador (Lector global + Gestor por equipo)</option>
-                <option value="admin">Administrador</option>
-              </select>
-            </div>
-
-            <div class="space-y-2">
-              <div class="text-[11px] font-bold uppercase text-slate-400">Permisos de Gestor de Contenido por Equipo</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                ${
-                  allTeams.length
-                    ? allTeams
-                        .map(
-                          (tm) => `
-                          <label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200 cursor-pointer">
-                            <input type="checkbox" value="${esc(tm.id)}" ${editingManagedSet.has(tm.id) ? 'checked' : ''} class="adm-team-checkbox rounded border-slate-700" />
-                            <span class="truncate">${esc(formatTeamLabel(tm))}</span>
-                          </label>
-                        `
-                        )
-                        .join('')
-                    : `<div class="text-xs text-slate-500">Creá planteles primero en Equipos → Planteles.</div>`
-                }
-              </div>
-            </div>
-
-            <button type="button" onclick="saveUserFromAdminForm()"
-              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs">
-              ${editingUser ? '💾 Guardar Cambios de Usuario' : '+ Guardar Usuario'}
-            </button>
-
-            <div class="overflow-x-auto pt-3 border-t border-slate-800">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                    <th class="py-2 px-3">Usuario</th>
-                    <th class="py-2 px-3">Nombre</th>
-                    <th class="py-2 px-3">Rol</th>
-                    <th class="py-2 px-3">Equipos como Gestor (resto: Lector)</th>
-                    <th class="py-2 px-3 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/70">
-                  ${usersList
-                    .map((u) => {
-                      const managedIds = getManagedTeamIdsForUser(u);
-                      const managedNames =
-                        u.role === 'admin'
-                          ? 'Todos los equipos (Admin)'
-                          : managedIds.length
-                          ? managedIds
-                              .map((tid) => getTeamById(tid))
-                              .filter(Boolean)
-                              .map((t) => formatTeamLabel(t))
-                              .join(', ')
-                          : 'Solo Lector en todos los equipos';
-                      return `
-                        <tr>
-                          <td class="py-2.5 px-3 font-extrabold text-white">${esc(u.username)}</td>
-                          <td class="py-2.5 px-3 text-slate-300">${esc(u.fullName || u.username)}</td>
-                          <td class="py-2.5 px-3">
-                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                              u.role === 'admin'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-sky-500/20 text-sky-300'
-                            }">
-                              ${u.role === 'admin' ? 'ADMIN' : 'COACH'}
-                            </span>
-                          </td>
-                          <td class="py-2.5 px-3 text-slate-300">${esc(managedNames)}</td>
-                          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">
-                            <button type="button" onclick="startEditUser('${esc(u.id)}')"
-                              class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-2.5 py-1 text-[11px]">
-                              Editar
-                            </button>
-                            ${
-                              u.username !== 'defeadmin'
-                                ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
-                                    class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                                    Borrar
-                                  </button>`
-                                : ''
-                            }
-                          </td>
-                        </tr>
-                      `;
-                    })
-                    .join('')}
-                </tbody>
-              </table>
+            <div class="space-y-2 pt-2">
+              ${usersList
+                .map((u) => {
+                  const managedIds = getManagedTeamIdsForUser(u);
+                  const managedNames = managedIds
+                    .map((tid) => getTeamById(tid))
+                    .filter(Boolean)
+                    .map((t) => formatTeamLabel(t));
+                  return `
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                    <div class="space-y-0.5">
+                      <div>
+                        <span class="font-extrabold text-white">${esc(u.username)}</span>
+                        <span class="text-slate-400 ml-2">(${esc(u.fullName || '')})</span>
+                        <span class="ml-2 rounded-full bg-slate-800 text-emerald-300 px-2.5 py-0.5 text-[10px] font-bold">${u.role === 'admin' ? 'ADMIN' : 'ENTRENADOR'}</span>
+                        ${u.mustChangePassword ? '<span class="ml-1.5 rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] font-bold">Cambio clave pendiente</span>' : ''}
+                      </div>
+                      <div class="text-[11px] text-slate-400">
+                        Gestor de contenido: <strong class="text-sky-300">${
+                          u.role === 'admin'
+                            ? 'Todos los equipos'
+                            : managedNames.length
+                            ? esc(managedNames.join(' • '))
+                            : 'Ninguno (solo Lector)'
+                        }</strong>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="startEditUser('${esc(u.id)}')"
+                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 text-[11px]">
+                        Editar
+                      </button>
+                      ${
+                        u.username !== 'defeadmin'
+                          ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
+                              class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
+                              Eliminar
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                `;
+                })
+                .join('')}
             </div>
           </div>
 
-          <!-- Sincronización con Supabase -->
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-            <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">☁️ Sincronización en la Nube (Supabase)</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">URL del Proyecto Supabase</label>
-                <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Public Key</label>
-                <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
-                <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
-                <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-            </div>
-            <label class="inline-flex items-center gap-2 text-xs text-slate-300">
-              <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''} class="rounded border-slate-700" />
-              Sincronizar automáticamente al guardar cambios
-            </label>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="saveSupabaseConfig({ url: document.getElementById('sb-url')?.value, anonKey: document.getElementById('sb-key')?.value, table: document.getElementById('sb-table')?.value, rowId: document.getElementById('sb-row')?.value, autoSync: document.getElementById('sb-autosync')?.checked }); renderApp();"
-                class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                Guardar Conexión
-              </button>
-              <button type="button" onclick="testSupabaseConnection()"
-                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
-                Probar y Sincronizar Ahora
-              </button>
-            </div>
-          </div>
-
-          <!-- Auditoría del Sistema -->
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-sm font-black uppercase tracking-wider text-violet-300">🕵️ Auditoría del Sistema</h3>
-                <p class="text-xs text-slate-400">Registro de accesos, cambios de datos (ABM), acciones de partido y eventos del sistema.</p>
+                <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">🕵️ Auditoría del Sistema</h3>
+                <p class="text-xs text-slate-400">
+                  Registro de accesos, altas/bajas/ediciones, movimientos de partidos y cambios de configuración.
+                </p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-[11px] font-bold text-slate-300">
-                  ${filteredLogs.length} registro${filteredLogs.length === 1 ? '' : 's'}
+                <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
+                  ${filteredAuditEntries.length} registro${filteredAuditEntries.length === 1 ? '' : 's'}
                 </span>
                 <button type="button" onclick="exportAuditCsv()"
-                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-1.5 text-xs">
-                  📥 Exportar CSV
+                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
+                  ⬇️ Exportar CSV
                 </button>
                 <button type="button" onclick="clearAuditLogByAdmin()"
-                  class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-1.5 text-xs">
-                  Limpiar Auditoría
+                  class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                  🧹 Limpiar Auditoría
                 </button>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
                 <select onchange="auditFilterCategory=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
                   <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>ACCESO (Login / Claves)</option>
-                  <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Equipos / Jugadores / Tiras)</option>
+                  <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Equipos / Jugadores / Pase)</option>
                   <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>PARTIDO (En Vivo / Sets)</option>
-                  <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>SISTEMA (Nube / Config)</option>
+                  <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>SISTEMA (Config / Sync)</option>
                 </select>
               </div>
+
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
                 <select onchange="auditFilterActor=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
                   ${auditActors
-                    .map((act) => `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`)
+                    .map(
+                      (act) =>
+                        `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`
+                    )
                     .join('')}
                 </select>
               </div>
+
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Acción</label>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Acción</label>
                 <select onchange="auditFilterAction=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                   <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todas las acciones</option>
                   ${auditActions
-                    .map((ac) => `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`)
+                    .map(
+                      (ac) =>
+                        `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`
+                    )
                     .join('')}
                 </select>
               </div>
+
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
-                <input id="admin-audit-search" type="text" value="${esc(auditFilterSearch)}"
-                  oninput="handleAuditSearchInput(this.value)"
-                  placeholder="Jugador, equipo, rival..."
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
+                <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
+                  placeholder="Jugador, equipo, usuario..."
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
               </div>
             </div>
 
-            <div class="max-h-80 overflow-y-auto rounded-2xl bg-slate-950/90 border border-slate-800">
+            <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/70">
               <table class="w-full text-left border-collapse text-xs">
-                <thead class="sticky top-0 bg-slate-950 border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
                   <tr>
-                    <th class="py-2.5 px-3">Fecha / Hora</th>
-                    <th class="py-2.5 px-3">Tipo</th>
+                    <th class="py-2.5 px-3">Fecha y Hora</th>
+                    <th class="py-2.5 px-3">Categoría</th>
                     <th class="py-2.5 px-3">Usuario</th>
                     <th class="py-2.5 px-3">Acción</th>
                     <th class="py-2.5 px-3">Detalle</th>
                   </tr>
                 </thead>
                 <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
-                  ${renderAuditRowsHtml(filteredLogs)}
+                  ${renderAuditRowsHtml(filteredAuditEntries)}
                 </tbody>
               </table>
             </div>
           </div>
 
-          <!-- Reinicio General -->
-          <div class="rounded-3xl bg-rose-950/25 border border-rose-500/30 p-6 flex flex-wrap items-center justify-between gap-4">
+          <div class="rounded-3xl bg-rose-950/20 border border-rose-500/30 p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="text-sm font-black uppercase tracking-wider text-rose-300">⚠️ Reinicio General de Datos</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Borra equipos, jugadores, torneos y partidos conservando las cuentas de administrador.</p>
+              <div class="text-sm font-black text-rose-300">Reiniciar Datos Deportivos</div>
+              <div class="text-xs text-slate-400">Restaura equipos, jugadores, torneos y partidos iniciales conservando las cuentas de administrador.</div>
             </div>
             <button type="button" onclick="resetAllDataKeepAdmin()"
-              class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2.5 text-xs">
-              Reiniciar Datos (Mantener Admin)
+              class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
+              Reiniciar Datos
             </button>
           </div>
         </section>
       `;
     }
 
+    // =========================================================================
+    // RENDERIZADO PRINCIPAL Y ARRANQUE
+    // =========================================================================
     function renderApp() {
       const root = document.getElementById('app');
       if (!root) return;
@@ -6376,75 +6304,84 @@
         return;
       }
 
-      const activeViewportMode = getEffectiveViewportMode();
-      const frameClass =
-        activeViewportMode === 'mobile'
-          ? 'max-w-[390px] mx-auto border-x border-slate-800/90 shadow-2xl'
-          : activeViewportMode === 'tablet'
-          ? 'max-w-[768px] mx-auto border-x border-slate-800/80 shadow-xl'
-          : activeViewportMode === 'tablet_land'
-          ? 'max-w-[1024px] mx-auto border-x border-slate-800/80 shadow-xl'
-          : 'w-full';
+      syncActiveLiveMatchPointer();
 
-      let tabHtml = '';
+      let tabContent = '';
       switch (appState.activeTab) {
         case 'equipos':
-          tabHtml = renderEquiposTab();
+          tabContent = renderEquiposTab();
           break;
         case 'prepartido':
-          tabHtml = renderPrepartidoTab();
+          tabContent = renderPrepartidoTab();
           break;
         case 'vivo':
-          tabHtml = renderVivoTab();
+          tabContent = renderLiveTab();
           break;
         case 'rendimiento':
-          tabHtml = renderRendimientoTab();
+          tabContent = renderRendimientoTab();
           break;
         case 'rankings':
-          tabHtml = renderRankingsTab();
+          tabContent = renderRankingsTab();
           break;
         case 'biblioteca':
-          tabHtml = renderBibliotecaTab();
+          tabContent = renderBibliotecaTab();
           break;
         case 'admin':
-          tabHtml = renderAdminTab();
+          tabContent = renderAdminTab();
           break;
         case 'inicio':
         default:
-          tabHtml = renderInicioTab();
+          tabContent = renderInicioTab();
           break;
       }
 
+      const effectiveViewport = getEffectiveViewportMode();
+      const isSimulatingViewport = currentSession?.role === 'admin' && appState?.activeTab === 'admin';
+      const viewportFrameStyle =
+        effectiveViewport === 'mobile'
+          ? 'max-w-[390px] mx-auto border-x border-slate-800 shadow-2xl'
+          : effectiveViewport === 'tablet'
+          ? 'max-w-[768px] mx-auto border-x border-slate-800 shadow-2xl'
+          : effectiveViewport === 'tablet_land'
+          ? 'max-w-[1024px] mx-auto border-x border-slate-800 shadow-2xl'
+          : 'w-full';
+
       root.innerHTML = `
-        <div class="min-h-screen flex flex-col bg-[#060b14] ${frameClass}">
+        <div class="${viewportFrameStyle} min-h-screen flex flex-col bg-[#060b14] transition-all duration-200">
           ${renderTopBar()}
           <div id="status-banner">${renderBannerHtml()}</div>
-          <main class="flex-1">
-            ${tabHtml}
+          <main class="flex-1 pb-10">
+            ${tabContent}
           </main>
+          ${
+            isSimulatingViewport
+              ? `<div class="max-w-7xl w-full mx-auto px-4 pb-4 text-center text-[11px] text-sky-400/80">
+                  Vista simulada: <strong>${esc(effectiveViewport)}</strong> (solo activa mientras estás en Admin)
+                </div>`
+              : ''
+          }
         </div>
       `;
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       loadAll();
       viewportPreviewMode = detectRealDeviceViewportMode();
       renderApp();
-      startSupabaseLivePolling();
       if (supabaseConfig.url && supabaseConfig.anonKey) {
-        pullFromSupabaseIfConfigured({ force: true });
+        await pullFromSupabaseIfConfigured({ force: true });
       }
-      window.addEventListener('resize', () => {
-        if (!(currentSession?.role === 'admin' && appState?.activeTab === 'admin')) {
-          const nextMode = detectRealDeviceViewportMode();
-          if (nextMode !== viewportPreviewMode) {
-            viewportPreviewMode = nextMode;
-            if (!isUserCurrentlyTyping()) {
-              renderApp();
-            }
-          }
+      startSupabaseLivePolling();
+    });
+
+    window.addEventListener('resize', () => {
+      if (!(currentSession?.role === 'admin' && appState?.activeTab === 'admin')) {
+        const nextMode = detectRealDeviceViewportMode();
+        if (nextMode !== viewportPreviewMode) {
+          viewportPreviewMode = nextMode;
+          renderApp();
         }
-      });
+      }
     });
   </script>
 </body>
