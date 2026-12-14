@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
   <meta name="app-version" content="v1.10.23" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.23)</title>
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.23 - Estable)</title>
   <style>
     /* =====================================================================
        RESET, TIPOGRAFÍA DEL SISTEMA Y ESTILOS BASE SIN DEPENDENCIAS REMOTAS
@@ -359,7 +359,7 @@
 
   <script>
     // =========================================================================
-    // CONSTANTES Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN (v1.10.23)
+    // CONSTANTES Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN (v1.10.23 - ESTABLE)
     // =========================================================================
     const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
     const CLUB_STATE_KEY = 'club_state';
@@ -372,7 +372,7 @@
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión estable v1.10.23 con submenú 4 • Sistema y Pruebas y sincronización protegida.'
+      notes: 'Versión estable v1.10.23 con listado de usuarios primero y permisos después en Gestión de Usuarios.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -4090,7 +4090,7 @@
       const nextTeamId = lm.teamId || appState.activeTeamId || null;
       const nextTournamentId = lm.tournamentId || appState.activeTournamentId || null;
       const freshMatch = createDefaultLiveMatch(nextTeamId, nextTournamentId);
-      freshMatch.receptionFlow = { active: false, receiverId: null, setterId: null, setQuality: null };
+      freshMatch.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
       freshMatch.court = { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
       freshMatch.benchIds = [];
       setCurrentUserLiveMatch(freshMatch);
@@ -4407,7 +4407,7 @@
               </div>
               <div>
                 <h1 class="text-xl font-black tracking-tight text-white">Voley Stats Live</h1>
-                <p class="text-xs text-slate-400 font-medium">Planilla táctica y estadística en vivo • ${esc(APP_VERSION)}</p>
+                <p class="text-xs text-slate-400 font-medium">Planilla táctica y estadística en vivo • ${esc(APP_VERSION)} (Estable)</p>
               </div>
             </div>
 
@@ -4529,7 +4529,7 @@
             </div>
 
             <div class="flex items-center gap-2 text-xs">
-              <span class="text-slate-500 font-semibold hidden sm:inline">${esc(APP_VERSION)} (Base ${esc(RELEASE_BASELINE.version)})</span>
+              <span class="text-slate-500 font-semibold hidden sm:inline">${esc(APP_VERSION)} Estable • Base ${esc(RELEASE_BASELINE.version)}</span>
               <button type="button" onclick="logoutUser()"
                 class="rounded-xl bg-rose-950/70 hover:bg-rose-950/90 border border-rose-500/30 text-rose-200 font-bold px-3 py-1.5">
                 Salir
@@ -5213,31 +5213,31 @@
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
                     <div class="text-[10px] uppercase text-slate-400 font-bold">Aces</div>
-                    <div class="text-xl font-black text-white mt-1">${esc(st.ace || 0)}</div>
+                    <div class="text-xl font-black text-sky-300 mt-1">${esc(st.ace)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
-                    <div class="text-[10px] uppercase text-slate-400 font-bold">Ataque Pt</div>
-                    <div class="text-xl font-black text-white mt-1">${esc(st.atkKill || 0)}</div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">Ataque</div>
+                    <div class="text-xl font-black text-white mt-1">${esc(st.atkKill)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
-                    <div class="text-[10px] uppercase text-slate-400 font-bold">Bloqueo Pt</div>
-                    <div class="text-xl font-black text-white mt-1">${esc(st.blkPoint || 0)}</div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">Bloqueo</div>
+                    <div class="text-xl font-black text-amber-300 mt-1">${esc(st.blkPoint)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
                     <div class="text-[10px] uppercase text-slate-400 font-bold">Rec PP</div>
-                    <div class="text-xl font-black text-sky-300 mt-1">${esc(st.recPP || 0)}</div>
+                    <div class="text-xl font-black text-emerald-300 mt-1">${esc(st.recPP)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
-                    <div class="text-[10px] uppercase text-slate-400 font-bold">Asistencias</div>
-                    <div class="text-xl font-black text-white mt-1">${esc(st.assist || 0)}</div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">Asist.</div>
+                    <div class="text-xl font-black text-sky-300 mt-1">${esc(st.assist)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
                     <div class="text-[10px] uppercase text-slate-400 font-bold">Errores</div>
                     <div class="text-xl font-black text-rose-400 mt-1">${esc(met.totalErrors)}</div>
                   </div>
                   <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 text-center">
-                    <div class="text-[10px] uppercase text-slate-400 font-bold">Índice</div>
-                    <div class="text-xl font-black text-amber-300 mt-1">${esc(met.rating)}</div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">Rating</div>
+                    <div class="text-xl font-black text-white mt-1">${esc(met.rating)}</div>
                   </div>
                 </div>
               </div>
@@ -5249,42 +5249,68 @@
           const duplicatePlayerIds = new Set(
             duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
           );
-          const ignoredPairsCount = (appState.ignoredDuplicatePairs || []).length;
+
           const filteredPlayers = getFilteredDbPlayers(duplicatePlayerIds);
 
           submenuBody = `
-            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-              ${subHeader('3 • DB de Jugadores (Visibilidad Global y Permisos por Equipo)')}
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-6">
+              ${subHeader('3 • Base de Datos de Jugadores')}
+
+              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <input id="db-search" type="text" value="${esc(dbSearchQuery)}" placeholder="Buscar por nombre o dorsal..."
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  oninput="handleDbSearchInput(this.value);"
+                  class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                <select onchange="dbFilterPosition=this.value; renderApp();"
+                  class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${dbFilterPosition === 'ALL' ? 'selected' : ''}>Todos los puestos</option>
+                  ${POSITIONS.map((pos) => `<option value="${pos}" ${dbFilterPosition === pos ? 'selected' : ''}>${pos}</option>`).join('')}
+                </select>
+                <select onchange="dbFilterTeam=this.value; renderApp();"
+                  class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${dbFilterTeam === 'ALL' ? 'selected' : ''}>Todos los equipos</option>
+                  ${allTeams.map((t) => `<option value="${esc(t.id)}" ${dbFilterTeam === t.id ? 'selected' : ''}>${esc(formatTeamLabel(t))}</option>`).join('')}
+                </select>
+                <select onchange="dbFilterSeason=this.value; renderApp();"
+                  class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${dbFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                  ${allSeasons.map((yr) => `<option value="${esc(yr)}" ${dbFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`).join('')}
+                </select>
+                <button type="button" onclick="dbShowDuplicatesOnly = !dbShowDuplicatesOnly; renderApp();"
+                  class="rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                    dbShowDuplicatesOnly
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-400/40'
+                  }">
+                  ${dbShowDuplicatesOnly ? `✓ Mostrando Duplicados (${duplicatePlayerIds.size})` : `⚠️ Duplicados (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'})`}
+                </button>
+              </div>
 
               ${
                 duplicateGroups.length
                   ? `
-                  <div class="rounded-2xl bg-amber-950/35 border border-amber-400/40 p-4 space-y-3">
+                  <div class="rounded-2xl bg-amber-950/20 border border-amber-400/35 p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div class="text-xs font-black uppercase tracking-wider text-amber-300">
-                          ⚠️ Control de Duplicados o Similares (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'} detectado${duplicateGroups.length === 1 ? '' : 's'})
-                        </div>
-                        <div class="text-xs text-slate-300">
-                          Podés fusionar fichas de jugadores que gestiones o presionar <strong>Omitir</strong> si son personas distintas.
-                        </div>
+                        <h4 class="text-xs font-black uppercase tracking-wider text-amber-300">
+                          ⚠️ Posibles Jugadores Duplicados Detectados (${duplicateGroups.length} grupo${duplicateGroups.length === 1 ? '' : 's'})
+                        </h4>
+                        <p class="text-[11px] text-slate-300">
+                          Unificá fichas repetidas sin perder equipos ni estadísticas, u omití la coincidencia si se trata de jugadores distintos.
+                        </p>
                       </div>
-                      <div class="flex flex-wrap items-center gap-2">
+                      <div class="flex items-center gap-2">
                         ${
-                          ignoredPairsCount > 0
+                          (appState.ignoredDuplicatePairs || []).length
                             ? `<button type="button" onclick="resetIgnoredDuplicates()"
-                                class="rounded-xl px-3 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300">
-                                Restablecer omitidos (${ignoredPairsCount})
+                                class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                                Restaurar omitidos (${appState.ignoredDuplicatePairs.length})
                               </button>`
                             : ''
                         }
-                        <button type="button" onclick="dbShowDuplicatesOnly=!dbShowDuplicatesOnly; renderApp();"
-                          class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
-                            dbShowDuplicatesOnly
-                              ? 'bg-amber-400 text-slate-950 border-amber-300'
-                              : 'bg-slate-950 text-amber-200 border-amber-400/40 hover:bg-slate-900'
-                          }">
-                          ${dbShowDuplicatesOnly ? 'Ver todos los jugadores' : 'Filtrar solo duplicados'}
+                        <button type="button" onclick="dbShowDuplicatesOnly = !dbShowDuplicatesOnly; renderApp();"
+                          class="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
+                          ${dbShowDuplicatesOnly ? 'Ver Todos los Jugadores' : 'Filtrar Solo Duplicados'}
                         </button>
                       </div>
                     </div>
@@ -5292,61 +5318,48 @@
                     <div class="space-y-2.5">
                       ${duplicateGroups
                         .map((grp) => {
-                          const primary = grp.players[0];
+                          const [first, second] = grp.players;
                           const canManageGroup = grp.players.every((item) => canManagePlayer(item));
-                          const groupIdsJson = esc(JSON.stringify(grp.players.map((x) => x.id)));
                           return `
-                            <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2 text-xs">
-                              <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="font-bold text-amber-200">${esc(grp.reason)}</span>
-                                <div class="flex flex-wrap items-center gap-2">
-                                  <span class="text-[11px] text-slate-400">Ficha principal sugerida: <strong class="text-white">#${esc(primary.number || '-')} ${esc(primary.name)}</strong></span>
-                                  ${
-                                    canManageGroup
-                                      ? `<button type="button" onclick='ignoreDuplicateGroup(${groupIdsJson})'
-                                          class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
-                                          Omitir grupo (son distintos)
-                                        </button>`
-                                      : `<span class="text-[11px] text-slate-500">Lector</span>`
-                                  }
+                            <div class="rounded-xl bg-slate-950/90 border border-amber-400/25 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                              <div class="space-y-1">
+                                <div class="text-[11px] font-bold text-amber-300">${esc(grp.reason)}</div>
+                                <div class="flex flex-wrap gap-2">
+                                  ${grp.players
+                                    .map((pl) => {
+                                      const tNames = (pl.teamIds || [])
+                                        .map((tid) => getTeamById(tid))
+                                        .filter(Boolean)
+                                        .map((t) => formatTeamLabel(t))
+                                        .join(', ');
+                                      return `
+                                        <span class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-xs text-white">
+                                          <strong class="text-emerald-400">#${esc(pl.number || '-')}</strong> ${esc(pl.name)}
+                                          <span class="text-slate-400 text-[11px]">(${esc(pl.position || 'PUNTA')}${pl.birthDate ? ` • Nac: ${esc(pl.birthDate)}` : ''})</span>
+                                          ${tNames ? `<span class="block text-[10px] text-sky-300">Equipos: ${esc(tNames)}</span>` : ''}
+                                        </span>
+                                      `;
+                                    })
+                                    .join('')}
                                 </div>
                               </div>
-                              <div class="space-y-1.5">
-                                ${grp.players
-                                  .map((item, idx) => {
-                                    const itemTeams = (item.teamIds || [])
-                                      .map((tid) => getTeamById(tid))
-                                      .filter(Boolean)
-                                      .map((t) => formatTeamLabel(t))
-                                      .join(', ');
-                                    const canMergeItem = canManagePlayer(primary) && canManagePlayer(item);
-                                    return `
-                                      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-3 py-1.5">
-                                        <div>
-                                          <span class="font-extrabold text-white">#${esc(item.number || '-')} ${esc(item.name)}</span>
-                                          <span class="text-slate-400 ml-1.5">(${esc(item.position || 'PUNTA')} • Nac: ${esc(item.birthDate || '—')})</span>
-                                          <span class="text-sky-300 ml-2">[${esc(itemTeams || 'Sin equipo')}]</span>
-                                        </div>
-                                        ${
-                                          idx === 0
-                                            ? `<span class="rounded-full bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 text-[10px] font-extrabold">Ficha Base</span>`
-                                            : canMergeItem
-                                            ? `<div class="flex flex-wrap items-center gap-1.5">
-                                                <button type="button" onclick="ignoreDuplicatePair('${esc(primary.id)}', '${esc(item.id)}')"
-                                                  class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
-                                                  Omitir
-                                                </button>
-                                                <button type="button" onclick="mergeDuplicatePlayers('${esc(primary.id)}', '${esc(item.id)}')"
-                                                  class="rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 text-[11px]">
-                                                  🔗 Fusionar en #${esc(primary.number || '-')} ${esc(primary.name)}
-                                                </button>
-                                              </div>`
-                                            : `<span class="text-[11px] text-slate-500">Solo lectura</span>`
-                                        }
-                                      </div>
-                                    `;
-                                  })
-                                  .join('')}
+                              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                ${
+                                  canManageGroup && first && second
+                                    ? `<button type="button" onclick="mergeDuplicatePlayers('${esc(first.id)}', '${esc(second.id)}')"
+                                        class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-[11px]">
+                                        🔀 Fusionar en "${esc(first.name)}"
+                                      </button>
+                                      <button type="button" onclick="mergeDuplicatePlayers('${esc(second.id)}', '${esc(first.id)}')"
+                                        class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-[11px]">
+                                        🔀 Fusionar en "${esc(second.name)}"
+                                      </button>
+                                      <button type="button" onclick="ignoreDuplicateGroup([${grp.players.map((pl) => `'${esc(pl.id)}'`).join(',')}])"
+                                        class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold px-3 py-1.5 text-[11px]">
+                                        🙈 Omitir (No duplicado)
+                                      </button>`
+                                    : `<span class="text-[11px] text-slate-400">Modo Lector: sin permiso de Gestor para fusionar</span>`
+                                }
                               </div>
                             </div>
                           `;
@@ -5355,78 +5368,19 @@
                     </div>
                   </div>
                 `
-                  : `
-                  <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/25 px-4 py-2.5 text-xs text-emerald-300 flex flex-wrap items-center justify-between gap-2">
-                    <span>✅ Sin jugadores duplicados o similares detectados en la DB general.</span>
-                    ${
-                      ignoredPairsCount > 0
-                        ? `<button type="button" onclick="resetIgnoredDuplicates()"
-                            class="rounded-lg px-2.5 py-1 text-[11px] font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300">
-                            Restablecer omitidos (${ignoredPairsCount})
-                          </button>`
-                        : ''
-                    }
-                  </div>
-                `
+                  : ''
               }
-
-              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Posición</label>
-                  <select onchange="dbFilterPosition=this.value; renderApp();"
-                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                    <option value="ALL" ${dbFilterPosition === 'ALL' ? 'selected' : ''}>Todas las posiciones</option>
-                    ${POSITIONS.map((pos) => `<option value="${pos}" ${dbFilterPosition === pos ? 'selected' : ''}>${pos}</option>`).join('')}
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Equipo</label>
-                  <select onchange="dbFilterTeam=this.value; renderApp();"
-                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                    <option value="ALL" ${dbFilterTeam === 'ALL' ? 'selected' : ''}>Todos los equipos</option>
-                    ${allTeams
-                      .map(
-                        (tm) =>
-                          `<option value="${esc(tm.id)}" ${dbFilterTeam === tm.id ? 'selected' : ''}>${esc(formatTeamLabel(tm))}</option>`
-                      )
-                      .join('')}
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Filtrar por Temporada</label>
-                  <select onchange="dbFilterSeason=this.value; renderApp();"
-                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                    <option value="ALL" ${dbFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
-                    ${allSeasons
-                      .map(
-                        (yr) =>
-                          `<option value="${esc(yr)}" ${dbFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`
-                      )
-                      .join('')}
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar Jugador</label>
-                  <input id="db-search-input" type="text" value="${esc(dbSearchQuery)}" oninput="handleDbSearchInput(this.value)"
-                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                    placeholder="Nombre o dorsal..."
-                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
-                </div>
-              </div>
 
               <div class="overflow-x-auto">
                 <table class="text-left border-collapse text-xs">
                   <thead>
                     <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                      <th class="py-2.5 px-3">#</th>
+                      <th class="py-2.5 px-3">Dorsal</th>
                       <th class="py-2.5 px-3">Jugador</th>
-                      <th class="py-2.5 px-3">Posición</th>
-                      <th class="py-2.5 px-3">Fecha Nac.</th>
-                      <th class="py-2.5 px-3">Equipos / Permisos</th>
-                      <th class="py-2.5 px-3 text-right">Perfil</th>
+                      <th class="py-2.5 px-3">Puesto</th>
+                      <th class="py-2.5 px-3">Nacimiento</th>
+                      <th class="py-2.5 px-3">Equipos</th>
+                      <th class="py-2.5 px-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody id="db-players-tbody" class="divide-y divide-slate-800/70">
@@ -5438,132 +5392,140 @@
           `;
         }
       } else if (activeEquiposSubmenu === 'pase') {
-        const teams = getVisibleTeams();
-        const passSource = getTeamById(appState.activeTeamId) || teams[0] || null;
-        const canManageSource = passSource ? canManageTeam(passSource.id) : false;
-        const targetYear = (Number(passSource?.season) || new Date().getFullYear()) + 1;
-        const sourcePlayers = passSource ? getTeamPlayers(passSource.id) : [];
-        const originCatIdx = CATEGORIES.indexOf(passSource?.category || 'Sub-14');
-        const defaultPassCategories = originCatIdx >= 0
-          ? CATEGORIES.slice(Math.min(originCatIdx + 1, CATEGORIES.length - 1))
-          : CATEGORIES;
+        const editableTeams = (appState.teams || []).filter((t) => canManageTeam(t.id));
+        const selectedSourceId =
+          appState.preMatch?.teamId && editableTeams.some((t) => t.id === appState.preMatch.teamId)
+            ? appState.preMatch.teamId
+            : editableTeams[0]?.id || '';
+        const sourceTeam = getTeamById(selectedSourceId);
+        const targetYear = (Number(sourceTeam?.season) || new Date().getFullYear()) + 1;
+        const sourcePlayers = sourceTeam ? getTeamPlayers(sourceTeam.id) : [];
 
         submenuBody = `
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-            ${subHeader('4 • Pase de temporada')}
-            <form onsubmit="executeSeasonPass(event)" class="space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel Origen</label>
-                  <select id="pass-source-team" onchange="appState.activeTeamId=this.value; renderApp();"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                    ${teams
-                      .map(
-                        (tm) =>
-                          `<option value="${esc(tm.id)}" ${passSource?.id === tm.id ? 'selected' : ''}>${esc(formatTeamLabel(tm))} ${canManageTeam(tm.id) ? '(Gestor)' : '(Lector)'}</option>`
-                      )
-                      .join('')}
-                  </select>
-                </div>
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-6">
+            ${subHeader('4 • Pase de Temporada')}
+            <p class="text-xs text-slate-300">
+              Promové jugadores de temporada en los equipos donde tenés permiso de <strong>Gestor de contenido</strong> conservando su historial y estadísticas.
+            </p>
 
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Año Destino</label>
-                  <input id="pass-target-year" type="number" value="${esc(targetYear)}" ${canManageSource ? '' : 'disabled'}
-                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
-                </div>
+            ${
+              editableTeams.length
+                ? `
+                <form onsubmit="executeSeasonPass(event)" class="space-y-5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel Origen (Gestor)</label>
+                      <select id="pass-source-team" onchange="appState.preMatch.teamId=this.value; renderApp();"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                        ${editableTeams.map((t) => `<option value="${esc(t.id)}" ${t.id === selectedSourceId ? 'selected' : ''}>${esc(formatTeamLabel(t))}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Temporada Destino</label>
+                      <input id="pass-target-year" type="number" value="${targetYear}"
+                        onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría Destino Base</label>
+                      <select id="pass-default-category" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                        ${CATEGORIES.map((cat) => `<option value="${cat}" ${cat === 'Sub-15' ? 'selected' : ''}>${cat}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre Plantel Destino (opcional)</label>
+                      <input id="pass-custom-name" type="text" placeholder="${esc(sourceTeam?.name || '')}"
+                        onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                    </div>
+                  </div>
 
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría por Defecto</label>
-                  <select id="pass-default-category" ${canManageSource ? '' : 'disabled'}
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                    ${defaultPassCategories.map((cat) => `<option value="${cat}">${cat}</option>`).join('')}
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre Destino (Opcional)</label>
-                  <input id="pass-custom-name" type="text" placeholder="Vacío = mismo nombre del plantel" ${canManageSource ? '' : 'disabled'}
-                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
-                </div>
-              </div>
-
-              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-2.5">
-                <div class="text-xs font-extrabold text-sky-300">Sugerencia por jugador (según fecha de nacimiento y tira)</div>
-                ${
-                  sourcePlayers.length
-                    ? sourcePlayers
-                        .map((p) => {
-                          const sug = suggestCategoryForPlayer(p, passSource, targetYear);
-                          return `
-                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2 text-xs">
-                              <div>
-                                <span class="font-bold text-white">#${esc(p.number || '-')} ${esc(p.name)}</span>
-                                <span class="text-slate-400 ml-2">Nac: ${esc(p.birthDate || '—')}</span>
-                                <span class="ml-2 rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[11px] font-bold">
-                                  Sugerido: ${esc(sug.suggestedCat)} (${esc(sug.originLine)})
-                                </span>
-                              </div>
-                              <select id="pass-decision-${esc(p.id)}" ${canManageSource ? '' : 'disabled'}
-                                class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white">
-                                <option value="SUGGESTED">Pasar a sugerido (${esc(sug.suggestedCat)} • ${esc(sug.originLine)})</option>
-                                ${sug.allowedCategories
-                                  .map((cat) =>
-                                    sug.clubLines
-                                      .map(
-                                        (ln) =>
-                                          `<option value="${esc(cat)}::${esc(ln)}">Pasar a ${esc(cat)} (${esc(ln)})</option>`
-                                      )
-                                      .join('')
-                                  )
-                                  .join('')}
-                                <option value="LEAVE_CLUB">❌ Dejar el club (baja del plantel)</option>
-                              </select>
-                            </div>
-                          `;
-                        })
-                        .join('')
-                    : `<div class="text-xs text-slate-400">Seleccioná un plantel origen con jugadores cargados.</div>`
-                }
-              </div>
-
-              ${
-                canManageSource
-                  ? `<button type="submit"
-                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs">
-                      🔄 Ejecutar Pase de Temporada ${esc(targetYear)}
-                    </button>`
-                  : `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-3 text-xs text-slate-400">
-                      <span>👁️ Modo Lector: no tenés permiso de Gestor de contenido para ejecutar el pase de este plantel.</span>
+                  <div class="space-y-2">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                      Integrantes a Evaluar (${sourcePlayers.length})
+                    </div>
+                    <div class="space-y-2">
                       ${
-                        passSource
-                          ? `<button type="button" onclick="requestManagerPermissionForTeam('${esc(passSource.id)}')"
-                              class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                              ✉️ Solicitar permiso de Gestor
-                            </button>`
-                          : ''
+                        sourcePlayers.length
+                          ? sourcePlayers
+                              .map((pl) => {
+                                const sug = suggestCategoryForPlayer(pl, sourceTeam, targetYear);
+                                return `
+                                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
+                                    <div>
+                                      <span class="font-bold text-white">#${esc(pl.number || '-')} ${esc(pl.name)}</span>
+                                      <span class="text-slate-400 ml-2">(${esc(pl.position)}${pl.birthDate ? ` • Nac: ${esc(pl.birthDate)}` : ''})</span>
+                                      <span class="ml-2 rounded-full bg-sky-500/15 text-sky-300 px-2 py-0.5 text-[10px] font-bold">
+                                        Sugerido: ${esc(sug.suggestedCat)} • Tira ${esc(sug.originLine)}
+                                      </span>
+                                    </div>
+                                    <select id="pass-decision-${esc(pl.id)}" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+                                      <option value="SUGGESTED">Promover sugerido (${esc(sug.suggestedCat)} • Tira ${esc(sug.originLine)})</option>
+                                      ${sug.allowedCategories
+                                        .flatMap((cat) =>
+                                          sug.clubLines.map(
+                                            (ln) => `<option value="${esc(cat)}::${esc(ln)}">Promover a ${esc(cat)} • Tira ${esc(ln)}</option>`
+                                          )
+                                        )
+                                        .join('')}
+                                      <option value="LEAVE_CLUB">No continúa en ${targetYear} (conservar historial)</option>
+                                    </select>
+                                  </div>
+                                `;
+                              })
+                              .join('')
+                          : `<div class="text-xs text-slate-400 py-3">Este plantel no tiene jugadores cargados.</div>`
                       }
-                    </div>`
-              }
-            </form>
-          </div>
-        `;
-      } else {
-        submenuBody = `
-          <div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center space-y-2">
-            <div class="text-base font-extrabold text-white">Seleccioná un submenú de Equipos</div>
-            <p class="text-xs text-slate-400">Presioná <strong>1 • Tu Club</strong>, <strong>2 • Planteles</strong>, <strong>3 • DB de Jugadores</strong> o <strong>4 • Pase de temporada</strong> para desplegarlo.</p>
+                    </div>
+                  </div>
+
+                  <button type="submit"
+                    class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg">
+                    🚀 Ejecutar Pase de Temporada ${targetYear}
+                  </button>
+                </form>
+              `
+                : `<div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 text-xs text-slate-300">
+                    👁️ No tenés equipos con permiso de <strong>Gestor de contenido</strong> para ejecutar un pase de temporada.
+                  </div>`
+            }
           </div>
         `;
       }
 
+      const menuCards = [
+        {
+          id: 'club',
+          icon: '🏛️',
+          title: '1 • Tu Club',
+          desc: isAdmin ? 'ABM de tiras y torneos del club' : 'Tiras y torneos del club (modo lector)'
+        },
+        {
+          id: 'planteles',
+          icon: '👥',
+          title: '2 • Planteles',
+          desc: 'Todos los equipos (lector) y edición en los que sos gestor'
+        },
+        {
+          id: 'jugadores',
+          icon: '🪪',
+          title: '3 • Base de Datos de Jugadores',
+          desc: 'Directorio general, duplicados, filtros y perfiles'
+        },
+        {
+          id: 'pase',
+          icon: '🔄',
+          title: '4 • Pase de Temporada',
+          desc: 'Promoción anual de categorías conservando historial'
+        }
+      ];
+
       return `
-        <section class="container-main px-4 py-6 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+        <section class="container-main px-4 py-6 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">🏐 Equipos</h2>
-              <p class="text-xs text-slate-400">Submenús desplegables de gestión del club, planteles, base de jugadores y pase de temporada.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Equipos y Estructura del Club</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Seleccioná un submódulo para trabajar.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -5571,46 +5533,24 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <button type="button" onclick="openEquiposSubmenu('club')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeEquiposSubmenu === 'club'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">1 • Tu Club</div>
-              <div class="text-xs text-slate-400 mt-0.5">ABM de tiras y torneos</div>
-            </button>
-
-            <button type="button" onclick="openEquiposSubmenu('planteles')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeEquiposSubmenu === 'planteles'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">2 • Planteles</div>
-              <div class="text-xs text-slate-400 mt-0.5">ABM de equipos, filtros e integrantes</div>
-            </button>
-
-            <button type="button" onclick="openEquiposSubmenu('jugadores')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeEquiposSubmenu === 'jugadores'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">3 • DB de Jugadores</div>
-              <div class="text-xs text-slate-400 mt-0.5">Filtros y perfil con estadísticas</div>
-            </button>
-
-            <button type="button" onclick="openEquiposSubmenu('pase')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeEquiposSubmenu === 'pase'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">4 • Pase de temporada</div>
-              <div class="text-xs text-slate-400 mt-0.5">Promoción por edad/tira o dejar el club</div>
-            </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${menuCards
+              .map((card) => {
+                const active = activeEquiposSubmenu === card.id;
+                return `
+                  <button type="button" onclick="openEquiposSubmenu('${card.id}')"
+                    class="text-left rounded-3xl border p-5 transition ${
+                      active
+                        ? 'bg-emerald-950/30 border-emerald-400 shadow-lg'
+                        : 'bg-slate-900/85 hover:bg-slate-900 border-slate-800 hover:border-slate-700'
+                    }">
+                    <div class="text-2xl mb-3">${card.icon}</div>
+                    <div class="text-base font-black text-white">${esc(card.title)}</div>
+                    <div class="text-xs text-slate-400 mt-1">${esc(card.desc)}</div>
+                  </button>
+                `;
+              })
+              .join('')}
           </div>
 
           ${submenuBody}
@@ -5619,31 +5559,45 @@
     }
 
     function renderPrepartidoTab() {
-      const teams = getVisibleTeams();
+      const pm = appState.preMatch || {};
+      const allTeams = getVisibleTeams();
+      const selectedTeamId = pm.teamId || appState.activeTeamId || allTeams[0]?.id || '';
+      const selectedTeam = getTeamById(selectedTeamId);
+      const canManageSelectedTeam = selectedTeam ? canManageTeam(selectedTeam.id) : false;
+      const hasPendingMgrReq = selectedTeam
+        ? (appState.managerPermissionRequests || []).some(
+            (r) =>
+              r.status === 'pending' &&
+              r.teamId === selectedTeam.id &&
+              String(r.username || '').toLowerCase() === String(currentSession?.username || '').toLowerCase()
+          )
+        : false;
       const tournaments = appState.tournaments || [];
-      const pm = appState.preMatch;
-      const hasValidSelectedTeam = Boolean(pm.teamId && teams.some((t) => t.id === pm.teamId));
-      if (!hasValidSelectedTeam && teams[0]) {
-        pm.teamId = teams[0].id;
-        pm.rosterIds = getTeamPlayers(teams[0].id).map((p) => p.id);
-      }
-      const selectedTeam = getTeamById(pm.teamId) || teams[0] || null;
-      const teamPlayers = selectedTeam ? getTeamPlayers(selectedTeam.id) : [];
+      const selectedTournamentId = pm.tournamentId || appState.activeTournamentId || tournaments[0]?.id || '';
+      const teamPlayers = getTeamPlayers(selectedTeamId);
+      const rosterIds = Array.isArray(pm.rosterIds) && pm.rosterIds.length
+        ? pm.rosterIds
+        : teamPlayers.map((p) => p.id);
 
-      const renderPlayerOptions = (selectedId) =>
-        teamPlayers
-          .map((p) => {
-            const pNum = getPlayerNumberForTeam(p, selectedTeam?.id) || '-';
-            return `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>#${esc(pNum)} ${esc(p.name)} (${esc(formatPlayerPositions(p))})</option>`;
-          })
-          .join('');
+      const court = pm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      const playerOptionHtml = (selectedId, allowEmpty = true) => {
+        const opts = [];
+        if (allowEmpty) opts.push(`<option value="">-- Sin asignar --</option>`);
+        teamPlayers.forEach((p) => {
+          const tNum = getPlayerNumberForTeam(p, selectedTeamId);
+          opts.push(
+            `<option value="${esc(p.id)}" ${p.id === selectedId ? 'selected' : ''}>#${esc(tNum || '-')} ${esc(p.name)} (${esc(p.position)})</option>`
+          );
+        });
+        return opts.join('');
+      };
 
       return `
         <section class="container-main px-4 py-6 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">📋 Prepartido</h2>
-              <p class="text-xs text-slate-400">Configurá torneo, rival, formato, rotación inicial Z1–Z6 y líberos.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Prepartido</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Configurá plantel, rival, formato, rotación inicial Z1–Z6 y líberos.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -5652,50 +5606,98 @@
           </div>
 
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${
+              selectedTeam && !canManageSelectedTeam
+                ? `<div class="rounded-2xl bg-amber-950/30 border border-amber-400/40 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="text-amber-200">
+                      👁️ <strong>Modo Lector en ${esc(formatTeamLabel(selectedTeam))}:</strong> podés consultar o iniciar una planilla de lectura, pero para editar el plantel necesitás permiso de <strong>Gestor de contenido</strong>.
+                    </div>
+                    ${
+                      hasPendingMgrReq
+                        ? `<span class="rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 px-3 py-1 font-bold">⏳ Permiso solicitado</span>`
+                        : `<button type="button" onclick="requestManagerPermissionForTeam('${esc(selectedTeam.id)}')"
+                            class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                            ✉️ Solicitar ser Gestor de este equipo
+                          </button>`
+                    }
+                  </div>`
+                : ''
+            }
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel Propio</label>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel</label>
                 <select id="pre-team-select" onchange="syncPreMatchTeamRoster(this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  ${teams.map((tm) => `<option value="${esc(tm.id)}" ${selectedTeam?.id === tm.id ? 'selected' : ''}>${esc(formatTeamLabel(tm))}</option>`).join('')}
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-xs text-white font-bold">
+                  ${allTeams.map((t) => `<option value="${esc(t.id)}" ${t.id === selectedTeamId ? 'selected' : ''}>${esc(formatTeamLabel(t))} (${canManageTeam(t.id) ? 'Gestor' : 'Lector'})</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Torneo</label>
-                <select id="pre-tournament-select" onchange="appState.preMatch.tournamentId=this.value; appState.activeTournamentId=this.value; persistAll(true); renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  ${tournaments.map((tr) => `<option value="${esc(tr.id)}" ${(pm.tournamentId || appState.activeTournamentId) === tr.id ? 'selected' : ''}>${esc(formatTournamentLabel(tr))}</option>`).join('')}
+                <select id="pre-tournament-select" onchange="updatePreMatchField('tournamentId', this.value)"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-xs text-white font-bold">
+                  ${tournaments.map((tr) => `<option value="${esc(tr.id)}" ${tr.id === selectedTournamentId ? 'selected' : ''}>${esc(formatTournamentLabel(tr))}</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Equipo Rival</label>
-                <input id="pre-opponent" type="text" value="${esc(pm.opponentName || '')}" placeholder="Nombre del rival"
+                <input id="pre-opponent" type="text" value="${esc(pm.opponentName || 'Rival')}"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   oninput="updatePreMatchField('opponentName', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-xs text-white font-bold" />
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Formato</label>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Formato del Partido</label>
                 <select id="pre-bestof" onchange="updatePreMatchField('bestOf', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="5" ${(pm.bestOf || 5) === 5 ? 'selected' : ''}>Al mejor de 5 sets (Bo5)</option>
-                  <option value="3" ${pm.bestOf === 3 ? 'selected' : ''}>Al mejor de 3 sets (Bo3)</option>
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-xs text-white font-bold">
+                  <option value="5" ${(pm.bestOf || 5) === 5 ? 'selected' : ''}>Al mejor de 5 sets (Sets 1–4 a 25, 5º a 15)</option>
+                  <option value="3" ${pm.bestOf === 3 ? 'selected' : ''}>Al mejor de 3 sets (Sets 1–2 a 25, 3º a 15)</option>
                 </select>
               </div>
             </div>
 
-            <div class="space-y-3">
-              <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Rotación Inicial en Cancha (Z1–Z6)</h3>
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                Convocatoria (${rosterIds.length} convocados de ${teamPlayers.length})
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${teamPlayers
+                  .map((p) => {
+                    const checked = rosterIds.includes(p.id);
+                    const tNum = getPlayerNumberForTeam(p, selectedTeamId);
+                    return `
+                      <label class="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${
+                        checked
+                          ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                          : 'bg-slate-950 border-slate-800 text-slate-400'
+                      }">
+                        <input type="checkbox" ${checked ? 'checked' : ''}
+                          onchange="
+                            const cur = new Set(appState.preMatch.rosterIds || []);
+                            if (this.checked) cur.add('${esc(p.id)}'); else cur.delete('${esc(p.id)}');
+                            appState.preMatch.rosterIds = Array.from(cur);
+                            persistAll(true);
+                            renderApp();
+                          " />
+                        <span>#${esc(tNum || '-')} ${esc(p.name)}</span>
+                      </label>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-slate-800">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Formación Inicial en Cancha (Z1–Z6)</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']
                   .map(
                     (zone) => `
                     <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
-                      <label class="block text-[11px] font-extrabold text-sky-300 mb-1">${zone} ${zone === 'Z1' ? '(Sacador inicial)' : ''}</label>
+                      <label class="block text-[11px] font-black text-emerald-400 mb-1">${zone} ${zone === 'Z1' ? '(Saque Inicial)' : ''}</label>
                       <select id="pre-${zone.toLowerCase()}" onchange="updatePreMatchField('court', this.value, '${zone}')"
                         class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                        <option value="">-- Sin asignar --</option>
-                        ${renderPlayerOptions(pm.court?.[zone])}
+                        ${playerOptionHtml(court[zone], true)}
                       </select>
                     </div>
                   `
@@ -5705,43 +5707,39 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Líbero de Defensa</label>
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                <label class="block text-[11px] font-extrabold text-amber-300 mb-1">Líbero Defensa</label>
                 <select id="pre-def-libero" onchange="updatePreMatchField('defLiberoId', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${renderPlayerOptions(pm.defLiberoId)}
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  ${playerOptionHtml(pm.defLiberoId, true)}
                 </select>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Líbero de Recepción</label>
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                <label class="block text-[11px] font-extrabold text-amber-300 mb-1">Líbero Recepción</label>
                 <select id="pre-rec-libero" onchange="updatePreMatchField('recLiberoId', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${renderPlayerOptions(pm.recLiberoId)}
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  ${playerOptionHtml(pm.recLiberoId, true)}
                 </select>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Doble Cambio: Armador Suplente</label>
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                <label class="block text-[11px] font-extrabold text-sky-300 mb-1">Doble Cambio • Armador Suplente</label>
                 <select id="pre-sub-setter" onchange="updatePreMatchField('doubleSubSetterId', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${renderPlayerOptions(pm.doubleSubSetterId)}
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  ${playerOptionHtml(pm.doubleSubSetterId, true)}
                 </select>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Doble Cambio: Opuesto Suplente</label>
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3">
+                <label class="block text-[11px] font-extrabold text-sky-300 mb-1">Doble Cambio • Opuesto Suplente</label>
                 <select id="pre-sub-opposite" onchange="updatePreMatchField('doubleSubOppositeId', this.value)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="">-- Ninguno --</option>
-                  ${renderPlayerOptions(pm.doubleSubOppositeId)}
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  ${playerOptionHtml(pm.doubleSubOppositeId, true)}
                 </select>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <div class="flex justify-end pt-2">
               <button type="button" onclick="startLiveMatchFromPrepartido()"
-                class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-sm shadow-lg">
+                class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3.5 text-sm shadow-lg">
                 ⚡ Iniciar Partido en Vivo
               </button>
             </div>
@@ -5750,181 +5748,225 @@
       `;
     }
 
-    function renderLiveTab() {
+    function renderVivoTab() {
       const lm = getCurrentUserLiveMatch(true);
-      const team = getTeamById(lm.teamId) || getTeamById(appState.activeTeamId);
+      const team = getTeamById(lm.teamId);
+      const tournament = getTournamentById(lm.tournamentId);
       const roster = getMatchRoster(lm);
-      const courtIds = Object.values(lm.court || {}).filter(Boolean);
-      const onCourtPlayers = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
-        .map((z) => ({ zone: z, player: getPlayerById(lm.court?.[z]) }))
-        .filter((item) => Boolean(item.player));
-      const benchPlayers = roster.filter((p) => !courtIds.includes(p.id));
+      const court = lm.court || { Z1: null, Z2: null, Z3: null, Z4: null, Z5: null, Z6: null };
+      const hasAnyCourtPlayer = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'].some((z) => Boolean(court[z]));
+      const hasMatchActivity =
+        (Array.isArray(lm.plays) && lm.plays.length > 0) ||
+        Number(lm.score?.team || 0) > 0 ||
+        Number(lm.score?.opp || 0) > 0 ||
+        Number(lm.setsWon?.team || 0) > 0 ||
+        Number(lm.setsWon?.opp || 0) > 0 ||
+        (Array.isArray(lm.setsHistory) && lm.setsHistory.length > 0);
+
+      if (!team && !hasAnyCourtPlayer && !hasMatchActivity) {
+        const isCleanPostFinishReset = matchJustFinishedReset;
+        return `
+          <section class="container-main px-4 py-8">
+            <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-8 text-center max-w-2xl mx-auto space-y-5 shadow-2xl">
+              <div class="text-4xl">${isCleanPostFinishReset ? '✅' : '📋'}</div>
+              <div class="space-y-1.5">
+                <h2 class="text-2xl font-black text-white">
+                  ${isCleanPostFinishReset ? 'Partido Finalizado — Planilla Lista para un Nuevo Encuentro' : 'Sin Partido Activo en Curso'}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400">
+                  ${
+                    isCleanPostFinishReset
+                      ? 'El partido anterior ya fue cerrado. Configurá el próximo encuentro en Prepartido para comenzar.'
+                      : 'Para iniciar un partido en vivo, primero configurá el plantel, la formación Z1–Z6 y los datos del encuentro en Prepartido.'
+                  }
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <button type="button" onclick="matchJustFinishedReset = false; setTab('prepartido');"
+                  class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-sm shadow-lg">
+                  📋 Ir a Prepartido
+                </button>
+                <button type="button" onclick="matchJustFinishedReset = false; goToMainMenu();"
+                  class="rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-5 py-3 text-sm">
+                  🏠 Menú Principal
+                </button>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
       const activePlayer =
         getPlayerById(selectedLivePlayerId) ||
-        onCourtPlayers[0]?.player ||
+        getPlayerById(court.Z1) ||
         roster[0] ||
         null;
+      const activePlayerId = activePlayer?.id || '';
 
-      const isOppServeTurn = Boolean(lm.servingTeam === 'opp' || lm.awaitingOpponentServeReception);
-      const isTeamServeTurn = Boolean(lm.servingTeam === 'team' && lm.awaitingServe);
-      const currentServer =
-        getPlayerById(lm.court?.Z1) ||
-        (isTeamServeTurn ? activePlayer : null);
+      const servingPlayer = getPlayerById(court.Z1);
+      const isTeamServing = lm.servingTeam === 'team';
+      const activeLibero = findActiveLiberoInCourt(lm);
+      const activeDoubleSwap = lm.activeDoubleSub || null;
+      const isDoubleSubActive = Boolean(activeDoubleSwap && Array.isArray(activeDoubleSwap.swaps) && activeDoubleSwap.swaps.length > 0);
+      const doubleSubButtonLabel = isDoubleSubActive
+        ? '↩️ Deshacer Doble Cambio'
+        : '🔄 Doble Cambio';
 
-      const flow = lm.receptionFlow || { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
-      const receiverPlayer = getPlayerById(flow.receiverId);
-      const isSetterTouchedMode = flow.mode === 'SETTER_TOUCHED';
-      const activeSetterInCourt = isSetterTouchedMode
-        ? getPlayerById(flow.setterId) || findAlternativeSetterInCourt(lm, flow.receiverId)
+      const recFlow = lm.receptionFlow || { active: false, mode: 'PERFECT_PP', receiverId: null, setterId: null, setQuality: null };
+      const isReceptionFlowActive = Boolean(recFlow.active);
+      const isSetterTouchedFlow = recFlow.mode === 'SETTER_TOUCHED';
+      const isForcedPMinusFlow = recFlow.mode === 'FORCED_P_MINUS';
+      const flowReceiver = getPlayerById(recFlow.receiverId);
+      const defaultFlowSetter = isSetterTouchedFlow
+        ? findAlternativeSetterInCourt(lm, recFlow.receiverId)
         : findActiveSetterInCourt(lm);
+      const selectedFlowSetterId = recFlow.setterId || defaultFlowSetter?.id || '';
+      const courtPlayersList = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
+        .map((z) => getPlayerById(court[z]))
+        .filter((p) => p && !isLiberoPlayer(p));
+      const allCourtPlayersList = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
+        .map((z) => getPlayerById(court[z]))
+        .filter(Boolean);
+      const setterCandidateList = isSetterTouchedFlow
+        ? allCourtPlayersList.filter((p) => p.id !== recFlow.receiverId)
+        : allCourtPlayersList;
 
-      const attackers = roster.filter((p) => !isLiberoPlayer(p));
-      const setterCandidates = roster.filter((p) => !isLiberoPlayer(p) && p.id !== flow.receiverId);
-      const activeLiberoSwap = lm.activeLiberoRotationSwap || null;
-      const isLiberoSwapActive = Boolean(activeLiberoSwap && activeLiberoSwap.zone && activeLiberoSwap.liberoId);
-      const activeDoubleSub = lm.activeDoubleSub || null;
-      const isDoubleSubActive = Boolean(activeDoubleSub && Array.isArray(activeDoubleSub.swaps) && activeDoubleSub.swaps.length > 0);
       const selectedRotationEntry = getSelectedCourtRotationPlayer(lm);
-      const selectedRotationPlayer = selectedRotationEntry?.player || null;
-      const canUndoPlay = Array.isArray(lm.history) && lm.history.length > 0;
+      const activeRotationSwap = lm.activeLiberoRotationSwap || null;
+      const isLiberoSwapActive = Boolean(activeRotationSwap && activeRotationSwap.zone && activeRotationSwap.liberoId);
+      const liberoSwapButtonLabel = isLiberoSwapActive
+        ? `↩️ Volver #${getPlayerById(activeRotationSwap.outgoingPlayerId)?.number || '-'} ${getPlayerById(activeRotationSwap.outgoingPlayerId)?.name || 'Jugador'} (${activeRotationSwap.zone})`
+        : selectedRotationEntry
+        ? `🛡️ Cambio Líbero Defensa (${selectedRotationEntry.zone}: #${selectedRotationEntry.player.number || '-'} ${selectedRotationEntry.player.name})`
+        : '🛡️ Cambio Líbero Defensa';
 
-      const setsSummaryHtml = (lm.setsHistory || []).length
-        ? `<div class="flex flex-wrap justify-center gap-2 mt-2">
-            ${(lm.setsHistory || [])
-              .map(
-                (s) => `<span class="rounded-full bg-slate-950/90 border border-slate-800 px-3 py-0.5 text-[11px] font-bold text-slate-300">
-                  Set ${esc(s.setNumber)}: ${esc(s.teamScore)} - ${esc(s.oppScore)}
-                </span>`
-              )
-              .join('')}
-          </div>`
-        : '';
+      const renderZoneCard = (zone) => {
+        const pid = court[zone];
+        const p = getPlayerById(pid);
+        const isSelected = Boolean(p && (p.id === activePlayerId || selectedCourtRotationZone === zone));
+        const isServerZone = zone === 'Z1' && isTeamServing;
+        const tNum = p ? getPlayerNumberForTeam(p, lm.teamId) : '';
+        return `
+          <button type="button"
+            onclick="${p ? `selectedLivePlayerId='${esc(p.id)}'; selectedCourtRotationZone='${zone}'; renderApp();` : `selectedCourtRotationZone='${zone}'; renderApp();`}"
+            class="rounded-2xl border p-3 text-left transition ${
+              isServerZone
+                ? 'bg-emerald-950/35 border-emerald-400 shadow-md'
+                : isSelected
+                ? 'bg-sky-950/40 border-sky-400'
+                : 'bg-slate-950/90 border-slate-800 hover:border-slate-700'
+            }">
+            <div class="flex items-center justify-between text-[10px] font-black uppercase">
+              <span class="text-emerald-400">${zone}</span>
+              ${isServerZone ? '<span class="rounded-full bg-emerald-500 text-slate-950 px-2 py-0.5 text-[9px] font-black">SAQUE</span>' : ''}
+            </div>
+            ${
+              p
+                ? `<div class="mt-1.5 font-extrabold text-xs text-white truncate">#${esc(tNum || '-')} ${esc(p.name)}</div>
+                   <div class="text-[10px] text-slate-400">${esc(p.position)}</div>`
+                : `<div class="mt-2 text-[11px] text-slate-600 italic">Vacío</div>`
+            }
+          </button>
+        `;
+      };
 
       const finishMatchModalHtml = pendingFinishMatchModal
         ? `
           <div class="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-            <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-5">
+            <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 space-y-5 shadow-2xl">
               <div class="space-y-1.5">
-                <div class="text-xs font-black uppercase tracking-wider text-emerald-400">Cierre de Partido</div>
-                <h3 class="text-xl font-black text-white">¿Deseás guardar el partido en la Biblioteca?</h3>
+                <div class="text-xs font-black uppercase tracking-wider text-amber-300">Confirmar Finalización</div>
+                <h3 class="text-xl font-black text-white">¿Deseás guardar este partido en la Biblioteca?</h3>
                 <p class="text-xs text-slate-400">
-                  Marcador de sets: <strong class="text-white">${esc(team?.name || 'Equipo')} ${esc(lm.setsWon?.team || 0)} - ${esc(lm.setsWon?.opp || 0)} ${esc(lm.opponentName || 'Rival')}</strong>.
-                  Al finalizar, el módulo En Vivo se reiniciará listo para un nuevo partido.
+                  Encuentro: <strong class="text-white">${esc(formatTeamLabel(team))} vs ${esc(lm.opponentName || 'Rival')}</strong> (${esc(lm.setsWon?.team || 0)} - ${esc(lm.setsWon?.opp || 0)} sets).
                 </p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2.5">
                 <button type="button" onclick="finalizeLiveMatch(true)"
                   class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 px-4 text-xs">
-                  💾 Guardar en Biblioteca
+                  💾 Sí, guardar en Biblioteca
                 </button>
                 <button type="button" onclick="finalizeLiveMatch(false)"
-                  class="flex-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-extrabold py-2.5 px-4 text-xs">
-                  🏁 Finalizar sin guardar
-                </button>
-                <button type="button" onclick="cancelFinishMatchPrompt()"
-                  class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-4 text-xs">
-                  Cancelar
+                  class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold py-2.5 px-4 text-xs">
+                  🗑️ No guardar
                 </button>
               </div>
+              <button type="button" onclick="cancelFinishMatchPrompt()"
+                class="w-full rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2 text-xs">
+                Cancelar y seguir en vivo
+              </button>
             </div>
           </div>
         `
         : '';
 
       return `
+        ${finishMatchModalHtml}
         <section class="container-main px-4 py-6 space-y-6">
-          ${finishMatchModalHtml}
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">⚡ Partido en Vivo</h2>
-              <p class="text-xs text-slate-400">${esc(formatTeamLabel(team))} vs <strong class="text-white">${esc(lm.opponentName || 'Rival')}</strong></p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="undoLastPlay()"
-                ${canUndoPlay ? '' : 'disabled'}
-                class="rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
-                  canUndoPlay
-                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
-                    : 'bg-slate-900/70 border-slate-800 text-slate-500'
-                }">
-                ↩️ Deshacer Jugada
-              </button>
-              <button type="button" onclick="openFinishMatchPrompt()"
-                class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3.5 py-2 text-xs">
-                🏁 Finalizar Partido
-              </button>
-              <button type="button" onclick="goToMainMenu()"
-                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Menú Principal
-              </button>
-            </div>
-          </div>
-
-          <div class="rounded-3xl bg-gradient-to-r-slate-emerald border border-slate-800 p-6">
-            <div class="grid grid-cols-3 items-center text-center gap-4">
+          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 space-y-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
-                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
-                  ${esc(team?.name || 'Equipo')} ${lm.servingTeam === 'team' ? '🏐' : ''}
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                  ${esc(formatTeamLabel(team))} • ${esc(formatTournamentLabel(tournament))} • Set ${esc(lm.currentSet || 1)} (Bo${esc(lm.bestOf || 5)})
                 </div>
-                <div class="text-5xl font-black text-white mt-1">${esc(lm.score?.team ?? 0)}</div>
-                <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-emerald-300">${esc(lm.setsWon?.team ?? 0)}</strong></div>
+                <h2 class="text-xl sm:text-2xl font-black text-white mt-0.5">
+                  ${esc(team?.name || 'Plantel')} vs ${esc(lm.opponentName || 'Rival')}
+                </h2>
               </div>
-
-              <div class="space-y-1">
-                <span class="inline-block rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-black text-emerald-300">
-                  SET ${esc(lm.currentSet || 1)} • ${lm.bestOf === 3 ? 'Bo3' : 'Bo5'}
-                </span>
-                <div class="text-[11px] text-slate-400">
-                  ${
-                    isTeamServeTurn
-                      ? `Saque propio: ${currentServer ? `#${currentServer.number} ${currentServer.name}` : 'Jugador en Z1'}`
-                      : isOppServeTurn
-                      ? `Saque rival (${esc(lm.opponentName || 'Rival')})`
-                      : 'Peloteo activo'
-                  }
-                </div>
-                ${setsSummaryHtml}
-              </div>
-
-              <div>
-                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-300">
-                  ${esc(lm.opponentName || 'Rival')} ${lm.servingTeam === 'opp' ? '🏐' : ''}
-                </div>
-                <div class="text-5xl font-black text-white mt-1">${esc(lm.score?.opp ?? 0)}</div>
-                <div class="text-xs text-slate-400 mt-1">Sets: <strong class="text-rose-300">${esc(lm.setsWon?.opp ?? 0)}</strong></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="undoLastPlay()"
+                  class="rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-extrabold px-3.5 py-2 text-xs">
+                  ↩️ Deshacer
+                </button>
+                <button type="button" onclick="openFinishMatchPrompt()"
+                  class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
+                  🏁 Finalizar Partido
+                </button>
+                <button type="button" onclick="goToMainMenu()"
+                  class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                  🏠 Menú
+                </button>
               </div>
             </div>
 
-            <div class="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2.5">
-              <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('team'); persistAll(); renderApp();"
-                class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-4 py-2 text-xs">
-                +1 Equipo (Manual)
-              </button>
-              <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('opp'); persistAll(); renderApp();"
-                class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-4 py-2 text-xs">
-                +1 Rival (Manual)
-              </button>
-              <button type="button" onclick="manualRotateCourt()"
-                class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold px-4 py-2 text-xs">
-                🔄 Rotar (Horario)
-              </button>
-              <button type="button" onclick="toggleLiberoRotationSwap()"
-                class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
-                  isLiberoSwapActive
-                    ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 shadow-md'
-                    : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/40 text-amber-200'
-                }">
-                ${isLiberoSwapActive ? '↩️ Deshacer Cambio Líbero' : '🔁 Cambio Líbero'}
-              </button>
-              <button type="button" onclick="toggleDoubleSubstitution()"
-                class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
-                  isDoubleSubActive
-                    ? 'bg-violet-400 hover:bg-violet-300 border-violet-300 text-slate-950 shadow-md'
-                    : 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/40 text-violet-200'
-                }">
-                ${isDoubleSubActive ? '↩️ Deshacer Doble Cambio' : '🔄 Doble Cambio'}
-              </button>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center text-center">
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-400 uppercase">${esc(team?.name || 'Nuestro Equipo')}</div>
+                <div class="text-5xl font-black text-emerald-400 my-1">${esc(lm.score?.team ?? 0)}</div>
+                <div class="text-xs font-extrabold text-slate-300">Sets ganados: ${esc(lm.setsWon?.team ?? 0)}</div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  Saque actual: <span class="${isTeamServing ? 'text-emerald-400' : 'text-rose-400'}">${isTeamServing ? esc(team?.name || 'Equipo') : esc(lm.opponentName || 'Rival')}</span>
+                </div>
+                ${
+                  servingPlayer && isTeamServing
+                    ? `<div class="text-xs text-sky-300 font-bold">Sacador en Z1: #${esc(getPlayerNumberForTeam(servingPlayer, lm.teamId) || '-')} ${esc(servingPlayer.name)}</div>`
+                    : ''
+                }
+                ${
+                  activeLibero
+                    ? `<div class="text-[11px] text-amber-300 font-bold">Líbero en cancha: #${esc(getPlayerNumberForTeam(activeLibero, lm.teamId) || '-')} ${esc(activeLibero.name)}</div>`
+                    : ''
+                }
+                <div class="flex justify-center gap-2 pt-1">
+                  <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('team'); persistAll(); renderApp();"
+                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3 py-1.5 text-xs">
+                    +1 Equipo
+                  </button>
+                  <button type="button" onclick="snapshotLiveMatch(); lmAwardManual('opp'); persistAll(); renderApp();"
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold px-3 py-1.5 text-xs">
+                    +1 Rival
+                  </button>
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-400 uppercase">${esc(lm.opponentName || 'Rival')}</div>
+                <div class="text-5xl font-black text-rose-400 my-1">${esc(lm.score?.opp ?? 0)}</div>
+                <div class="text-xs font-extrabold text-slate-300">Sets ganados: ${esc(lm.setsWon?.opp ?? 0)}</div>
+              </div>
             </div>
           </div>
 
@@ -5932,220 +5974,223 @@
             <div class="lg:col-span-2 rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Cancha en Rotación (Z1–Z6)</h3>
-                <span class="text-xs text-slate-400">
-                  Seleccionado para rotación/líbero: <strong class="text-amber-300">${selectedRotationPlayer ? `${selectedRotationEntry.zone} • #${selectedRotationPlayer.number} ${selectedRotationPlayer.name}` : 'Ninguno'}</strong>
-                </span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="manualRotateCourt()"
+                    class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-xs">
+                    ↻ Rotar Horario
+                  </button>
+                  <button type="button" onclick="toggleLiberoRotationSwap()"
+                    class="rounded-xl border font-bold px-3 py-1.5 text-xs ${
+                      isLiberoSwapActive
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/40 text-amber-200'
+                    }">
+                    ${esc(liberoSwapButtonLabel)}
+                  </button>
+                  <button type="button" onclick="toggleDoubleSubstitution()"
+                    class="rounded-xl border font-bold px-3 py-1.5 text-xs ${
+                      isDoubleSubActive
+                        ? 'bg-violet-400 text-slate-950 border-violet-300'
+                        : 'bg-violet-500/15 hover:bg-violet-500/25 border-violet-400/40 text-violet-200'
+                    }">
+                    ${esc(doubleSubButtonLabel)}
+                  </button>
+                </div>
               </div>
 
               <div class="grid grid-cols-3 gap-2.5">
-                ${['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1']
-                  .map((zone) => {
-                    const pid = lm.court?.[zone];
-                    const p = getPlayerById(pid);
-                    const isSelected = selectedRotationEntry?.zone === zone || (p && activePlayer?.id === p.id);
-                    const isServerZone = zone === 'Z1' && lm.servingTeam === 'team';
-                    return `
-                      <button type="button"
-                        onclick="${p ? `selectedLivePlayerId='${esc(p.id)}'; selectedCourtRotationZone='${zone}'; renderApp();` : `selectedCourtRotationZone='${zone}'; renderApp();`}"
-                        class="rounded-2xl p-3 text-left border transition ${
-                          isSelected
-                            ? 'bg-emerald-500/20 border-emerald-400 text-white'
-                            : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-700'
-                        }">
-                        <div class="flex items-center justify-between text-[10px] font-black uppercase">
-                          <span class="text-sky-300">${zone}</span>
-                          ${isServerZone ? '<span class="text-emerald-300">🏐 SAQUE</span>' : ''}
-                        </div>
-                        ${
-                          p
-                            ? `<div class="text-xs font-extrabold text-white mt-1 truncate">#${esc(p.number || '-')} ${esc(p.name)}</div>
-                               <div class="text-[10px] text-slate-400">${esc(formatPlayerPositions(p))}</div>`
-                            : `<div class="text-xs text-slate-600 mt-1 italic">Vacío</div>`
-                        }
-                      </button>
-                    `;
-                  })
-                  .join('')}
+                ${['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'].map((z) => renderZoneCard(z)).join('')}
               </div>
 
-              <div class="pt-3 border-t border-slate-800 space-y-2">
-                <div class="text-[11px] font-bold uppercase text-slate-400">Banca (${benchPlayers.length})</div>
-                <div class="flex flex-wrap gap-2">
-                  ${
-                    benchPlayers.length
-                      ? benchPlayers
-                          .map(
-                            (bp) => `<span class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-300">
-                              #${esc(bp.number || '-')} ${esc(bp.name)} <span class="text-slate-500">(${esc(bp.position)})</span>
-                            </span>`
-                          )
-                          .join('')
-                      : `<span class="text-xs text-slate-500 italic">Sin jugadores en banca</span>`
-                  }
+              <div class="space-y-2 pt-2">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Seleccionar Jugador Activo</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${roster
+                    .map((p) => {
+                      const active = p.id === activePlayerId;
+                      const tNum = getPlayerNumberForTeam(p, lm.teamId);
+                      return `
+                        <button type="button" onclick="selectedLivePlayerId='${esc(p.id)}'; renderApp();"
+                          class="rounded-xl px-3 py-1.5 text-xs font-bold border transition ${
+                            active
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                              : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                          }">
+                          #${esc(tNum || '-')} ${esc(p.name)}
+                        </button>
+                      `;
+                    })
+                    .join('')}
                 </div>
               </div>
             </div>
 
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
-              <h3 class="text-sm font-black uppercase tracking-wider text-sky-300">Registro de Jugada</h3>
-
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Jugador Activo</label>
-                <select onchange="selectedLivePlayerId=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  ${roster
-                    .map(
-                      (p) =>
-                        `<option value="${esc(p.id)}" ${activePlayer?.id === p.id ? 'selected' : ''}>#${esc(p.number || '-')} ${esc(p.name)} (${esc(p.position)})</option>`
-                    )
-                    .join('')}
-                </select>
+                <div class="text-[11px] font-bold uppercase text-slate-400">Jugador Seleccionado</div>
+                <div class="text-base font-black text-white">
+                  ${activePlayer ? `#${esc(getPlayerNumberForTeam(activePlayer, lm.teamId) || '-')} ${esc(activePlayer.name)} (${esc(activePlayer.position)})` : 'Ninguno'}
+                </div>
               </div>
 
-              ${
-                isTeamServeTurn
-                  ? `
-                  <div class="rounded-2xl bg-emerald-950/35 border border-emerald-500/30 p-3.5 space-y-2.5">
-                    <div class="text-xs font-extrabold text-emerald-300">
-                      🏐 Turno de Saque: ${currentServer ? `#${currentServer.number} ${currentServer.name}` : 'Jugador'}
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'ACE')"
-                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2 text-xs">
-                        Ace (+1)
-                      </button>
-                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'POS')"
-                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
-                        Saque +
-                      </button>
-                      <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'ERR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
-                        Error Saque
-                      </button>
-                    </div>
-                  </div>
-                `
-                  : ''
-              }
-
               <div class="space-y-2">
-                <div class="text-[11px] font-extrabold uppercase text-amber-300">Recepción</div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'PP')"
+                <div class="text-[11px] font-extrabold uppercase text-sky-300">Saque</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="recordServeAction('${esc(activePlayerId)}', 'ACE')"
                     class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                    PP
+                    Ace (+1)
                   </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'P+')"
+                  <button type="button" onclick="recordServeAction('${esc(activePlayerId)}', 'POS')"
                     class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
-                    P+
+                    Positivo
                   </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'P-')"
-                    class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-xs">
-                    P-
-                  </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'ERR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                  <button type="button" onclick="recordServeAction('${esc(activePlayerId)}', 'ERR')"
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
                     Error
                   </button>
                 </div>
               </div>
 
-              ${
-                flow.active
-                  ? `
-                  <div class="rounded-2xl bg-sky-950/40 border border-sky-400/40 p-3.5 space-y-2.5">
-                    <div class="text-xs font-extrabold text-sky-200">
-                      ${
-                        isSetterTouchedMode
-                          ? `Toque del armador ${receiverPlayer ? `#${receiverPlayer.number} ${receiverPlayer.name}` : ''} → Armado libre:`
-                          : `Continuidad tras recepción (${esc(flow.setQuality || 'PP')}):`
-                      }
-                    </div>
-                    ${
-                      isSetterTouchedMode
-                        ? `<div>
-                            <label class="block text-[10px] font-bold uppercase text-sky-300 mb-1">Jugador que arma (por defecto Líbero/Jugador en cancha)</label>
-                            <select id="pp-set-error-player" onchange="if (appState?.liveMatch?.receptionFlow) { appState.liveMatch.receptionFlow.setterId = this.value; persistAll(true); }"
-                              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
-                              ${setterCandidates
-                                .map(
-                                  (sc) => `<option value="${esc(sc.id)}" ${activeSetterInCourt?.id === sc.id ? 'selected' : ''}>#${esc(sc.number || '-')} ${esc(sc.name)} (${esc(sc.position)})</option>`
-                                )
-                                .join('')}
-                            </select>
-                          </div>`
-                        : ''
-                    }
-                    <div class="grid grid-cols-2 gap-1.5">
-                      ${attackers
-                        .map(
-                          (atk) => `<button type="button" onclick="resolvePerfectSetAttack('${esc(atk.id)}', 'KILL')"
-                            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-1.5 px-2 text-[11px] truncate">
-                            ⚔️ #${esc(atk.number || '-')} ${esc(atk.name)} (+1)
-                          </button>`
-                        )
-                        .join('')}
-                    </div>
-                    <div class="grid grid-cols-3 gap-1.5 pt-1">
-                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'FREE_BALL')"
-                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-1.5 text-[11px]">
-                        Free Ball
-                      </button>
-                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'SET_ERROR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
-                        Err. Armado
-                      </button>
-                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'UNFORCED_ERROR')"
-                        class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-1.5 text-[11px]">
-                        Err. No Forzado
-                      </button>
-                    </div>
-                    <button type="button" onclick="cancelPerfectReceptionFlow()"
-                      class="w-full rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-1 text-[11px]">
-                      Cerrar continuidad
-                    </button>
-                  </div>
-                `
-                  : ''
-              }
+              <div class="space-y-2">
+                <div class="text-[11px] font-extrabold uppercase text-emerald-300">Recepción</div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayerId)}', 'PP')"
+                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                    PP
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayerId)}', 'P+')"
+                    class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
+                    P+
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayerId)}', 'P-')"
+                    class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-xs">
+                    P-
+                  </button>
+                  <button type="button" onclick="recordReceptionAction('${esc(activePlayerId)}', 'ERR')"
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                    Error
+                  </button>
+                </div>
+              </div>
 
-              <div class="space-y-2 pt-2 border-t border-slate-800">
-                <div class="text-[11px] font-extrabold uppercase text-violet-300">Ataque y Bloqueo Directo</div>
+              <div class="space-y-2">
+                <div class="text-[11px] font-extrabold uppercase text-amber-300">Bloqueo / Defensa</div>
                 <div class="grid grid-cols-2 gap-2">
-                  <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'KILL')"
-                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                    Ataque Punto (+1)
-                  </button>
-                  <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'ERROR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
-                    Error Ataque
-                  </button>
-                  <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id)}', 'POINT')"
-                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
+                  <button type="button" onclick="recordBlockAction('${esc(activePlayerId)}', 'POINT')"
+                    class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
                     Bloqueo Punto (+1)
                   </button>
-                  <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id)}', 'TOUCH')"
+                  <button type="button" onclick="recordBlockAction('${esc(activePlayerId)}', 'TOUCH')"
                     class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 text-xs">
                     Toque / Defensa
                   </button>
                 </div>
               </div>
+
+              ${
+                isReceptionFlowActive
+                  ? `
+                  <div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-3.5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-black text-emerald-300">
+                        ${
+                          isSetterTouchedFlow
+                            ? `🎯 Recepción/Defensa del Armador (${flowReceiver ? `#${getPlayerNumberForTeam(flowReceiver, lm.teamId) || '-'} ${flowReceiver.name}` : 'Armador'}) → Armado por otro jugador`
+                            : isForcedPMinusFlow
+                            ? `⚡ Recepción P- (${flowReceiver ? `#${getPlayerNumberForTeam(flowReceiver, lm.teamId) || '-'} ${flowReceiver.name}` : 'Jugador'}) → Armado forzado`
+                            : `⚡ Recepción ${esc(recFlow.setQuality || 'PP')} → Armado perfecto`
+                        }
+                      </span>
+                      <button type="button" onclick="cancelPerfectReceptionFlow()" class="text-[11px] text-slate-400 hover:text-white">✕</button>
+                    </div>
+
+                    ${
+                      isSetterTouchedFlow
+                        ? `
+                        <div>
+                          <label class="block text-[10px] font-extrabold uppercase text-sky-300 mb-1">
+                            Jugador que realiza el armado (1ª opción: Líbero / otro jugador en cancha)
+                          </label>
+                          <select id="pp-set-error-player"
+                            onchange="const lmRef=getCurrentUserLiveMatch(true); if(lmRef&&lmRef.receptionFlow){lmRef.receptionFlow.setterId=this.value; selectedLivePlayerId=this.value; persistAll(true);}"
+                            class="w-full rounded-xl bg-slate-950 border border-sky-400/40 px-2.5 py-1.5 text-xs text-white font-bold">
+                            ${setterCandidateList
+                              .map(
+                                (sp) =>
+                                  `<option value="${esc(sp.id)}" ${sp.id === selectedFlowSetterId ? 'selected' : ''}>#${esc(getPlayerNumberForTeam(sp, lm.teamId) || '-')} ${esc(sp.name)} (${esc(sp.position)})${isLiberoPlayer(sp) ? ' • Líbero' : ''}</option>`
+                              )
+                              .join('')}
+                          </select>
+                        </div>
+                      `
+                        : ''
+                    }
+
+                    <div class="space-y-1.5">
+                      <div class="text-[10px] font-bold uppercase text-slate-300">Elegí el atacante:</div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${courtPlayersList
+                          .map((atk) => {
+                            const isAtkSel = atk.id === activePlayerId;
+                            return `
+                              <button type="button" onclick="selectedLivePlayerId='${esc(atk.id)}'; renderApp();"
+                                class="rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                                  isAtkSel
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                    : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-slate-500'
+                                }">
+                                #${esc(getPlayerNumberForTeam(atk, lm.teamId) || '-')} ${esc(atk.name)} (${esc(atk.position)})
+                              </button>
+                            `;
+                          })
+                          .join('')}
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayerId)}', 'KILL')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2 text-xs">
+                        Ataque Ganador (+1)
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayerId)}', 'ERROR')"
+                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                        Error de Ataque
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayerId)}', 'FREE_BALL')"
+                        class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
+                        Free Ball
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayerId)}', 'UNFORCED_ERROR')"
+                        class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2 text-xs">
+                        Error No Forzado
+                      </button>
+                      <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayerId)}', 'SET_ERROR')"
+                        class="col-span-2 rounded-xl bg-rose-950/70 hover:bg-rose-950 border border-rose-500/40 text-rose-200 font-bold py-1.5 text-xs">
+                        Error de Armado
+                      </button>
+                    </div>
+                  </div>
+                `
+                  : ''
+              }
             </div>
           </div>
 
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-2.5">
-            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Historial Reciente del Partido</h3>
-            <div class="space-y-1.5 max-h-56 overflow-y-auto">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Registro Jugada a Jugada</h3>
+            <div class="max-h-56 overflow-y-auto space-y-1.5 text-xs">
               ${
                 (lm.plays || []).length
                   ? (lm.plays || [])
                       .map(
-                        (pl) => `<div class="rounded-xl bg-slate-950 border border-slate-800/80 px-3.5 py-2 text-xs text-slate-300">
-                          <span class="text-emerald-400 font-bold mr-2">[Set ${esc(pl.setNumber || 1)}]</span>${esc(pl.text)}
-                        </div>`
+                        (pl) => `
+                        <div class="rounded-xl bg-slate-950 border border-slate-800/80 px-3 py-2 flex items-center justify-between gap-2">
+                          <span class="text-slate-200">${esc(pl.text)}</span>
+                          <span class="text-[10px] font-bold text-slate-500 shrink-0">Set ${esc(pl.setNumber || 1)}</span>
+                        </div>
+                      `
                       )
                       .join('')
-                  : `<div class="text-xs text-slate-500 italic">Todavía no hay jugadas registradas.</div>`
+                  : `<div class="text-slate-500 italic">Todavía no se registraron jugadas.</div>`
               }
             </div>
           </div>
@@ -6153,83 +6198,93 @@
       `;
     }
 
-    function aggregatePlayerStats(matchList = [], includeLive = false) {
+    // =========================================================================
+    // RENDIMIENTO, RANKINGS Y BIBLIOTECA
+    // =========================================================================
+    function aggregatePlayerStats(matchesList = [], includeLive = true) {
       const map = new Map();
       const ensureEntry = (playerId) => {
-        if (!playerId) return null;
         if (!map.has(playerId)) {
-          const p = getPlayerById(playerId) || { id: playerId, name: playerId, number: '', position: '' };
+          const p = getPlayerById(playerId) || { id: playerId, name: 'Jugador', number: '', position: 'PUNTA' };
           map.set(playerId, { player: p, stats: emptyPlayerStats() });
         }
         return map.get(playerId);
       };
 
-      (matchList || []).forEach((m) => {
+      (matchesList || []).forEach((m) => {
         Object.entries(m.statsByPlayer || {}).forEach(([pid, st]) => {
           const entry = ensureEntry(pid);
-          if (entry) addStats(entry.stats, st);
+          addStats(entry.stats, st);
         });
       });
 
       if (includeLive && appState?.liveMatch?.statsByPlayer) {
         Object.entries(appState.liveMatch.statsByPlayer).forEach(([pid, st]) => {
           const entry = ensureEntry(pid);
-          if (entry) addStats(entry.stats, st);
+          addStats(entry.stats, st);
         });
       }
 
-      return Array.from(map.values())
-        .map((item) => ({
-          ...item,
-          metrics: computeMetrics(item.stats)
-        }))
-        .sort((a, b) => b.metrics.rating - a.metrics.rating || b.metrics.totalPoints - a.metrics.totalPoints);
+      return Array.from(map.values()).map((item) => ({
+        ...item,
+        metrics: computeMetrics(item.stats)
+      }));
     }
 
     function renderRendimientoTab() {
-      const rows = aggregatePlayerStats(appState.matches || [], true);
+      const lm = getCurrentUserLiveMatch(true);
+      const rows = aggregatePlayerStats([], true).sort((a, b) => b.metrics.rating - a.metrics.rating);
       const mvp = rows[0] || null;
 
       return `
         <section class="container-main px-4 py-6 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento & MVP</h2>
-              <p class="text-xs text-slate-400">Consolidado de estadísticas y jugador destacado.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Rendimiento & MVP del Partido</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Planilla estadística del encuentro activo y cálculo de MVP.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
-                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold px-3.5 py-2 text-xs">
-                ℹ️ Criterio del MVP
-              </button>
-              <button type="button" onclick="goToMainMenu()"
-                class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Menú Principal
-              </button>
-            </div>
+            <button type="button" onclick="goToMainMenu()"
+              class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
+              🏠 Volver al menú principal
+            </button>
           </div>
 
           ${
-            showMvpScoringHelp
-              ? `<div class="rounded-2xl bg-sky-950/40 border border-sky-400/30 p-4 text-xs text-sky-100">
-                  El <strong>Índice MVP</strong> suma <strong>+2.0</strong> por punto anotado (ace, ataque ganador o bloqueo punto), <strong>+0.5</strong> por recepción perfecta (PP) y <strong>+0.5</strong> por asistencia, y resta <strong>-1.25</strong> por error.
-                </div>`
-              : ''
-          }
-
-          ${
             mvp
-              ? `<div class="rounded-3xl bg-gradient-to-r-amber-slate border border-amber-400/30 p-5 flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <div class="text-xs font-black uppercase tracking-wider text-amber-300">⭐ Jugador Destacado (MVP)</div>
-                    <div class="text-xl font-black text-white mt-1">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
-                    <div class="text-xs text-slate-400">${esc(mvp.player.position || '')} • ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.metrics.totalErrors)} err</div>
+              ? `
+              <div class="rounded-3xl bg-gradient-to-r-slate-emerald border border-emerald-500/30 p-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-black uppercase tracking-wider text-emerald-300">🏆 MVP del Partido</span>
+                    <button type="button" onclick="showMvpScoringHelp = !showMvpScoringHelp; renderApp();"
+                      class="rounded-full bg-slate-900/90 hover:bg-slate-800 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-0.5 text-[11px]">
+                      ${showMvpScoringHelp ? 'Ocultar puntaje' : '¿Cómo se calcula?'}
+                    </button>
                   </div>
-                  <div class="text-right">
-                    <div class="text-3xl font-black text-amber-300">${esc(mvp.metrics.rating)}</div>
-                    <div class="text-[11px] text-slate-400 font-bold">Índice MVP</div>
+                  <div class="text-2xl font-black text-white mt-1">#${esc(getPlayerNumberForTeam(mvp.player, lm?.teamId) || '-')} ${esc(mvp.player.name)}</div>
+                  <div class="text-xs text-slate-300 mt-0.5">
+                    ${esc(mvp.metrics.totalPoints)} pts • ${esc(mvp.stats.ace)} aces • ${esc(mvp.stats.recPP)} Rec PP • ${esc(mvp.metrics.totalErrors)} errores
                   </div>
-                </div>`
+                  ${
+                    showMvpScoringHelp
+                      ? `
+                      <div class="mt-3 rounded-2xl bg-slate-950/90 border border-slate-800 p-3 text-xs text-slate-200 space-y-1">
+                        <div class="font-extrabold text-emerald-300">Criterio de puntaje del Rating MVP:</div>
+                        <div>• <strong>+2.0 pts</strong> por cada punto anotado (Ataque ganador, Ace o Bloqueo punto)</div>
+                        <div>• <strong>+0.5 pts</strong> por cada Recepción Perfecta (Rec PP)</div>
+                        <div>• <strong>+0.5 pts</strong> por cada Asistencia de armado en ataque ganador</div>
+                        <div>• <strong>-1.25 pts</strong> por cada error registrado</div>
+                      </div>
+                    `
+                      : ''
+                  }
+                </div>
+                <div class="text-right">
+                  <div class="text-xs uppercase text-slate-400 font-bold">Rating</div>
+                  <div class="text-3xl font-black text-emerald-400">${esc(mvp.metrics.rating)}</div>
+                </div>
+              </div>
+            `
               : ''
           }
 
@@ -6241,12 +6296,12 @@
                   <th class="py-2.5 px-3">Jugador</th>
                   <th class="py-2.5 px-3">Pts</th>
                   <th class="py-2.5 px-3">Ace</th>
-                  <th class="py-2.5 px-3">Atq Pt</th>
-                  <th class="py-2.5 px-3">Blk Pt</th>
+                  <th class="py-2.5 px-3">Atk</th>
+                  <th class="py-2.5 px-3">Bloq</th>
                   <th class="py-2.5 px-3">Rec PP</th>
-                  <th class="py-2.5 px-3">Asist</th>
+                  <th class="py-2.5 px-3">Asist.</th>
                   <th class="py-2.5 px-3">Err</th>
-                  <th class="py-2.5 px-3 text-right">Índice</th>
+                  <th class="py-2.5 px-3">Rating</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/70">
@@ -6254,21 +6309,23 @@
                   rows.length
                     ? rows
                         .map(
-                          (r) => `<tr>
-                            <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(r.player.number || '-')}</td>
+                          (r) => `
+                          <tr class="hover:bg-slate-950/60">
+                            <td class="py-2.5 px-3 font-extrabold text-emerald-400">${esc(getPlayerNumberForTeam(r.player, lm?.teamId) || '-')}</td>
                             <td class="py-2.5 px-3 font-bold text-white">${esc(r.player.name)}</td>
-                            <td class="py-2.5 px-3 font-extrabold text-white">${esc(r.metrics.totalPoints)}</td>
-                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.ace || 0)}</td>
-                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.atkKill || 0)}</td>
-                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.blkPoint || 0)}</td>
-                            <td class="py-2.5 px-3 text-sky-300">${esc(r.stats.recPP || 0)}</td>
-                            <td class="py-2.5 px-3 text-slate-300">${esc(r.stats.assist || 0)}</td>
+                            <td class="py-2.5 px-3 font-extrabold text-emerald-300">${esc(r.metrics.totalPoints)}</td>
+                            <td class="py-2.5 px-3 text-sky-300">${esc(r.stats.ace)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.stats.atkKill)}</td>
+                            <td class="py-2.5 px-3 text-amber-300">${esc(r.stats.blkPoint)}</td>
+                            <td class="py-2.5 px-3 text-emerald-200">${esc(r.stats.recPP)}</td>
+                            <td class="py-2.5 px-3 text-sky-200">${esc(r.stats.assist)}</td>
                             <td class="py-2.5 px-3 text-rose-400">${esc(r.metrics.totalErrors)}</td>
-                            <td class="py-2.5 px-3 text-right font-black text-amber-300">${esc(r.metrics.rating)}</td>
-                          </tr>`
+                            <td class="py-2.5 px-3 font-black text-white">${esc(r.metrics.rating)}</td>
+                          </tr>
+                        `
                         )
                         .join('')
-                    : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Todavía no hay estadísticas registradas.</td></tr>`
+                    : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Todavía no hay estadísticas cargadas en el partido activo.</td></tr>`
                 }
               </tbody>
             </table>
@@ -6278,47 +6335,57 @@
     }
 
     function renderRankingsTab() {
-      const rows = aggregatePlayerStats(appState.matches || [], true);
-      const topScorers = [...rows].sort((a, b) => b.metrics.totalPoints - a.metrics.totalPoints).slice(0, 5);
-      const topServers = [...rows].sort((a, b) => (b.stats.ace || 0) - (a.stats.ace || 0)).slice(0, 5);
-      const topBlockers = [...rows].sort((a, b) => (b.stats.blkPoint || 0) - (a.stats.blkPoint || 0)).slice(0, 5);
-
-      const renderLeaderCard = (title, items, valueFn, unit) => `
-        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
-          <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">${esc(title)}</h3>
-          <div class="space-y-2">
-            ${
-              items.length
-                ? items
-                    .map(
-                      (it, idx) => `<div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs">
-                        <div><span class="font-black text-amber-300 mr-2">${idx + 1}.</span><span class="font-bold text-white">${esc(it.player.name)}</span></div>
-                        <span class="font-extrabold text-emerald-400">${esc(valueFn(it))} ${esc(unit)}</span>
-                      </div>`
-                    )
-                    .join('')
-                : `<div class="text-xs text-slate-500 italic">Sin datos</div>`
-            }
-          </div>
-        </div>
-      `;
-
+      const rows = aggregatePlayerStats(appState.matches || [], true).sort((a, b) => b.metrics.totalPoints - a.metrics.totalPoints);
       return `
         <section class="container-main px-4 py-6 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">🏆 Rankings</h2>
-              <p class="text-xs text-slate-400">Tabla de líderes por fundamentos.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Rankings Acumulados</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Tabla general de puntos y rendimiento en partidos registrados.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Menú Principal
+              🏠 Volver al menú principal
             </button>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            ${renderLeaderCard('Máximos Anotadores', topScorers, (r) => r.metrics.totalPoints, 'pts')}
-            ${renderLeaderCard('Líderes en Saque (Aces)', topServers, (r) => r.stats.ace || 0, 'aces')}
-            ${renderLeaderCard('Líderes en Bloqueo', topBlockers, (r) => r.stats.blkPoint || 0, 'pts')}
+
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 overflow-x-auto">
+            <table class="text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                  <th class="py-2.5 px-3">Pos</th>
+                  <th class="py-2.5 px-3">Jugador</th>
+                  <th class="py-2.5 px-3">Puesto</th>
+                  <th class="py-2.5 px-3">Puntos</th>
+                  <th class="py-2.5 px-3">Aces</th>
+                  <th class="py-2.5 px-3">Ataques</th>
+                  <th class="py-2.5 px-3">Bloqueos</th>
+                  <th class="py-2.5 px-3">Rating</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                ${
+                  rows.length
+                    ? rows
+                        .map(
+                          (r, idx) => `
+                          <tr class="hover:bg-slate-950/60">
+                            <td class="py-2.5 px-3 font-black text-amber-300">#${idx + 1}</td>
+                            <td class="py-2.5 px-3 font-bold text-white">${esc(r.player.name)}</td>
+                            <td class="py-2.5 px-3 text-slate-400">${esc(r.player.position)}</td>
+                            <td class="py-2.5 px-3 font-extrabold text-emerald-400">${esc(r.metrics.totalPoints)}</td>
+                            <td class="py-2.5 px-3 text-sky-300">${esc(r.stats.ace)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.stats.atkKill)}</td>
+                            <td class="py-2.5 px-3 text-amber-300">${esc(r.stats.blkPoint)}</td>
+                            <td class="py-2.5 px-3 font-black text-white">${esc(r.metrics.rating)}</td>
+                          </tr>
+                        `
+                        )
+                        .join('')
+                    : `<tr><td colspan="8" class="py-6 text-center text-slate-400">No hay datos suficientes para generar el ranking todavía.</td></tr>`
+                }
+              </tbody>
+            </table>
           </div>
         </section>
       `;
@@ -6326,37 +6393,33 @@
 
     function renderBibliotecaTab() {
       const matches = appState.matches || [];
-      const validIds = new Set(matches.map((m) => m.id));
-      selectedLibraryMatchIds = selectedLibraryMatchIds.filter((id) => validIds.has(id));
       const allSelected = matches.length > 0 && matches.every((m) => selectedLibraryMatchIds.includes(m.id));
-
       return `
         <section class="container-main px-4 py-6 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca de Partidos</h2>
-              <p class="text-xs text-slate-400">Partidos finalizados y guardados con exportación CSV.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Biblioteca de Partidos</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Historial de partidos guardados y exportación CSV.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${
                 matches.length
-                  ? `<button type="button" onclick="toggleSelectAllLibraryMatches()"
-                      class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                      ${allSelected ? '☐ Desmarcar todos' : '☑️ Seleccionar todos'}
-                    </button>`
-                  : ''
-              }
-              ${
-                selectedLibraryMatchIds.length
-                  ? `<button type="button" onclick="deleteSelectedLibraryMatches()"
-                      class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
-                      🗑️ Eliminar seleccionados (${selectedLibraryMatchIds.length})
-                    </button>`
+                  ? `
+                  <button type="button" onclick="toggleSelectAllLibraryMatches()"
+                    class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                    ${allSelected ? '☐ Desmarcar todos' : '☑ Seleccionar todos'}
+                  </button>
+                  <button type="button" onclick="deleteSelectedLibraryMatches()"
+                    ${selectedLibraryMatchIds.length ? '' : 'disabled'}
+                    class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-3.5 py-2 text-xs">
+                    🗑️ Eliminar seleccionados (${selectedLibraryMatchIds.length})
+                  </button>
+                `
                   : ''
               }
               <button type="button" onclick="goToMainMenu()"
                 class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-                🏠 Menú Principal
+                🏠 Volver al menú principal
               </button>
             </div>
           </div>
@@ -6368,26 +6431,31 @@
                     .map((m) => {
                       const isChecked = selectedLibraryMatchIds.includes(m.id);
                       return `
-                      <div class="rounded-3xl bg-slate-900/85 border ${isChecked ? 'border-emerald-400/60' : 'border-slate-800'} p-5 flex flex-wrap items-center justify-between gap-4">
+                      <div class="rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4 ${
+                        isChecked
+                          ? 'bg-rose-950/20 border-rose-400/40'
+                          : 'bg-slate-900/85 border-slate-800'
+                      }">
                         <div class="flex items-start gap-3">
                           <input type="checkbox" ${isChecked ? 'checked' : ''}
                             onchange="toggleSelectLibraryMatch('${esc(m.id)}')"
-                            class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950" />
+                            class="mt-1 h-4 w-4 rounded border-slate-700" />
                           <div>
-                            <div class="text-xs font-bold text-slate-400">${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')}</div>
+                            <div class="text-xs font-bold text-slate-400">${esc(m.dateLabel || '')} • ${esc(m.tournamentName || 'Torneo')}</div>
                             <div class="text-base font-black text-white mt-0.5">
-                              ${esc(m.teamName || 'Plantel')} <span class="text-emerald-400">${esc(m.setsWon?.team ?? 0)} - ${esc(m.setsWon?.opp ?? 0)}</span> ${esc(m.opponentName || 'Rival')}
+                              ${esc(m.teamName || 'Plantel')} vs ${esc(m.opponentName || 'Rival')} —
+                              <span class="text-emerald-400">${esc(m.setsWon?.team ?? 0)}</span> : <span class="text-rose-400">${esc(m.setsWon?.opp ?? 0)}</span>
                             </div>
                           </div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                           <button type="button" onclick="exportMatchCsv('${esc(m.id)}')"
-                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-4 py-2 text-xs">
+                            class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
                             ⬇️ Exportar CSV
                           </button>
                           <button type="button" onclick="deleteSingleLibraryMatch('${esc(m.id)}')"
-                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
-                            Eliminar
+                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-2 text-xs">
+                            🗑️ Borrar
                           </button>
                         </div>
                       </div>
@@ -6395,7 +6463,7 @@
                     })
                     .join('')
                 : `<div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-8 text-center text-xs text-slate-400">
-                    Todavía no hay partidos guardados en la Biblioteca. Finalizá un partido desde "En Vivo" para registrarlo.
+                    Todavía no hay partidos guardados en la Biblioteca.
                   </div>`
             }
           </div>
@@ -6403,35 +6471,52 @@
       `;
     }
 
+    // =========================================================================
+    // ADMINISTRACIÓN (1 • GESTIÓN DE USUARIOS: LISTADO PRIMERO, PERMISOS DESPUÉS)
+    // =========================================================================
     function renderAdminTab() {
       if (currentSession?.role !== 'admin') {
-        return `<section class="container-main px-4 py-6"><div class="rounded-2xl bg-rose-950/50 border border-rose-500/30 p-4 text-xs text-rose-200">Acceso restringido a Administradores.</div></section>`;
+        return `
+          <section class="container-main px-4 py-8">
+            <div class="rounded-3xl bg-slate-900/85 border border-rose-500/30 p-6 text-center space-y-3">
+              <div class="text-lg font-black text-rose-300">Acceso restringido</div>
+              <p class="text-xs text-slate-400">Este módulo es exclusivo para usuarios con rol Administrador.</p>
+            </div>
+          </section>
+        `;
       }
 
       const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
       const pendingMgrReqs = (appState.managerPermissionRequests || []).filter((r) => r.status === 'pending');
-      const allTeams = appState.teams || [];
-      const editingUserObj = editingUserId !== null ? usersList.find((u) => u.id === editingUserId) || null : null;
-      const draftManagedSet = new Set(editingUserDraftManagedIds || []);
-      const permSeasons = Array.from(new Set(allTeams.map((t) => String(t.season || '')).filter(Boolean))).sort(
-        (a, b) => Number(b) - Number(a)
-      );
+      const totalAdminAlerts = pendingResets.length + pendingMgrReqs.length;
+      const allLogs = Array.isArray(appState.auditLog) ? appState.auditLog : [];
+      const filteredLogs = getFilteredAuditEntries();
+      const uniqueActors = Array.from(new Set(allLogs.map((l) => l.actor).filter(Boolean)));
+      const uniqueActions = Array.from(new Set(allLogs.map((l) => l.action).filter(Boolean)));
+
+      const editingUser = editingUserId !== null
+        ? usersList.find((u) => u.id === editingUserId) || null
+        : null;
+      const allClubTeams = Array.isArray(appState.teams) ? appState.teams : [];
+      const permSeasons = Array.from(
+        new Set(allClubTeams.map((t) => String(t.season || '')).filter(Boolean))
+      ).sort((a, b) => Number(b) - Number(a));
       const permLines = Array.from(
-        new Set(allTeams.map((t) => String(t.line || 'ÚNICA').toUpperCase()).filter(Boolean))
+        new Set([
+          ...(appState.clubConfig?.lines || DEFAULT_LINES),
+          ...allClubTeams.map((t) => String(t.line || 'ÚNICA').toUpperCase())
+        ].filter(Boolean))
       );
-      const filteredPermTeams = allTeams.filter((tm) => {
+      const filteredPermTeams = allClubTeams.filter((tm) => {
         const matchSeason = adminPermFilterSeason === 'ALL' || String(tm.season || '') === String(adminPermFilterSeason);
         const matchLine =
-          adminPermFilterLine === 'ALL' || String(tm.line || 'ÚNICA').toUpperCase() === String(adminPermFilterLine);
+          adminPermFilterLine === 'ALL' ||
+          String(tm.line || 'ÚNICA').toUpperCase() === String(adminPermFilterLine).toUpperCase();
         return matchSeason && matchLine;
       });
-      const visiblePermTeamIdsJson = esc(JSON.stringify(filteredPermTeams.map((t) => t.id)));
-      const rawAuditLogs = Array.isArray(appState.auditLog) ? appState.auditLog : [];
-      const auditActors = Array.from(new Set(rawAuditLogs.map((e) => e.actor).filter(Boolean)));
-      const auditActions = Array.from(new Set(rawAuditLogs.map((e) => e.action).filter(Boolean)));
-      const filteredAuditEntries = getFilteredAuditEntries();
+      const filteredPermTeamIds = filteredPermTeams.map((t) => t.id);
 
-      const adminSubHeader = (titleText) => `
+      const subHeader = (titleText) => `
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
           <h3 class="text-xl font-black text-white">${esc(titleText)}</h3>
           <button type="button" onclick="goToMainMenu()"
@@ -6441,451 +6526,465 @@
         </div>
       `;
 
-      const usuariosSectionHtml = `
-        <div id="admin-user-editor-card" class="rounded-3xl bg-slate-900/85 border ${editingUserObj ? 'border-amber-400/50' : 'border-slate-800'} p-6 space-y-5">
-          ${adminSubHeader('1 • Gestión de Usuarios')}
+      let submenuBody = '';
 
-          ${
-            pendingMgrReqs.length
-              ? `
-              <div class="rounded-2xl bg-emerald-950/30 border border-emerald-400/40 p-4 space-y-2.5">
-                <div class="text-xs font-black uppercase tracking-wider text-emerald-300">
-                  ✉️ Solicitudes de Permiso de Gestor de Contenido (${pendingMgrReqs.length})
-                </div>
-                ${pendingMgrReqs
-                  .map(
-                    (reqItem) => `
-                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-xs">
-                      <div>
-                        <strong class="text-white">${esc(reqItem.fullName || reqItem.username)}</strong>
-                        <span class="text-slate-400">(@${esc(reqItem.username)})</span>
-                        <span class="text-slate-300 ml-1.5">solicita ser Gestor de</span>
-                        <strong class="text-sky-300 ml-1">${esc(reqItem.teamLabel || reqItem.teamId)}</strong>
-                      </div>
-                      <button type="button" onclick="approveManagerPermissionRequest('${esc(reqItem.id)}')"
-                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                        ✓ Otorgar Gestor
-                      </button>
-                    </div>
-                  `
-                  )
-                  .join('')}
-              </div>
-            `
-              : ''
-          }
-
-          ${
-            pendingResets.length
-              ? `
-              <div class="rounded-2xl bg-amber-950/30 border border-amber-400/40 p-4 space-y-2.5">
-                <div class="text-xs font-black uppercase tracking-wider text-amber-300">
-                  🔑 Solicitudes de Reseteo de Contraseña Pendientes (${pendingResets.length})
-                </div>
-                ${pendingResets
-                  .map(
-                    (rst) => `
-                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-xs">
-                      <div>
-                        <strong class="text-white">@${esc(rst.username)}</strong>
-                        ${rst.note ? `<span class="text-slate-400 ml-2">• ${esc(rst.note)}</span>` : ''}
-                      </div>
-                      <button type="button" onclick="approvePasswordReset('${esc(rst.id)}', '1234')"
-                        class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
-                        Blanquear clave a "1234"
-                      </button>
-                    </div>
-                  `
-                  )
-                  .join('')}
-              </div>
-            `
-              : ''
-          }
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 class="text-sm font-black uppercase tracking-wider text-emerald-300">
-                ${editingUserObj ? `Editando Perfil: ${esc(editingUserObj.username)}` : 'Nuevo Usuario y Permisos de Gestor por Equipo'}
-              </h4>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
-              </p>
-            </div>
+      if (activeAdminSubmenu === 'usuarios') {
+        submenuBody = `
+          <div class="space-y-6">
             ${
-              editingUserObj
-                ? `<span class="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-[11px] font-extrabold text-amber-200">
-                    🔒 Edición protegida (sincro pausada hasta guardar o cancelar)
-                  </span>`
+              pendingResets.length || pendingMgrReqs.length
+                ? `
+                <div class="rounded-3xl bg-amber-950/20 border border-amber-400/40 p-6 space-y-4">
+                  <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">
+                    🔔 Solicitudes Pendientes (${totalAdminAlerts})
+                  </h3>
+                  ${
+                    pendingResets.length
+                      ? `<div class="space-y-2">
+                          <div class="text-xs font-extrabold text-amber-200">Reseteo de Contraseña (${pendingResets.length})</div>
+                          ${pendingResets
+                            .map(
+                              (reqItem) => `
+                              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 border border-amber-400/30 px-4 py-3 text-xs">
+                                <div>
+                                  <span class="font-extrabold text-white">${esc(reqItem.username)}</span>
+                                  ${reqItem.note ? `<span class="text-slate-400 ml-2">— "${esc(reqItem.note)}"</span>` : ''}
+                                </div>
+                                <button type="button" onclick="approvePasswordReset('${esc(reqItem.id)}', '1234')"
+                                  class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                                  Resetear a "1234"
+                                </button>
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>`
+                      : ''
+                  }
+                  ${
+                    pendingMgrReqs.length
+                      ? `<div class="space-y-2">
+                          <div class="text-xs font-extrabold text-sky-200">Permisos de Gestor de Contenido (${pendingMgrReqs.length})</div>
+                          ${pendingMgrReqs
+                            .map(
+                              (reqItem) => `
+                              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 border border-sky-400/30 px-4 py-3 text-xs">
+                                <div>
+                                  <span class="font-extrabold text-white">${esc(reqItem.username)}</span>
+                                  <span class="text-slate-300 ml-1.5">solicita ser Gestor de</span>
+                                  <span class="font-bold text-sky-300 ml-1">${esc(reqItem.teamLabel || reqItem.teamId)}</span>
+                                </div>
+                                <button type="button" onclick="approveManagerPermissionRequest('${esc(reqItem.id)}')"
+                                  class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                                  ✓ Otorgar Permiso
+                                </button>
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>`
+                      : ''
+                  }
+                </div>
+              `
                 : ''
             }
-          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario (login)</label>
-              <input id="adm-username" type="text" value="${esc(editingUserObj?.username || '')}" placeholder="Usuario (login)"
-                ${editingUserObj?.username === 'defeadmin' ? 'readonly' : ''}
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre completo</label>
-              <input id="adm-fullname" type="text" value="${esc(editingUserObj?.fullName || '')}" placeholder="Nombre completo"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Contraseña</label>
-              <input id="adm-password" type="password" value="" placeholder="${editingUserObj ? 'Dejar vacío para mantener clave actual' : 'Contraseña inicial (defecto: 1234)'}"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Rol del Sistema</label>
-              <select id="adm-role"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="coach" ${(editingUserObj?.role || 'coach') === 'coach' ? 'selected' : ''}>Entrenador (Lector global + Gestor en equipos marcados)</option>
-                <option value="admin" ${editingUserObj?.role === 'admin' ? 'selected' : ''}>Administrador (Control total)</option>
-              </select>
-            </div>
-          </div>
+            <!-- 1. PRIMERO: LISTADO DE USUARIOS -->
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+              ${subHeader('1 • Gestión de Usuarios')}
 
-          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
-                Permisos de Gestor de Contenido por Equipo (${draftManagedSet.size} asignado${draftManagedSet.size === 1 ? '' : 's'})
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <select onchange="adminPermFilterSeason=this.value; renderApp();"
-                  class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
-                  <option value="ALL" ${adminPermFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
-                  ${permSeasons
-                    .map((yr) => `<option value="${esc(yr)}" ${adminPermFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`)
-                    .join('')}
-                </select>
-                <select onchange="adminPermFilterLine=this.value; renderApp();"
-                  class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
-                  <option value="ALL" ${adminPermFilterLine === 'ALL' ? 'selected' : ''}>Todas las tiras</option>
-                  ${permLines
-                    .map((ln) => `<option value="${esc(ln)}" ${adminPermFilterLine === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`)
-                    .join('')}
-                </select>
-                ${
-                  filteredPermTeams.length
-                    ? `<button type="button" onclick='applyBulkDraftManagedTeams("SELECT_VISIBLE", ${visiblePermTeamIdsJson})'
-                        class="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-1 text-[11px]">
-                        + Seleccionar visibles
-                      </button>
-                      <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_VISIBLE", ${visiblePermTeamIdsJson})'
-                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
-                        Quitar visibles
-                      </button>`
-                    : ''
-                }
-                ${
-                  draftManagedSet.size > 0
-                    ? `<button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL")'
-                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                        Quitar todos
-                      </button>`
-                    : ''
-                }
-              </div>
-            </div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-sm font-black uppercase tracking-wider text-white">
+                    Listado de Usuarios (${usersList.length})
+                  </h4>
+                  <span class="text-[11px] text-slate-400">
+                    Todos los usuarios tienen lectura global; los equipos marcados otorgan edición como Gestor.
+                  </span>
+                </div>
 
-            ${
-              filteredPermTeams.length
-                ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    ${filteredPermTeams
-                      .map((tm) => {
-                        const isChecked = draftManagedSet.has(tm.id);
-                        return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${
-                          isChecked
-                            ? 'bg-emerald-950/35 border-emerald-400/50 text-white'
-                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                <div class="space-y-2">
+                  ${usersList
+                    .map((u) => {
+                      const managedIds = getManagedTeamIdsForUser(u);
+                      const managedTeams = managedIds
+                        .map((tid) => getTeamById(tid))
+                        .filter(Boolean);
+                      const isBeingEdited = editingUserId === u.id;
+                      return `
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
+                          isBeingEdited
+                            ? 'bg-emerald-950/20 border-emerald-400/50'
+                            : 'bg-slate-950 border-slate-800'
                         }">
-                          <input type="checkbox" value="${esc(tm.id)}" ${isChecked ? 'checked' : ''}
-                            onchange="toggleDraftManagedTeam('${esc(tm.id)}', this.checked)"
-                            class="adm-team-checkbox rounded border-slate-700" />
-                          <span class="truncate font-semibold">${esc(formatTeamLabel(tm))}</span>
-                        </label>`;
-                      })
-                      .join('')}
-                  </div>`
-                : `<div class="text-xs text-slate-500">No hay equipos que coincidan con los filtros seleccionados.</div>`
-            }
-          </div>
+                          <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                              <span class="font-extrabold text-white">${esc(u.username)}</span>
+                              <span class="text-slate-400">(${esc(u.fullName || u.username)})</span>
+                              <span class="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                u.role === 'admin'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-sky-500/20 text-sky-300'
+                              }">${u.role === 'admin' ? 'Administrador' : 'Entrenador • Lector Global'}</span>
+                              ${
+                                u.mustChangePassword
+                                  ? `<span class="rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 px-2 py-0.5 text-[10px] font-bold">Cambio clave pendiente</span>`
+                                  : ''
+                              }
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">
+                              ${
+                                u.role === 'admin'
+                                  ? 'Acceso total a todo el club y sistema.'
+                                  : managedTeams.length
+                                  ? `Gestor de contenido en: <strong class="text-emerald-300">${esc(managedTeams.map((t) => formatTeamLabel(t)).join(' • '))}</strong>`
+                                  : 'Sin equipos como Gestor (solo lectura en todos los equipos).'
+                              }
+                            </div>
+                          </div>
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="startEditUser('${esc(u.id)}')"
+                              class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1 text-[11px]">
+                              Editar
+                            </button>
+                            <button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
+                              class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold px-2.5 py-1 text-[11px]">
+                              Reset "1234"
+                            </button>
+                            ${
+                              u.username !== 'defeadmin'
+                                ? `<button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
+                                    class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                    Eliminar
+                                  </button>`
+                                : ''
+                            }
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+            </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="saveUserFromAdminForm()"
-              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-              ${editingUserObj ? '💾 Guardar Cambios de Usuario' : '+ Guardar Usuario'}
-            </button>
-            ${
-              editingUserObj
-                ? `<button type="button" onclick="cancelEditUser()"
-                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
-                    Cancelar Edición
-                  </button>`
-                : ''
-            }
-          </div>
+            <!-- 2. DESPUÉS: PERMISOS / CREAR Y EDITAR USUARIO Y PERMISOS DE GESTOR -->
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h4 class="text-sm font-black uppercase tracking-wider text-emerald-300">
+                  ${editingUser ? `Permisos y Edición de Usuario: ${esc(editingUser.username)}` : 'Permisos • Crear Usuario y Asignar Permisos de Gestor'}
+                </h4>
+                ${
+                  editingUser
+                    ? `<button type="button" onclick="cancelEditUser()"
+                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1 text-[11px]">
+                        + Nuevo Usuario
+                      </button>`
+                    : ''
+                }
+              </div>
 
-          <div class="space-y-2 pt-2">
-            ${usersList
-              .map((u) => {
-                const managedIds = getManagedTeamIdsForUser(u);
-                const managedNames = managedIds
-                  .map((tid) => getTeamById(tid))
-                  .filter(Boolean)
-                  .map((t) => formatTeamLabel(t));
-                const isBeingEdited = editingUserObj?.id === u.id;
-                return `
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
-                  isBeingEdited ? 'bg-amber-950/20 border-amber-400/50' : 'bg-slate-950 border-slate-800'
-                }">
-                  <div class="space-y-0.5">
-                    <div>
-                      <span class="font-extrabold text-white">${esc(u.username)}</span>
-                      <span class="text-slate-400 ml-2">(${esc(u.fullName || '')})</span>
-                      <span class="ml-2 rounded-full bg-slate-800 text-emerald-300 px-2.5 py-0.5 text-[10px] font-bold">${u.role === 'admin' ? 'ADMIN' : 'ENTRENADOR'}</span>
-                      ${u.mustChangePassword ? '<span class="ml-1.5 rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] font-bold">Cambio clave pendiente</span>' : ''}
-                    </div>
-                    <div class="text-[11px] text-slate-400">
-                      Gestor de contenido: <strong class="text-sky-300">${
-                        u.role === 'admin'
-                          ? 'Todos los equipos'
-                          : managedNames.length
-                          ? esc(managedNames.join(' • '))
-                          : 'Ninguno (solo Lector)'
-                      }</strong>
-                    </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input id="adm-username" type="text" value="${esc(editingUser?.username || '')}" placeholder="Usuario / login"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                <input id="adm-fullname" type="text" value="${esc(editingUser?.fullName || '')}" placeholder="Nombre completo"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                <input id="adm-password" type="password" value="" placeholder="${editingUser ? 'Nueva clave (opcional)' : 'Contraseña (def. 1234)'}"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                <select id="adm-role" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="coach" ${(editingUser?.role || 'coach') === 'coach' ? 'selected' : ''}>Entrenador (Lector Global + Gestor por equipo)</option>
+                  <option value="admin" ${editingUser?.role === 'admin' ? 'selected' : ''}>Administrador</option>
+                </select>
+              </div>
+
+              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold text-sky-300">
+                    Permisos de Gestor de Contenido por Equipo (${editingUserDraftManagedIds.length} seleccionado${editingUserDraftManagedIds.length === 1 ? '' : 's'})
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="startEditUser('${esc(u.id)}')"
-                      class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 text-[11px]">
-                      Editar
+                    <select onchange="adminPermFilterSeason = this.value; renderApp();"
+                      class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-white">
+                      <option value="ALL" ${adminPermFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                      ${permSeasons
+                        .map((yr) => `<option value="${esc(yr)}" ${adminPermFilterSeason === yr ? 'selected' : ''}>Temp. ${esc(yr)}</option>`)
+                        .join('')}
+                    </select>
+                    <select onchange="adminPermFilterLine = this.value; renderApp();"
+                      class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-white">
+                      <option value="ALL" ${adminPermFilterLine === 'ALL' ? 'selected' : ''}>Todas las tiras</option>
+                      ${permLines
+                        .map((ln) => `<option value="${esc(ln)}" ${adminPermFilterLine === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`)
+                        .join('')}
+                    </select>
+                    <button type="button" onclick='applyBulkDraftManagedTeams("SELECT_VISIBLE", ${JSON.stringify(filteredPermTeamIds)})'
+                      class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
+                      Seleccionar visibles (${filteredPermTeams.length})
                     </button>
-                    ${
-                      u.username !== 'defeadmin'
-                        ? `<button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
-                            class="rounded-lg bg-amber-500/15 hover:bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
-                            🔑 Blanquear clave (1234)
-                          </button>
-                          <button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
-                            class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
-                            Eliminar
-                          </button>`
-                        : ''
-                    }
+                    <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_VISIBLE", ${JSON.stringify(filteredPermTeamIds)})'
+                      class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                      Quitar visibles
+                    </button>
+                    <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL", [])'
+                      class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                      Limpiar todos
+                    </button>
                   </div>
                 </div>
-              `;
-              })
-              .join('')}
-          </div>
-        </div>
-      `;
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  ${
+                    filteredPermTeams.length
+                      ? filteredPermTeams
+                          .map((tm) => {
+                            const isChecked = editingUserDraftManagedIds.includes(tm.id);
+                            return `
+                              <label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs cursor-pointer ${
+                                isChecked
+                                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 font-bold'
+                                  : 'bg-slate-900 border-slate-800 text-slate-300'
+                              }">
+                                <input type="checkbox" ${isChecked ? 'checked' : ''}
+                                  onchange="toggleDraftManagedTeam('${esc(tm.id)}', this.checked)" />
+                                <span class="truncate">${esc(formatTeamLabel(tm))}</span>
+                              </label>
+                            `;
+                          })
+                          .join('')
+                      : '<div class="text-xs text-slate-500 col-span-full">No hay equipos que coincidan con el filtro seleccionado.</div>'
+                  }
+                </div>
+              </div>
 
-      const auditoriaSectionHtml = `
-        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-          ${adminSubHeader('2 • Auditoría del Sistema')}
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-xs text-slate-400">
-              Registro de accesos, altas/bajas/ediciones, movimientos de partidos y cambios de configuración.
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-              <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
-                ${filteredAuditEntries.length} registro${filteredAuditEntries.length === 1 ? '' : 's'}
-              </span>
-              <button type="button" onclick="exportAuditCsv()"
-                class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
-                ⬇️ Exportar CSV
-              </button>
-              <button type="button" onclick="clearAuditLogByAdmin()"
-                class="rounded-xl bg-rose-950/70 hover:bg-rose-950/90 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
-                🧹 Limpiar Auditoría
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveUserFromAdminForm()"
+                  class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2 text-xs">
+                  ${editingUser ? 'Guardar Cambios de Usuario y Permisos' : '+ Crear Usuario'}
+                </button>
+                ${
+                  editingUser
+                    ? `<button type="button" onclick="cancelEditUser()"
+                        class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
+                        Cancelar
+                      </button>`
+                    : ''
+                }
+              </div>
             </div>
           </div>
-
-          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
-              <select onchange="auditFilterCategory=this.value; renderApp();"
-                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
-                <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>ACCESO (Login / Claves)</option>
-                <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Equipos / Jugadores / Pase)</option>
-                <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>PARTIDO (En Vivo / Sets)</option>
-                <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>SISTEMA (Config / Sync)</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
-              <select onchange="auditFilterActor=this.value; renderApp();"
-                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
-                ${auditActors
-                  .map(
-                    (act) =>
-                      `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`
-                  )
-                  .join('')}
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Acción</label>
-              <select onchange="auditFilterAction=this.value; renderApp();"
-                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todas las acciones</option>
-                ${auditActions
-                  .map(
-                    (ac) =>
-                      `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`
-                  )
-                  .join('')}
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
-              <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                placeholder="Jugador, equipo, usuario..."
-                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
-            </div>
-          </div>
-
-          <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/70">
-            <table class="text-left border-collapse text-xs">
-              <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
-                <tr>
-                  <th class="py-2.5 px-3">Fecha y Hora</th>
-                  <th class="py-2.5 px-3">Categoría</th>
-                  <th class="py-2.5 px-3">Usuario</th>
-                  <th class="py-2.5 px-3">Acción</th>
-                  <th class="py-2.5 px-3">Detalle</th>
-                </tr>
-              </thead>
-              <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
-                ${renderAuditRowsHtml(filteredAuditEntries)}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-
-      const conexionesSectionHtml = `
-        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-          ${adminSubHeader('3 • Conexiones (Supabase)')}
-
-          <p class="text-xs text-slate-400">
-            Configurá la conexión en la nube para sincronizar planteles, jugadores, partidos y usuarios entre dispositivos.
-          </p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">URL del Proyecto Supabase</label>
-              <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Key (API Key pública)</label>
-              <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
-              <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
-              <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
-                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300">
-              <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''}
-                class="rounded border-slate-700 bg-slate-950" />
-              Sincronización automática al guardar cambios
-            </label>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="saveSupabaseConfig({
-                url: safeGetEl('sb-url')?.value,
-                anonKey: safeGetEl('sb-key')?.value,
-                table: safeGetEl('sb-table')?.value,
-                rowId: safeGetEl('sb-row')?.value,
-                autoSync: Boolean(safeGetEl('sb-autosync')?.checked)
-              }); renderApp();"
-                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
-                💾 Guardar Conexión
-              </button>
-              <button type="button" onclick="testSupabaseConnection()"
-                class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                ☁️ Probar y Sincronizar Ahora
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-
-      const sistemaPruebasSectionHtml = `
-        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-          ${adminSubHeader('4 • Sistema y Pruebas')}
-
-          ${renderViewportSwitcherHtml()}
-
-          <div class="rounded-2xl bg-rose-950/20 border border-rose-500/30 p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-black text-rose-300">Reiniciar Datos Deportivos</div>
-              <div class="text-xs text-slate-400">Restaura equipos, jugadores, torneos y partidos iniciales conservando las cuentas de administrador.</div>
-            </div>
-            <button type="button" onclick="resetAllDataKeepAdmin()"
-              class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
-              Reiniciar Datos
-            </button>
-          </div>
-        </div>
-      `;
-
-      let adminSubmenuBody = '';
-      if (activeAdminSubmenu === 'usuarios') {
-        adminSubmenuBody = usuariosSectionHtml;
+        `;
       } else if (activeAdminSubmenu === 'auditoria') {
-        adminSubmenuBody = auditoriaSectionHtml;
+        submenuBody = `
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+            ${subHeader('2 • Auditoría')}
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-slate-400">
+                Historial de accesos, cambios en ABM, acciones de partido y eventos del sistema.
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportAuditCsv()"
+                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
+                  ⬇️ Exportar CSV
+                </button>
+                <button type="button" onclick="clearAuditLogByAdmin()"
+                  class="rounded-xl bg-rose-950/70 hover:bg-rose-950 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                  🗑️ Limpiar historial
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
+                <input id="audit-search-input" type="text" value="${esc(auditFilterSearch)}" placeholder="Usuario, equipo, acción..."
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  oninput="handleAuditSearchInput(this.value);"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
+                <select onchange="auditFilterCategory = this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
+                  <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>Acceso (Login / Claves)</option>
+                  <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Altas / Ediciones / Bajas)</option>
+                  <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>Partido (En Vivo / Rotación)</option>
+                  <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>Sistema (Nube / Reset)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
+                <select onchange="auditFilterActor = this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
+                  ${uniqueActors
+                    .map((act) => `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`)
+                    .join('')}
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Evento</label>
+                <select onchange="auditFilterAction = this.value; renderApp();"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todos los eventos</option>
+                  ${uniqueActions
+                    .map((ac) => `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`)
+                    .join('')}
+                </select>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span id="admin-audit-count" class="text-[11px] font-bold text-slate-400">${filteredLogs.length} registro${filteredLogs.length === 1 ? '' : 's'}</span>
+                <button type="button" onclick="auditFilterCategory='ALL'; auditFilterActor='ALL'; auditFilterAction='ALL'; auditFilterSearch=''; renderApp();"
+                  class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2 text-xs">
+                  Limpiar
+                </button>
+              </div>
+            </div>
+
+            <div class="max-h-96 overflow-y-auto overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/70">
+              <table class="text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
+                  <tr>
+                    <th class="py-2.5 px-3">Fecha y Hora</th>
+                    <th class="py-2.5 px-3">Categoría</th>
+                    <th class="py-2.5 px-3">Usuario</th>
+                    <th class="py-2.5 px-3">Acción</th>
+                    <th class="py-2.5 px-3">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
+                  ${renderAuditRowsHtml(filteredLogs)}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
       } else if (activeAdminSubmenu === 'conexiones') {
-        adminSubmenuBody = conexionesSectionHtml;
+        submenuBody = `
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+            ${subHeader('3 • Conexiones')}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-slate-400">
+                Sincronización en tiempo real entre dispositivos mediante Supabase (REST API).
+              </p>
+              <span class="text-xs font-bold text-sky-300">
+                ${lastSupabaseSyncTime ? `Última sincro: ${esc(lastSupabaseSyncTime)}` : 'Sin sincronizar aún'}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">URL del Proyecto Supabase</label>
+                <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Key (Public API Key)</label>
+                <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
+                <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
+                <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-200">
+                <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''} />
+                Sincronización automática en vivo
+              </label>
+
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveSupabaseConfig({
+                    url: safeGetEl('sb-url')?.value,
+                    anonKey: safeGetEl('sb-key')?.value,
+                    table: safeGetEl('sb-table')?.value,
+                    rowId: safeGetEl('sb-row')?.value,
+                    autoSync: Boolean(safeGetEl('sb-autosync')?.checked)
+                  }); renderApp();"
+                  class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                  Guardar Conexión
+                </button>
+                <button type="button" onclick="testSupabaseConnection()"
+                  class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                  Probar y Sincronizar Ahora
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
       } else if (activeAdminSubmenu === 'sistema') {
-        adminSubmenuBody = sistemaPruebasSectionHtml;
-      } else {
-        adminSubmenuBody = `
-          <div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center space-y-2">
-            <div class="text-base font-extrabold text-white">Seleccioná un submenú de Administración</div>
-            <p class="text-xs text-slate-400">Presioná <strong>1 • Gestión de Usuarios</strong>, <strong>2 • Auditoría</strong>, <strong>3 • Conexiones</strong> o <strong>4 • Sistema y Pruebas</strong> para desplegarlo.</p>
+        submenuBody = `
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+            ${subHeader('4 • Sistema y Pruebas')}
+            ${renderViewportSwitcherHtml()}
+
+            <div class="rounded-2xl bg-slate-950/90 border border-rose-500/30 p-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div class="text-sm font-black text-rose-300">Reiniciar Datos Deportivos (Conservar Admin)</div>
+                <div class="text-xs text-slate-400">Borra equipos, jugadores y partidos manteniendo las cuentas de administrador.</div>
+              </div>
+              <button type="button" onclick="resetAllDataKeepAdmin()"
+                class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
+                Reiniciar Datos
+              </button>
+            </div>
           </div>
         `;
       }
 
+      const adminCards = [
+        {
+          id: 'usuarios',
+          icon: '👤',
+          title: '1 • Gestión de Usuarios',
+          desc: `Listado de usuarios (${usersList.length}), permisos y solicitudes (${totalAdminAlerts})`
+        },
+        {
+          id: 'auditoria',
+          icon: '📜',
+          title: '2 • Auditoría',
+          desc: `Historial de eventos y acciones (${allLogs.length})`
+        },
+        {
+          id: 'conexiones',
+          icon: '☁️',
+          title: '3 • Conexiones',
+          desc: lastSupabaseSyncTime ? `Supabase • Última sincro ${lastSupabaseSyncTime}` : 'Supabase en la nube'
+        },
+        {
+          id: 'sistema',
+          icon: '🛠️',
+          title: '4 • Sistema y Pruebas',
+          desc: 'Simulador de vista y reinicio de datos'
+        }
+      ];
+
       return `
         <section class="container-main px-4 py-6 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración del Sistema</h2>
-              <p class="text-xs text-slate-400">Submenús desplegables de usuarios y permisos, auditoría, conexión con Supabase y pruebas del sistema.</p>
+              <h2 class="text-2xl font-black tracking-tight text-white">Administración del Sistema</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Seleccioná un submódulo administrativo para trabajar.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -6893,66 +6992,54 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <button type="button" onclick="openAdminSubmenu('usuarios')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeAdminSubmenu === 'usuarios'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">1 • Gestión de Usuarios</div>
-              <div class="text-xs text-slate-400 mt-0.5">ABM, permisos de lectura/gestor y solicitudes</div>
-            </button>
-
-            <button type="button" onclick="openAdminSubmenu('auditoria')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeAdminSubmenu === 'auditoria'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">2 • Auditoría</div>
-              <div class="text-xs text-slate-400 mt-0.5">Historial de eventos, filtros, CSV y limpieza</div>
-            </button>
-
-            <button type="button" onclick="openAdminSubmenu('conexiones')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeAdminSubmenu === 'conexiones'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">3 • Conexiones</div>
-              <div class="text-xs text-slate-400 mt-0.5">Credenciales Supabase, sincronización y prueba</div>
-            </button>
-
-            <button type="button" onclick="openAdminSubmenu('sistema')"
-              class="rounded-2xl p-4 text-left border transition ${
-                activeAdminSubmenu === 'sistema'
-                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
-              }">
-              <div class="text-sm font-black">4 • Sistema y Pruebas</div>
-              <div class="text-xs text-slate-400 mt-0.5">Simulador de vista y reinicio de datos</div>
-            </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${adminCards
+              .map((card) => {
+                const active = activeAdminSubmenu === card.id;
+                return `
+                  <button type="button" onclick="openAdminSubmenu('${card.id}')"
+                    class="text-left rounded-3xl border p-5 transition ${
+                      active
+                        ? 'bg-emerald-950/30 border-emerald-400 shadow-lg'
+                        : 'bg-slate-900/85 hover:bg-slate-900 border-slate-800 hover:border-slate-700'
+                    }">
+                    <div class="text-2xl mb-3">${card.icon}</div>
+                    <div class="text-base font-black text-white">${esc(card.title)}</div>
+                    <div class="text-xs text-slate-400 mt-1">${esc(card.desc)}</div>
+                  </button>
+                `;
+              })
+              .join('')}
           </div>
 
-          ${adminSubmenuBody}
+          ${submenuBody}
         </section>
       `;
     }
 
     // =========================================================================
-    // RENDERIZADO PRINCIPAL Y ARRANQUE
+    // RENDERIZADO PRINCIPAL
     // =========================================================================
     function renderApp() {
       const root = safeGetEl('app');
       if (!root) return;
 
       if (!currentSession) {
-        root.innerHTML = renderLoginView();
+        root.innerHTML = `<div class="app-shell">${renderLoginView()}</div>`;
         return;
       }
 
       syncActiveLiveMatchPointer();
+
+      const activeMode = getEffectiveViewportMode();
+      let frameClass = 'app-shell';
+      if (activeMode === 'mobile') {
+        frameClass = 'app-shell max-w-[390px] mx-auto border-x border-slate-800 shadow-2xl';
+      } else if (activeMode === 'tablet') {
+        frameClass = 'app-shell max-w-[768px] mx-auto border-x border-slate-800 shadow-2xl';
+      } else if (activeMode === 'tablet_land') {
+        frameClass = 'app-shell max-w-[1024px] mx-auto border-x border-slate-800 shadow-2xl';
+      }
 
       let tabContent = '';
       switch (appState.activeTab) {
@@ -6963,7 +7050,7 @@
           tabContent = renderPrepartidoTab();
           break;
         case 'vivo':
-          tabContent = renderLiveTab();
+          tabContent = renderVivoTab();
           break;
         case 'rendimiento':
           tabContent = renderRendimientoTab();
@@ -6983,60 +7070,39 @@
           break;
       }
 
-      const effectiveViewport = getEffectiveViewportMode();
-      const isSimulatingViewport = currentSession?.role === 'admin' && appState?.activeTab === 'admin';
-      const viewportFrameStyle =
-        effectiveViewport === 'mobile'
-          ? 'max-w-[390px] mx-auto border-x border-slate-800 shadow-2xl'
-          : effectiveViewport === 'tablet'
-          ? 'max-w-[768px] mx-auto border-x border-slate-800 shadow-2xl'
-          : effectiveViewport === 'tablet_land'
-          ? 'max-w-[1024px] mx-auto border-x border-slate-800 shadow-2xl'
-          : 'w-full';
-
       root.innerHTML = `
-        <div class="app-shell ${viewportFrameStyle}">
+        <div class="${frameClass}">
           ${renderTopBar()}
           <div id="status-banner">${renderBannerHtml()}</div>
           <main class="flex-1 pb-10">
             ${tabContent}
           </main>
-          ${
-            isSimulatingViewport
-              ? `<div class="container-main px-4 pb-4 text-center text-[11px] text-sky-400/80">
-                  Vista simulada: <strong>${esc(effectiveViewport)}</strong> (solo activa mientras estás en Admin)
-                </div>`
-              : ''
-          }
         </div>
       `;
     }
 
-    async function bootApplication() {
-      loadAll();
-      viewportPreviewMode = detectRealDeviceViewportMode();
-      renderApp();
-      if (supabaseConfig.url && supabaseConfig.anonKey && shouldAllowBackgroundSync()) {
-        await pullFromSupabaseIfConfigured({ force: true });
-      }
-      startSupabaseLivePolling();
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bootApplication);
-    } else {
-      bootApplication();
-    }
-
-    window.addEventListener('resize', () => {
-      if (!(currentSession?.role === 'admin' && appState?.activeTab === 'admin')) {
-        const nextMode = detectRealDeviceViewportMode();
-        if (nextMode !== viewportPreviewMode) {
-          viewportPreviewMode = nextMode;
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    loadAll();
+    viewportPreviewMode = detectRealDeviceViewportMode();
+    renderApp();
+    startSupabaseLivePolling();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        if (currentSession?.role === 'admin' && appState?.activeTab === 'admin') {
+          return;
+        }
+        const detected = detectRealDeviceViewportMode();
+        if (viewportPreviewMode !== detected) {
+          viewportPreviewMode = detected;
           renderApp();
         }
-      }
-    });
+      });
+    }
+    if (supabaseConfig.url && supabaseConfig.anonKey && shouldAllowBackgroundSync()) {
+      pullFromSupabaseIfConfigured();
+    }
   </script>
 </body>
 </html>
