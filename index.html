@@ -1184,6 +1184,188 @@
       syncActiveLiveMatchPointer();
     }
 
+    // =========================================================================
+    // HELPERS DE CONSULTA DE EQUIPOS, TORNEOS, JUGADORES, DORSALES Y PERMISOS
+    // =========================================================================
+    function getTeamById(teamId) {
+      if (!teamId || !appState?.teams) return null;
+      return appState.teams.find((t) => t.id === teamId) || null;
+    }
+
+    function getTournamentById(tournamentId) {
+      if (!tournamentId || !appState?.tournaments) return null;
+      return appState.tournaments.find((tr) => tr.id === tournamentId) || null;
+    }
+
+    function getPlayerById(playerId) {
+      if (!playerId || !appState?.playersDb) return null;
+      const resolvedId = resolveCanonicalPlayerId(playerId);
+      return (
+        appState.playersDb.find((p) => p.id === resolvedId) ||
+        appState.playersDb.find((p) => p.id === playerId) ||
+        null
+      );
+    }
+
+    function getUserRecord(sessionObj = currentSession) {
+      if (!sessionObj) return null;
+      return (
+        usersList.find(
+          (u) =>
+            u.id === sessionObj.userId ||
+            String(u.username || '').toLowerCase() === String(sessionObj.username || '').toLowerCase()
+        ) || null
+      );
+    }
+
+    function getManagedTeamIdsForUser(userObj) {
+      if (!userObj) return [];
+      const raw = Array.isArray(userObj.managedTeamIds)
+        ? userObj.managedTeamIds
+        : Array.isArray(userObj.assignedTeamIds)
+        ? userObj.assignedTeamIds
+        : [];
+      return Array.from(new Set(raw.filter(Boolean)));
+    }
+
+    function getVisibleTeams() {
+      return Array.isArray(appState?.teams) ? appState.teams : [];
+    }
+
+    function canManageTeam(teamId) {
+      if (!teamId || !currentSession) return false;
+      if (currentSession.role === 'admin') return true;
+      const userObj = getUserRecord(currentSession);
+      if (!userObj) return false;
+      return getManagedTeamIdsForUser(userObj).includes(teamId);
+    }
+
+    function canManagePlayer(player) {
+      if (!player || !currentSession) return false;
+      if (currentSession.role === 'admin') return true;
+      const teamIds = Array.isArray(player.teamIds) ? player.teamIds : [];
+      if (!teamIds.length) {
+        return String(player.createdBy || '').toLowerCase() === String(currentSession.username || '').toLowerCase();
+      }
+      return teamIds.some((tid) => canManageTeam(tid));
+    }
+
+    function requestManagerPermissionForTeam(teamId) {
+      const tm = getTeamById(teamId);
+      if (!tm || !currentSession) return;
+      appState.managerPermissionRequests = Array.isArray(appState.managerPermissionRequests)
+        ? appState.managerPermissionRequests
+        : [];
+      const alreadyPending = appState.managerPermissionRequests.some(
+        (r) =>
+          r.status === 'pending' &&
+          r.teamId === teamId &&
+          String(r.username || '').toLowerCase() === String(currentSession.username || '').toLowerCase()
+      );
+      if (alreadyPending) {
+        setBanner('Ya tenés una solicitud pendiente de Gestor para este plantel.', 'info');
+        return;
+      }
+      appState.managerPermissionRequests.unshift({
+        id: uid('mgr'),
+        username: currentSession.username,
+        fullName: currentSession.fullName || currentSession.username,
+        teamId: tm.id,
+        teamLabel: formatTeamLabel(tm),
+        createdAt: new Date().toISOString(),
+        status: 'pending'
+      });
+      logAudit('REQUEST_MANAGER_PERMISSION', `Solicitó ser Gestor de ${formatTeamLabel(tm)}`);
+      persistAll();
+      setBanner(`Solicitud enviada al Administrador para gestionar "${formatTeamLabel(tm)}".`, 'success');
+      renderApp();
+    }
+
+    function getPlayerNumberForTeam(player, teamId) {
+      if (!player) return '';
+      if (teamId && player.numbersByTeam && typeof player.numbersByTeam === 'object') {
+        const teamSpecific = player.numbersByTeam[teamId];
+        if (teamSpecific !== undefined && teamSpecific !== null && String(teamSpecific).trim() !== '') {
+          return String(teamSpecific).trim();
+        }
+      }
+      return player.number !== undefined && player.number !== null ? String(player.number).trim() : '';
+    }
+
+    function getCategoryForAge(age) {
+      const n = Number(age);
+      if (Number.isNaN(n) || n < 0) return null;
+      if (n <= 12) return 'Sub-12';
+      if (n === 13) return 'Sub-13';
+      if (n === 14) return 'Sub-14';
+      if (n === 15) return 'Sub-15';
+      if (n === 16) return 'Sub-16';
+      if (n === 17) return 'Sub-17';
+      if (n === 18) return 'Sub-18';
+      if (n <= 21) return 'Sub-21';
+      return 'Primera';
+    }
+
+    function getCategoryRankIndex(categoryName = '') {
+      const idx = CATEGORIES.indexOf(String(categoryName || '').trim());
+      return idx >= 0 ? idx : 999;
+    }
+
+    function getPrimaryJerseyNumberForDbPlayer(player) {
+      if (!player) return '';
+      const assignedTeams = (Array.isArray(player.teamIds) ? player.teamIds : [])
+        .map((tid) => getTeamById(tid))
+        .filter(Boolean);
+
+      if (!assignedTeams.length) {
+        return player.number ? String(player.number).trim() : '';
+      }
+
+      // Priorizar la temporada más reciente disponible para el jugador
+      const maxSeason = Math.max(...assignedTeams.map((t) => Number(t.season) || 0));
+      const latestSeasonTeams = assignedTeams.filter((t) => (Number(t.season) || 0) === maxSeason);
+      const pool = latestSeasonTeams.length ? latestSeasonTeams : assignedTeams;
+
+      // 1. Si tiene fecha de nacimiento, priorizar la categoría correspondiente a su edad natal
+      if (player.birthDate) {
+        const birthYear = Number(String(player.birthDate).slice(0, 4));
+        if (!Number.isNaN(birthYear) && birthYear > 1950) {
+          const refYear = maxSeason > 2000 ? maxSeason : new Date().getFullYear();
+          const natalCat = getCategoryForAge(refYear - birthYear);
+          if (natalCat) {
+            const natalTeam = pool.find((t) => String(t.category || '').trim() === natalCat);
+            if (natalTeam) {
+              const num = getPlayerNumberForTeam(player, natalTeam.id);
+              if (num) return num;
+            }
+          }
+        }
+      }
+
+      // 2. Si no tiene fecha de nacimiento definida (o no coincide categoría natal), usar la categoría más joven
+      const sortedByYoungest = [...pool].sort(
+        (a, b) => getCategoryRankIndex(a.category) - getCategoryRankIndex(b.category)
+      );
+      for (const tm of sortedByYoungest) {
+        const num = getPlayerNumberForTeam(player, tm.id);
+        if (num) return num;
+      }
+
+      return player.number ? String(player.number).trim() : '';
+    }
+
+    function getTeamPlayers(teamId) {
+      if (!teamId || !Array.isArray(appState?.playersDb)) return [];
+      return appState.playersDb
+        .filter((p) => Array.isArray(p.teamIds) && p.teamIds.includes(teamId))
+        .sort((a, b) => {
+          const numA = Number(getPlayerNumberForTeam(a, teamId)) || 999;
+          const numB = Number(getPlayerNumberForTeam(b, teamId)) || 999;
+          if (numA !== numB) return numA - numB;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+    }
+
     function persistAll(skipCloud = false) {
       if (!appState) return;
       syncActiveLiveMatchPointer();
