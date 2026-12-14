@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.25" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.25)</title>
+  <meta name="app-version" content="v1.10.26" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.26)</title>
   <style>
     /* =====================================================================
-       RESET, TIPOGRAFÍA Y ESTILOS OSCUROS DE ALTO CONTRASTE (v1.10.25)
+       RESET, TIPOGRAFÍA Y ESTILOS OSCUROS DE ALTO CONTRASTE (v1.10.26)
        ===================================================================== */
     *, *::before, *::after {
       box-sizing: border-box;
@@ -83,6 +83,19 @@
       border-color: #38bdf8 !important;
       color: #7dd3fc !important;
       -webkit-text-fill-color: #7dd3fc !important;
+    }
+
+    /* Transición suave para banner de eventos auto-ocultable */
+    .status-banner-box {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .status-banner-box.is-hiding {
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
     }
 
     /* =====================================================================
@@ -403,13 +416,13 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.25';
+    const APP_VERSION = 'v1.10.26';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión v1.10.25 con pantalla de acceso sin autologueo (como v1.10.24), nombres de jugadores en oscuro de alto contraste en DB y consolidación persistente de duplicados.'
+      notes: 'Versión v1.10.26 con banners auto-ocultables (2.5s), 3 modos de carga en Planteles (Manual, Masiva e Importar desde DB), pantalla de acceso sin autologueo y alto contraste.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -420,7 +433,7 @@
       autoSync: true
     });
 
-    const POSITIONS = ['ARMADOR', 'OPUESTO', 'PUNTA', 'CENTRAL', 'LÍBERO'];
+    const POSITIONS = ['ARMADOR', 'OPUESTO', 'PUNTA', 'CENTRAL', 'LÍBERO', 'UNIVERSAL'];
     const CATEGORIES = ['Sub-12', 'Sub-13', 'Sub-14', 'Sub-15', 'Sub-16', 'Sub-17', 'Sub-18', 'Sub-21', 'Primera'];
     const DEFAULT_LINES = ['VERDE', 'BLANCA', 'NEGRA', 'ÚNICA'];
 
@@ -432,6 +445,8 @@
     let currentSession = null;
     let supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG };
     let statusBanner = { message: '', type: 'info' };
+    let bannerHideTimer = null;
+    let bannerCleanupTimer = null;
 
     // Estados de edición vinculados directamente al formulario (sin setTimeout destructivo)
     let editingUserId = null;
@@ -439,6 +454,13 @@
     let adminPermFilterSeason = 'ALL';
     let adminPermFilterLine = 'ALL';
     let editingTeamId = null;
+    let rosterLoadMode = 'manual'; // 'manual' | 'bulk' | 'db'
+    let rosterBulkRawText = '';
+    let rosterDbImportSearch = '';
+    let rosterDbImportSeason = 'ALL';
+    let rosterDbImportCategory = 'ALL';
+    let rosterDbImportSelectedIds = [];
+    let rosterDbImportNumbers = {};
     let editingPlayerId = null;
     let activeEquiposSubmenu = null;
     let activeAdminSubmenu = null;
@@ -469,7 +491,7 @@
     let auditFilterSearch = '';
 
     // =========================================================================
-    // UTILIDADES GENERALES Y NOTIFICACIONES
+    // UTILIDADES GENERALES Y NOTIFICACIONES AUTO-OCULTABLES (2.5s)
     // =========================================================================
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -492,6 +514,42 @@
       }
     }
 
+    function clearBannerTimers() {
+      if (bannerHideTimer) {
+        clearTimeout(bannerHideTimer);
+        bannerHideTimer = null;
+      }
+      if (bannerCleanupTimer) {
+        clearTimeout(bannerCleanupTimer);
+        bannerCleanupTimer = null;
+      }
+    }
+
+    function dismissStatusBanner(immediate = false) {
+      clearBannerTimers();
+      const box = safeGetEl('status-banner-box');
+      if (immediate || !box) {
+        statusBanner = { message: '', type: 'info' };
+        const el = safeGetEl('status-banner');
+        if (el) el.innerHTML = '';
+        return;
+      }
+      box.classList.add('is-hiding');
+      bannerCleanupTimer = setTimeout(() => {
+        statusBanner = { message: '', type: 'info' };
+        const el = safeGetEl('status-banner');
+        if (el) el.innerHTML = '';
+      }, 360);
+    }
+
+    function scheduleBannerAutoDismiss() {
+      clearBannerTimers();
+      if (!statusBanner?.message) return;
+      bannerHideTimer = setTimeout(() => {
+        dismissStatusBanner(false);
+      }, 2500);
+    }
+
     function setBanner(message, type = 'info') {
       statusBanner = { message, type };
       const el = safeGetEl('status-banner');
@@ -500,6 +558,7 @@
           el.innerHTML = renderBannerHtml();
         } catch (_err) {}
       }
+      scheduleBannerAutoDismiss();
     }
 
     function renderBannerHtml() {
@@ -513,9 +572,9 @@
       const cls = palette[statusBanner.type] || palette.info;
       return `
         <div class="container-main px-4 pt-3">
-          <div class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs font-medium ${cls}">
+          <div id="status-banner-box" class="status-banner-box flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs font-medium ${cls}">
             <span>${esc(statusBanner.message)}</span>
-            <button type="button" onclick="statusBanner={message:'',type:'info'};renderApp();" class="opacity-70 hover:opacity-100 font-bold">✕</button>
+            <button type="button" onclick="dismissStatusBanner(true)" class="opacity-70 hover:opacity-100 font-bold bg-transparent border-0 text-inherit">✕</button>
           </div>
         </div>
       `;
@@ -883,7 +942,7 @@
             role: 'admin',
             category: 'SISTEMA',
             action: 'SEED_INIT',
-            detail: 'Inicializó datos de ejemplo de Defensores de Banfield (v1.10.25)'
+            detail: 'Inicializó datos de ejemplo de Defensores de Banfield (v1.10.26)'
           }
         ],
         preMatch: {
@@ -1141,245 +1200,401 @@
     }
 
     // =========================================================================
-    // CONSULTAS DE ENTIDADES, EDAD/CATEGORÍA Y DORSAL POR EDAD
+    // PLANTELES, CARGA MANUAL / MASIVA / DB, DUPLICADOS Y PASE DE TEMPORADA
     // =========================================================================
-    function getPlayerById(playerId) {
-      if (!playerId || !appState) return null;
-      return (appState.playersDb || []).find((p) => p.id === playerId) || null;
+    function normalizePositionLabel(rawPos = '') {
+      const clean = String(rawPos || '')
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!clean) return 'PUNTA';
+      if (clean.startsWith('ARM')) return 'ARMADOR';
+      if (clean.startsWith('OP')) return 'OPUESTO';
+      if (clean.startsWith('CEN')) return 'CENTRAL';
+      if (clean.startsWith('LIB')) return 'LÍBERO';
+      if (clean.startsWith('UNI')) return 'UNIVERSAL';
+      if (clean.startsWith('PUN')) return 'PUNTA';
+      return 'PUNTA';
     }
 
-    function getTeamById(teamId) {
-      if (!teamId || !appState) return null;
-      return (appState.teams || []).find((t) => t.id === teamId) || null;
-    }
-
-    function getTournamentById(tournamentId) {
-      if (!tournamentId || !appState) return null;
-      return (appState.tournaments || []).find((tr) => tr.id === tournamentId) || null;
-    }
-
-    function getTeamPlayers(teamId) {
-      if (!teamId || !appState) return [];
-      return (appState.playersDb || []).filter((p) => Array.isArray(p.teamIds) && p.teamIds.includes(teamId));
-    }
-
-    function getPlayerNumberForTeam(player, teamId = null) {
-      if (!player) return '';
-      if (teamId && player.numbersByTeam && typeof player.numbersByTeam === 'object') {
-        const specific = String(player.numbersByTeam[teamId] ?? '').trim();
-        if (specific) return specific;
+    function addManualPlayerToTeam(teamId) {
+      const tm = getTeamById(teamId);
+      if (!tm) return;
+      if (!canManageTeam(teamId)) {
+        setBanner('Modo Lector: no tenés permiso de Gestor de contenido en este equipo.', 'warning');
+        return;
       }
-      return String(player.number ?? '').trim();
-    }
 
-    function parseCategoryRank(categoryStr = '') {
-      const clean = String(categoryStr || '').trim();
-      const idx = CATEGORIES.indexOf(clean);
-      if (idx >= 0) return idx;
-      const subMatch = clean.match(/sub[-\s]?(\d{1,2})/i);
-      if (subMatch) {
-        const ageNum = Number(subMatch[1]);
-        if (ageNum <= 12) return 0;
-        if (ageNum === 13) return 1;
-        if (ageNum === 14) return 2;
-        if (ageNum === 15) return 3;
-        if (ageNum === 16) return 4;
-        if (ageNum === 17) return 5;
-        if (ageNum === 18) return 6;
-        if (ageNum <= 21) return 7;
-        return 8;
+      const numberVal = (safeGetEl('roster-manual-num')?.value || '').trim();
+      const nameVal = (safeGetEl('roster-manual-name')?.value || '').trim();
+      const posVal = normalizePositionLabel(safeGetEl('roster-manual-pos')?.value || 'PUNTA');
+      const birthVal = normalizeBirthDateInput(safeGetEl('roster-manual-birth')?.value || '');
+
+      if (!nameVal) {
+        setBanner('Ingresá el nombre y apellido del jugador.', 'warning');
+        return;
       }
-      if (/primera/i.test(clean)) return 8;
-      return 99;
-    }
 
-    function getCategoryForAge(ageYears) {
-      const age = Number(ageYears);
-      if (!Number.isFinite(age) || age <= 0) return null;
-      if (age <= 12) return 'Sub-12';
-      if (age === 13) return 'Sub-13';
-      if (age === 14) return 'Sub-14';
-      if (age === 15) return 'Sub-15';
-      if (age === 16) return 'Sub-16';
-      if (age === 17) return 'Sub-17';
-      if (age === 18) return 'Sub-18';
-      if (age <= 21) return 'Sub-21';
-      return 'Primera';
-    }
+      const existingExact = (appState.playersDb || []).find(
+        (p) => normalizePlayerNameForCompare(p.name) === normalizePlayerNameForCompare(nameVal)
+      );
 
-    function computePlayerAge(player, referenceYear = 2026) {
-      if (!player) return null;
-      const rawBirth = String(player.birthDate || '').trim();
-      const refYear = Number(referenceYear) || 2026;
-
-      if (rawBirth) {
-        const isoMatch = rawBirth.match(/^(\d{4})-(\d{2})-(\d{2})/);
-        if (isoMatch) {
-          const bYear = Number(isoMatch[1]);
-          const bMonth = Number(isoMatch[2]);
-          const bDay = Number(isoMatch[3]);
-          if (bYear > 1920 && bYear <= refYear) {
-            if (refYear === 2026) {
-              const now = new Date();
-              let age = now.getFullYear() - bYear;
-              const mDiff = (now.getMonth() + 1) - bMonth;
-              if (mDiff < 0 || (mDiff === 0 && now.getDate() < bDay)) {
-                age--;
-              }
-              return age >= 0 ? age : null;
-            }
-            return Math.max(0, refYear - bYear);
-          }
+      if (existingExact) {
+        existingExact.teamIds = Array.from(new Set([...(existingExact.teamIds || []), teamId]));
+        existingExact.numbersByTeam =
+          existingExact.numbersByTeam && typeof existingExact.numbersByTeam === 'object'
+            ? { ...existingExact.numbersByTeam }
+            : {};
+        if (numberVal) {
+          existingExact.numbersByTeam[teamId] = numberVal;
+          if (!existingExact.number) existingExact.number = numberVal;
         }
-        const yearOnlyMatch = rawBirth.match(/(\d{4})/);
-        if (yearOnlyMatch) {
-          const bYear = Number(yearOnlyMatch[1]);
-          if (bYear > 1920 && bYear <= refYear) {
-            return Math.max(0, refYear - bYear);
-          }
+        if (posVal && (!existingExact.position || existingExact.position === 'PUNTA')) {
+          existingExact.position = posVal;
         }
+        if (birthVal && !existingExact.birthDate) {
+          existingExact.birthDate = birthVal;
+        }
+        logAudit('LINK_EXISTING_PLAYER_TEAM', `Vinculó jugador existente "${existingExact.name}" a ${formatTeamLabel(tm)}`);
+        persistAll();
+        setBanner(`Jugador existente "${existingExact.name}" vinculado al plantel${numberVal ? ` con dorsal #${numberVal}` : ''}.`, 'success');
+        renderApp();
+        return;
       }
 
-      if (Number.isFinite(Number(player.birthYear)) && Number(player.birthYear) > 1920) {
-        return Math.max(0, refYear - Number(player.birthYear));
-      }
-      if (Number.isFinite(Number(player.age)) && Number(player.age) > 0) {
-        return Number(player.age);
-      }
-      return null;
+      const newPlayer = {
+        id: uid('ply'),
+        number: numberVal,
+        name: nameVal,
+        position: posVal,
+        birthDate: birthVal,
+        line: tm.line || 'ÚNICA',
+        createdBy: currentSession?.username || 'sistema',
+        teamIds: [teamId],
+        numbersByTeam: numberVal ? { [teamId]: numberVal } : {}
+      };
+      appState.playersDb = appState.playersDb || [];
+      appState.playersDb.push(newPlayer);
+      logAudit('ADD_MANUAL_PLAYER_TEAM', `Agregó "${newPlayer.name}" a ${formatTeamLabel(tm)}`);
+      persistAll();
+      setBanner(`Jugador "${newPlayer.name}" agregado al plantel.`, 'success');
+      renderApp();
     }
 
-    function getPrimaryJerseyNumberForDbPlayer(player) {
-      if (!player) return '';
-      const assignedTeams = (player.teamIds || [])
-        .map((tid) => getTeamById(tid))
+    function parseBulkRosterLines(rawText = '') {
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
         .filter(Boolean);
 
-      if (!assignedTeams.length) {
-        return String(player.number ?? '').trim();
-      }
-
-      const age = computePlayerAge(player, 2026);
-      const sortBySeasonDesc = (a, b) => (Number(b.season) || 0) - (Number(a.season) || 0);
-
-      if (age !== null) {
-        const ageCat = getCategoryForAge(age);
-        const ageRank = ageCat ? parseCategoryRank(ageCat) : null;
-
-        const exactCatTeams = assignedTeams
-          .filter((t) => ageCat && String(t.category || '').toLowerCase() === ageCat.toLowerCase())
-          .sort(sortBySeasonDesc);
-        if (exactCatTeams.length) {
-          const num = getPlayerNumberForTeam(player, exactCatTeams[0].id);
-          if (num) return num;
-        }
-
-        if (ageRank !== null) {
-          const sortedByProximity = [...assignedTeams].sort((a, b) => {
-            const diffA = Math.abs(parseCategoryRank(a.category) - ageRank);
-            const diffB = Math.abs(parseCategoryRank(b.category) - ageRank);
-            if (diffA !== diffB) return diffA - diffB;
-            return (Number(b.season) || 0) - (Number(a.season) || 0);
-          });
-          for (const tm of sortedByProximity) {
-            const num = getPlayerNumberForTeam(player, tm.id);
-            if (num) return num;
+      return lines.map((line, idx) => {
+        let parts = [];
+        if (line.includes('\t')) {
+          parts = line.split('\t').map((s) => s.trim()).filter(Boolean);
+        } else if (line.includes(';')) {
+          parts = line.split(';').map((s) => s.trim()).filter(Boolean);
+        } else if (line.includes(',')) {
+          parts = line.split(',').map((s) => s.trim()).filter(Boolean);
+        } else if (/\s+[-–—]\s+/.test(line)) {
+          parts = line.split(/\s+[-–—]\s+/).map((s) => s.trim()).filter(Boolean);
+        } else {
+          const m = line.match(/^#?(\d{1,3})\s+(.+)$/);
+          if (m) {
+            parts = [m[1], m[2]];
+          } else {
+            parts = [line];
           }
         }
-      } else {
-        const sortedYoungestFirst = [...assignedTeams].sort((a, b) => {
-          const rankA = parseCategoryRank(a.category);
-          const rankB = parseCategoryRank(b.category);
-          if (rankA !== rankB) return rankA - rankB;
-          return (Number(b.season) || 0) - (Number(a.season) || 0);
-        });
-        for (const tm of sortedYoungestFirst) {
-          const num = getPlayerNumberForTeam(player, tm.id);
-          if (num) return num;
+
+        let number = '';
+        let name = '';
+        let position = 'PUNTA';
+        let birthDate = '';
+
+        if (parts.length >= 2 && /^#?\d{1,3}$/.test(parts[0])) {
+          number = parts[0].replace(/^#/, '');
+          name = parts[1] || '';
+          if (parts[2]) position = normalizePositionLabel(parts[2]);
+          if (parts[3]) birthDate = normalizeBirthDateInput(parts[3]);
+        } else if (parts.length >= 2) {
+          name = parts[0] || '';
+          if (/^#?\d{1,3}$/.test(parts[1])) {
+            number = parts[1].replace(/^#/, '');
+            if (parts[2]) position = normalizePositionLabel(parts[2]);
+          } else {
+            position = normalizePositionLabel(parts[1]);
+            if (parts[2]) birthDate = normalizeBirthDateInput(parts[2]);
+          }
+        } else {
+          name = parts[0] || '';
         }
-      }
 
-      return String(player.number ?? '').trim();
-    }
+        const existingMatch = name
+          ? (appState?.playersDb || []).find(
+              (p) => normalizePlayerNameForCompare(p.name) === normalizePlayerNameForCompare(name)
+            ) || null
+          : null;
 
-    function getUserRecord(sessionObj = currentSession) {
-      if (!sessionObj) return null;
-      return (
-        usersList.find(
-          (u) =>
-            u.id === sessionObj.userId ||
-            String(u.username || '').toLowerCase() === String(sessionObj.username || '').toLowerCase()
-        ) || null
-      );
-    }
-
-    function getManagedTeamIdsForUser(userObj) {
-      if (!userObj) return [];
-      if (Array.isArray(userObj.managedTeamIds)) return userObj.managedTeamIds;
-      if (Array.isArray(userObj.assignedTeamIds)) return userObj.assignedTeamIds;
-      return [];
-    }
-
-    function getVisibleTeams() {
-      if (!currentSession) return [];
-      return Array.isArray(appState?.teams) ? appState.teams : [];
-    }
-
-    function canManageTeam(teamId, sessionObj = currentSession) {
-      if (!sessionObj || !teamId) return false;
-      if (sessionObj.role === 'admin') return true;
-      const userObj = getUserRecord(sessionObj);
-      if (!userObj || userObj.active === false) return false;
-      return getManagedTeamIdsForUser(userObj).includes(teamId);
-    }
-
-    function canManagePlayer(player, sessionObj = currentSession) {
-      if (!sessionObj || !player) return false;
-      if (sessionObj.role === 'admin') return true;
-      const teamIds = Array.isArray(player.teamIds) ? player.teamIds : [];
-      if (!teamIds.length) {
-        return Boolean(player.createdBy && String(player.createdBy).toLowerCase() === String(sessionObj.username || '').toLowerCase());
-      }
-      return teamIds.some((tid) => canManageTeam(tid, sessionObj));
-    }
-
-    function requestManagerPermissionForTeam(teamId) {
-      if (!currentSession || !teamId || !appState) return;
-      const team = getTeamById(teamId);
-      if (!team) return;
-
-      if (canManageTeam(teamId)) {
-        setBanner(`Ya tenés permiso de Gestor de contenido para ${formatTeamLabel(team)}.`, 'info');
-        return;
-      }
-
-      appState.managerPermissionRequests = Array.isArray(appState.managerPermissionRequests)
-        ? appState.managerPermissionRequests
-        : [];
-
-      const alreadyPending = appState.managerPermissionRequests.some(
-        (r) =>
-          r.status === 'pending' &&
-          r.teamId === teamId &&
-          String(r.username || '').toLowerCase() === String(currentSession.username || '').toLowerCase()
-      );
-      if (alreadyPending) {
-        setBanner(`Ya enviaste una solicitud de Gestor de contenido para ${formatTeamLabel(team)}.`, 'info');
-        return;
-      }
-
-      appState.managerPermissionRequests.unshift({
-        id: uid('mpr'),
-        username: currentSession.username,
-        fullName: currentSession.fullName || currentSession.username,
-        teamId,
-        teamLabel: formatTeamLabel(team),
-        status: 'pending',
-        createdAt: new Date().toISOString()
+        return {
+          rowNum: idx + 1,
+          raw: line,
+          number,
+          name: name.trim(),
+          position,
+          birthDate,
+          valid: Boolean(name && name.trim().length >= 2),
+          existingMatch
+        };
       });
-      logAudit('MANAGER_PERMISSION_REQUEST', `Solicitó permiso de Gestor de contenido para ${formatTeamLabel(team)}`);
+    }
+
+    function handleBulkRosterTextInput(nextText) {
+      rosterBulkRawText = String(nextText ?? '');
+      const previewBox = safeGetEl('roster-bulk-preview');
+      if (!previewBox) return;
+      previewBox.innerHTML = renderBulkRosterPreviewHtml(rosterBulkRawText);
+    }
+
+    function renderBulkRosterPreviewHtml(rawText) {
+      const parsed = parseBulkRosterLines(rawText);
+      const validRows = parsed.filter((r) => r.valid);
+      if (!parsed.length) {
+        return `<div class="text-xs text-slate-500 italic">Pegá el listado arriba para ver la vista previa antes de importar.</div>`;
+      }
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-extrabold text-sky-300">Vista previa: ${validRows.length} fila(s) válida(s) de ${parsed.length}</span>
+            <span class="text-[11px] text-slate-400">Si un nombre ya existe en la DB, se vincula sin duplicar</span>
+          </div>
+          <div class="max-h-56 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/90">
+            <table class="text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                  <th class="py-1.5 px-2.5">Dorsal</th>
+                  <th class="py-1.5 px-2.5">Jugador</th>
+                  <th class="py-1.5 px-2.5">Puesto</th>
+                  <th class="py-1.5 px-2.5">Estado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                ${parsed
+                  .map(
+                    (r) => `<tr>
+                      <td class="py-1.5 px-2.5 font-extrabold text-emerald-400">#${esc(r.number || '-')}</td>
+                      <td class="py-1.5 px-2.5 font-bold text-white">${esc(r.name || r.raw)}</td>
+                      <td class="py-1.5 px-2.5 text-slate-300">${esc(r.position)}</td>
+                      <td class="py-1.5 px-2.5">
+                        ${
+                          !r.valid
+                            ? `<span class="text-rose-400 font-bold">Inválida</span>`
+                            : r.existingMatch
+                            ? `<span class="text-amber-300 font-bold">Vincula existente</span>`
+                            : `<span class="text-emerald-300 font-bold">Nuevo en DB</span>`
+                        }
+                      </td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function executeBulkRosterImport(teamId) {
+      const tm = getTeamById(teamId);
+      if (!tm) return;
+      if (!canManageTeam(teamId)) {
+        setBanner('Modo Lector: no tenés permiso de Gestor de contenido en este equipo.', 'warning');
+        return;
+      }
+
+      const parsed = parseBulkRosterLines(rosterBulkRawText).filter((r) => r.valid);
+      if (!parsed.length) {
+        setBanner('No hay filas válidas para importar. Verificá el formato (ej. 7 - Fidel Alarcón - Armador).', 'warning');
+        return;
+      }
+
+      let createdCount = 0;
+      let linkedCount = 0;
+      appState.playersDb = appState.playersDb || [];
+
+      parsed.forEach((row) => {
+        const existing = appState.playersDb.find(
+          (p) => normalizePlayerNameForCompare(p.name) === normalizePlayerNameForCompare(row.name)
+        );
+        if (existing) {
+          existing.teamIds = Array.from(new Set([...(existing.teamIds || []), teamId]));
+          existing.numbersByTeam =
+            existing.numbersByTeam && typeof existing.numbersByTeam === 'object'
+              ? { ...existing.numbersByTeam }
+              : {};
+          if (row.number) {
+            existing.numbersByTeam[teamId] = row.number;
+            if (!existing.number) existing.number = row.number;
+          }
+          if (row.birthDate && !existing.birthDate) existing.birthDate = row.birthDate;
+          linkedCount++;
+        } else {
+          appState.playersDb.push({
+            id: uid('ply'),
+            number: row.number,
+            name: row.name,
+            position: row.position || 'PUNTA',
+            birthDate: row.birthDate || '',
+            line: tm.line || 'ÚNICA',
+            createdBy: currentSession?.username || 'sistema',
+            teamIds: [teamId],
+            numbersByTeam: row.number ? { [teamId]: row.number } : {}
+          });
+          createdCount++;
+        }
+      });
+
+      rosterBulkRawText = '';
+      logAudit('BULK_IMPORT_ROSTER', `Importó ${parsed.length} jugador(es) a ${formatTeamLabel(tm)} (${createdCount} nuevos, ${linkedCount} vinculados)`);
       persistAll();
-      setBanner(`Solicitud enviada al Administrador para ser Gestor de contenido de ${formatTeamLabel(team)}.`, 'success');
+      setBanner(`Jugadores importados: ${createdCount} nuevo(s) y ${linkedCount} vinculado(s) al plantel.`, 'success');
+      renderApp();
+    }
+
+    function toggleRosterDbImportPlayer(playerId, isChecked, suggestedNumber = '') {
+      if (!playerId) return;
+      const set = new Set(rosterDbImportSelectedIds);
+      if (isChecked) {
+        set.add(playerId);
+        if (rosterDbImportNumbers[playerId] === undefined) {
+          rosterDbImportNumbers[playerId] = String(suggestedNumber || '');
+        }
+      } else {
+        set.delete(playerId);
+      }
+      rosterDbImportSelectedIds = Array.from(set);
+      renderApp();
+    }
+
+    function updateRosterDbImportNumber(playerId, val) {
+      if (!playerId) return;
+      rosterDbImportNumbers[playerId] = String(val ?? '').trim();
+    }
+
+    function importSelectedPlayersFromDbToTeam(teamId) {
+      const tm = getTeamById(teamId);
+      if (!tm) return;
+      if (!canManageTeam(teamId)) {
+        setBanner('Modo Lector: no tenés permiso de Gestor de contenido en este equipo.', 'warning');
+        return;
+      }
+      if (!rosterDbImportSelectedIds.length) {
+        setBanner('Seleccioná al menos un jugador de la Base de Datos para sumar al plantel.', 'warning');
+        return;
+      }
+
+      let addedCount = 0;
+      rosterDbImportSelectedIds.forEach((pid) => {
+        const p = getPlayerById(pid);
+        if (!p) return;
+        p.teamIds = Array.from(new Set([...(p.teamIds || []), teamId]));
+        const customNum =
+          rosterDbImportNumbers[pid] !== undefined
+            ? String(rosterDbImportNumbers[pid]).trim()
+            : getPrimaryJerseyNumberForDbPlayer(p);
+        p.numbersByTeam =
+          p.numbersByTeam && typeof p.numbersByTeam === 'object' ? { ...p.numbersByTeam } : {};
+        if (customNum) {
+          p.numbersByTeam[teamId] = customNum;
+          if (!p.number) p.number = customNum;
+        }
+        addedCount++;
+      });
+
+      rosterDbImportSelectedIds = [];
+      rosterDbImportNumbers = {};
+      logAudit('IMPORT_DB_PLAYERS_TO_TEAM', `Sumó ${addedCount} jugador(es) desde DB a ${formatTeamLabel(tm)}`);
+      persistAll();
+      setBanner(`Jugadores importados desde la Base de Datos: ${addedCount} agregado(s) al plantel.`, 'success');
+      renderApp();
+    }
+
+    function removePlayerFromTeam(playerId, teamId) {
+      const p = getPlayerById(playerId);
+      const tm = getTeamById(teamId);
+      if (!p || !tm) return;
+      if (!canManageTeam(teamId)) {
+        setBanner('Modo Lector: no tenés permiso de Gestor de contenido en este equipo.', 'warning');
+        return;
+      }
+      p.teamIds = (p.teamIds || []).filter((id) => id !== teamId);
+      if (p.numbersByTeam && typeof p.numbersByTeam === 'object') {
+        delete p.numbersByTeam[teamId];
+      }
+      logAudit('UNASSIGN_PLAYER_TEAM', `Quitó a ${p.name} del plantel ${formatTeamLabel(tm)}`);
+      persistAll();
+      setBanner(`"${p.name}" quitado del plantel (conserva su perfil en la DB general).`, 'info');
+      renderApp();
+    }
+
+    function saveTeamFromForm() {
+      const name = (safeGetEl('team-name')?.value || '').trim();
+      const category = safeGetEl('team-category')?.value || 'Sub-14';
+      const line = (safeGetEl('team-line')?.value || 'ÚNICA').trim().toUpperCase();
+      const season = Number(safeGetEl('team-season')?.value) || 2026;
+
+      if (!name) {
+        setBanner('Ingresá el nombre del plantel (ej. Defensores de Banfield).', 'warning');
+        return;
+      }
+
+      if (editingTeamId) {
+        if (!canManageTeam(editingTeamId)) {
+          setBanner('Modo Lector: no tenés permiso de Gestor de contenido para editar este equipo.', 'warning');
+          return;
+        }
+        const tm = getTeamById(editingTeamId);
+        if (tm) {
+          tm.name = name;
+          tm.category = category;
+          tm.line = line;
+          tm.season = season;
+          logAudit('EDIT_TEAM', `Editó plantel ${formatTeamLabel(tm)}`);
+          setBanner(`Plantel actualizado (${formatTeamLabel(tm)}).`, 'success');
+        }
+      } else {
+        const newTeam = {
+          id: uid('tm'),
+          name,
+          category,
+          line,
+          season,
+          createdBy: currentSession?.username || 'sistema'
+        };
+        appState.teams.push(newTeam);
+        if (currentSession?.role !== 'admin') {
+          const userObj = getUserRecord(currentSession);
+          if (userObj) {
+            const nextManaged = Array.from(new Set([...getManagedTeamIdsForUser(userObj), newTeam.id]));
+            userObj.managedTeamIds = nextManaged;
+            userObj.assignedTeamIds = nextManaged;
+          }
+        }
+        editingTeamId = newTeam.id;
+        appState.activeTeamId = newTeam.id;
+        logAudit('ADD_TEAM', `Creó plantel ${formatTeamLabel(newTeam)}`);
+        setBanner(`Equipo "${formatTeamLabel(newTeam)}" creado. Ya podés cargar sus integrantes.`, 'success');
+      }
+
+      persistAll();
+      renderApp();
+    }
+
+    function cancelEditTeam() {
+      editingTeamId = null;
+      rosterDbImportSelectedIds = [];
+      rosterDbImportNumbers = {};
+      rosterBulkRawText = '';
       renderApp();
     }
 
@@ -2751,6 +2966,13 @@
       if (!tm) return;
       editingTeamId = tm.id;
       appState.activeTeamId = tm.id;
+      rosterLoadMode = 'manual';
+      rosterBulkRawText = '';
+      rosterDbImportSearch = '';
+      rosterDbImportSeason = 'ALL';
+      rosterDbImportCategory = 'ALL';
+      rosterDbImportSelectedIds = [];
+      rosterDbImportNumbers = {};
       renderApp();
     }
 
@@ -4318,6 +4540,26 @@
         const canEditManagedTeam = managedTeam ? canManageTeam(managedTeam.id) : false;
         const managedMembers = managedTeam ? getTeamPlayers(managedTeam.id) : [];
 
+        // Jugadores disponibles en DB que aún no forman parte de este plantel
+        const candidateDbPlayers = managedTeam
+          ? (appState.playersDb || []).filter((p) => {
+              if ((p.teamIds || []).includes(managedTeam.id)) return false;
+              const pTeams = (p.teamIds || []).map((tid) => getTeamById(tid)).filter(Boolean);
+              const q = String(rosterDbImportSearch || '').trim().toLowerCase();
+              const matchQ =
+                !q ||
+                String(p.name || '').toLowerCase().includes(q) ||
+                String(getPrimaryJerseyNumberForDbPlayer(p) || '').includes(q);
+              const matchSeason =
+                rosterDbImportSeason === 'ALL' ||
+                pTeams.some((t) => String(t.season || '') === String(rosterDbImportSeason));
+              const matchCat =
+                rosterDbImportCategory === 'ALL' ||
+                pTeams.some((t) => String(t.category || '') === String(rosterDbImportCategory));
+              return matchQ && matchSeason && matchCat;
+            })
+          : [];
+
         submenuBody = `
           <div class="space-y-6">
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
@@ -4375,11 +4617,205 @@
 
             ${
               managedTeam
-                ? `<div class="rounded-3xl bg-slate-900/90 border border-slate-700 p-6 space-y-4">
-                    <div class="flex items-center justify-between gap-2">
-                      <h4 class="text-base font-black text-white">👥 Integrantes de ${esc(formatTeamLabel(managedTeam))}</h4>
-                      <button type="button" onclick="cancelEditTeam()" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-bold text-slate-200">Cerrar</button>
+                ? `<div class="rounded-3xl bg-slate-900/90 border border-slate-700 p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 class="text-base font-black text-white">👥 Gestión de Plantel: ${esc(formatTeamLabel(managedTeam))}</h4>
+                        <div class="text-xs text-slate-400 mt-0.5">
+                          ${canEditManagedTeam ? 'Tenés permiso de Gestor: podés editar datos del plantel y cargar jugadores en 3 modalidades.' : 'Modo Lector: solo visualización del plantel.'}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        ${
+                          !canEditManagedTeam && currentSession?.role !== 'admin'
+                            ? `<button type="button" onclick="requestManagerPermissionForTeam('${esc(managedTeam.id)}')"
+                                class="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold px-3 py-1.5 text-xs">
+                                Solicitar ser Gestor
+                              </button>`
+                            : ''
+                        }
+                        <button type="button" onclick="cancelEditTeam()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200">Cerrar</button>
+                      </div>
                     </div>
+
+                    ${
+                      canEditManagedTeam
+                        ? `
+                        <div class="rounded-2xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+                          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Datos del Plantel</div>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <input id="team-name" type="text" value="${esc(managedTeam.name)}" placeholder="Nombre del club / equipo"
+                              onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                              class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                            <select id="team-category" class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                              ${CATEGORIES.map((cat) => `<option value="${cat}" ${managedTeam.category === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+                            </select>
+                            <select id="team-line" class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                              ${lines.map((ln) => `<option value="${esc(ln)}" ${String(managedTeam.line || '').toUpperCase() === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`).join('')}
+                            </select>
+                            <input id="team-season" type="number" value="${esc(managedTeam.season || 2026)}"
+                              onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                              class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                            <button type="button" onclick="saveTeamFromForm()"
+                              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                              Guardar Datos
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="rounded-2xl bg-slate-950/90 border border-sky-500/30 p-4 space-y-4">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-xs font-black uppercase tracking-wider text-sky-300">➕ Cargar Jugadores al Plantel</div>
+                            <div class="inline-flex flex-wrap gap-1.5">
+                              <button type="button" onclick="rosterLoadMode='manual'; renderApp();"
+                                class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
+                                  rosterLoadMode === 'manual'
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                                }">
+                                ✍️ Carga Manual (1 a 1)
+                              </button>
+                              <button type="button" onclick="rosterLoadMode='bulk'; renderApp();"
+                                class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
+                                  rosterLoadMode === 'bulk'
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                                }">
+                                📋 Carga Masiva (Listado)
+                              </button>
+                              <button type="button" onclick="rosterLoadMode='db'; renderApp();"
+                                class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
+                                  rosterLoadMode === 'db'
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                                }">
+                                🪪 Desde Base de Datos
+                              </button>
+                            </div>
+                          </div>
+
+                          ${
+                            rosterLoadMode === 'manual'
+                              ? `<div class="space-y-2.5">
+                                  <div class="text-xs text-slate-400">
+                                    Cargá un jugador nuevo o vinculá automáticamente si ya existe en la Base de Datos del club.
+                                  </div>
+                                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                                    <input id="roster-manual-num" type="text" placeholder="Dorsal #"
+                                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                                    <input id="roster-manual-name" type="text" placeholder="Nombre y Apellido"
+                                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                                    <select id="roster-manual-pos" class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                                      ${POSITIONS.map((pos) => `<option value="${pos}" ${pos === 'PUNTA' ? 'selected' : ''}>${pos}</option>`).join('')}
+                                    </select>
+                                    <input id="roster-manual-birth" type="date" title="Fecha de nacimiento (opcional)"
+                                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                                    <button type="button" onclick="addManualPlayerToTeam('${esc(managedTeam.id)}')"
+                                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                                      + Agregar al Plantel
+                                    </button>
+                                  </div>
+                                </div>`
+                              : rosterLoadMode === 'bulk'
+                              ? `<div class="space-y-3">
+                                  <div class="text-xs text-slate-400">
+                                    Pegá varias líneas desde Excel, WhatsApp o planilla FMV. Formatos aceptados: <code class="text-sky-300">7 - Fidel Alarcón - Armador</code>, <code class="text-sky-300">12, Matías Muhafra, Líbero</code> o separado por tabulación.
+                                  </div>
+                                  <textarea rows="4" oninput="handleBulkRosterTextInput(this.value)"
+                                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                    placeholder="Ej:&#10;7 - Fidel Alarcón - Armador&#10;12, Matías Muhafra, Líbero&#10;9 - Valentino Scavone - Punta"
+                                    class="w-full rounded-xl bg-slate-900 border border-slate-800 p-3 text-xs text-white font-mono">${esc(rosterBulkRawText)}</textarea>
+                                  <div id="roster-bulk-preview">${renderBulkRosterPreviewHtml(rosterBulkRawText)}</div>
+                                  <div class="flex justify-end">
+                                    <button type="button" onclick="executeBulkRosterImport('${esc(managedTeam.id)}')"
+                                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                                      📥 Importar Listado al Plantel
+                                    </button>
+                                  </div>
+                                </div>`
+                              : `<div class="space-y-3">
+                                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    <input type="text" value="${esc(rosterDbImportSearch)}"
+                                      oninput="rosterDbImportSearch=this.value; renderApp();"
+                                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                      placeholder="Buscar jugador en DB por nombre o dorsal..."
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+                                    <select onchange="rosterDbImportCategory=this.value; renderApp();"
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                                      <option value="ALL" ${rosterDbImportCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
+                                      ${CATEGORIES.map((cat) => `<option value="${cat}" ${rosterDbImportCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+                                    </select>
+                                    <select onchange="rosterDbImportSeason=this.value; renderApp();"
+                                      class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                                      <option value="ALL" ${rosterDbImportSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                                      ${availableSeasons.map((yr) => `<option value="${esc(yr)}" ${rosterDbImportSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`).join('')}
+                                    </select>
+                                  </div>
+
+                                  <div class="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+                                    ${
+                                      candidateDbPlayers.length
+                                        ? candidateDbPlayers
+                                            .map((cand) => {
+                                              const suggestedNum = getPrimaryJerseyNumberForDbPlayer(cand);
+                                              const isChecked = rosterDbImportSelectedIds.includes(cand.id);
+                                              const inputNum =
+                                                rosterDbImportNumbers[cand.id] !== undefined
+                                                  ? rosterDbImportNumbers[cand.id]
+                                                  : suggestedNum;
+                                              const candTeams = (cand.teamIds || [])
+                                                .map((tid) => getTeamById(tid))
+                                                .filter(Boolean)
+                                                .map((t) => `${t.category} ${t.season}`)
+                                                .join(', ');
+                                              return `
+                                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                                                  isChecked
+                                                    ? 'bg-emerald-950/30 border-emerald-400/50'
+                                                    : 'bg-slate-900 border-slate-800'
+                                                }">
+                                                  <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                                                    <input type="checkbox" ${isChecked ? 'checked' : ''}
+                                                      onchange="toggleRosterDbImportPlayer('${esc(cand.id)}', this.checked, '${esc(suggestedNum)}')"
+                                                      class="rounded border-slate-700" />
+                                                    <div>
+                                                      <span class="font-extrabold text-white">${esc(cand.name)}</span>
+                                                      <span class="text-slate-400 ml-1.5">(${esc(cand.position || 'PUNTA')})</span>
+                                                      ${candTeams ? `<span class="text-[11px] text-sky-300 ml-1.5">• ${esc(candTeams)}</span>` : ''}
+                                                    </div>
+                                                  </label>
+                                                  <div class="flex items-center gap-1.5">
+                                                    <span class="text-[11px] text-slate-400">Dorsal aquí:</span>
+                                                    <input type="text" value="${esc(inputNum)}" placeholder="#"
+                                                      oninput="updateRosterDbImportNumber('${esc(cand.id)}', this.value)"
+                                                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                                      class="w-16 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-right font-extrabold text-emerald-400" />
+                                                  </div>
+                                                </div>
+                                              `;
+                                            })
+                                            .join('')
+                                        : `<div class="text-xs text-slate-500 italic py-3 text-center">No hay jugadores disponibles fuera de este plantel con los filtros actuales.</div>`
+                                    }
+                                  </div>
+
+                                  <div class="flex items-center justify-between gap-2 pt-1">
+                                    <span class="text-xs text-slate-400">Seleccionados: <strong class="text-emerald-300">${rosterDbImportSelectedIds.length}</strong></span>
+                                    <button type="button" onclick="importSelectedPlayersFromDbToTeam('${esc(managedTeam.id)}')"
+                                      class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                                      ➕ Sumar Seleccionados al Plantel
+                                    </button>
+                                  </div>
+                                </div>`
+                          }
+                        </div>
+                        `
+                        : ''
+                    }
+
                     <div class="overflow-x-auto">
                       <table class="text-left border-collapse text-xs">
                         <thead>
@@ -4391,28 +4827,41 @@
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/70">
-                          ${managedMembers
-                            .map((m) => {
-                              const teamNum = getPlayerNumberForTeam(m, managedTeam.id);
-                              return `
-                                <tr>
-                                  <td class="py-2 px-3 font-extrabold text-emerald-400">#${esc(teamNum || '-')}</td>
-                                  <td class="py-2 px-3">
-                                    <button type="button" onclick="openPlayerProfile('${esc(m.id)}')" class="db-player-name-btn">
-                                      ${esc(m.name)}
-                                    </button>
-                                  </td>
-                                  <td class="py-2 px-3 text-slate-300">${esc(m.position || 'PUNTA')}</td>
-                                  <td class="py-2 px-3 text-right">
-                                    <button type="button" onclick="openPlayerProfile('${esc(m.id)}')"
-                                      class="rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
-                                      ${canEditManagedTeam ? 'Editar Perfil' : 'Ver Perfil'}
-                                    </button>
-                                  </td>
-                                </tr>
-                              `;
-                            })
-                            .join('')}
+                          ${
+                            managedMembers.length
+                              ? managedMembers
+                                  .map((m) => {
+                                    const teamNum = getPlayerNumberForTeam(m, managedTeam.id);
+                                    return `
+                                      <tr>
+                                        <td class="py-2 px-3 font-extrabold text-emerald-400">#${esc(teamNum || '-')}</td>
+                                        <td class="py-2 px-3">
+                                          <button type="button" onclick="openPlayerProfile('${esc(m.id)}')" class="db-player-name-btn"
+                                            style="background-color: #1e293b !important; color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; border: 1px solid #475569 !important;">
+                                            ${esc(m.name)}
+                                          </button>
+                                        </td>
+                                        <td class="py-2 px-3 text-slate-300">${esc(m.position || 'PUNTA')}</td>
+                                        <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                                          <button type="button" onclick="openPlayerProfile('${esc(m.id)}')"
+                                            class="rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
+                                            ${canEditManagedTeam ? 'Editar Perfil' : 'Ver Perfil'}
+                                          </button>
+                                          ${
+                                            canEditManagedTeam
+                                              ? `<button type="button" onclick="removePlayerFromTeam('${esc(m.id)}', '${esc(managedTeam.id)}')"
+                                                  class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                                  Quitar
+                                                </button>`
+                                              : ''
+                                          }
+                                        </td>
+                                      </tr>
+                                    `;
+                                  })
+                                  .join('')
+                              : `<tr><td colspan="4" class="py-5 text-center text-slate-500 italic">Este plantel todavía no tiene jugadores asignados.</td></tr>`
+                          }
                         </tbody>
                       </table>
                     </div>
