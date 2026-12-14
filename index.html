@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.26" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.26)</title>
+  <meta name="app-version" content="v1.10.27" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.27)</title>
   <style>
     /* =====================================================================
        RESET, TIPOGRAFÍA Y ESTILOS OSCUROS DE ALTO CONTRASTE (v1.10.26)
@@ -416,13 +416,13 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.26';
+    const APP_VERSION = 'v1.10.27';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión v1.10.26 con banners auto-ocultables (2.5s), 3 modos de carga en Planteles (Manual, Masiva e Importar desde DB), pantalla de acceso sin autologueo y alto contraste.'
+      notes: 'Versión v1.10.27 con Pase de Temporada individual acotado por edad inmediata, banners auto-ocultables (2.5s), 3 modos de carga en Planteles y alto contraste.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -466,6 +466,7 @@
     let activeAdminSubmenu = null;
     let plantelesFilterLine = 'ALL';
     let plantelesFilterSeason = 'ALL';
+    let seasonPassTargetYearState = null;
     let dbFilterPosition = 'ALL';
     let dbFilterTeam = 'ALL';
     let dbFilterSeason = 'ALL';
@@ -855,7 +856,7 @@
         { id: 'ply_14_5', number: '11', name: 'Lucía Fernández', position: 'PUNTA', birthDate: '2012-09-04', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '11' } },
         { id: 'ply_14_6', number: '15', name: 'Julieta Álvarez', position: 'CENTRAL', birthDate: '2012-11-30', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '15' } },
         { id: 'ply_14_7', number: '2', name: 'Agustina Díaz', position: 'LÍBERO', birthDate: '2012-04-14', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '2' } },
-        { id: 'ply_14_8', number: '14', name: 'Emma Suárez', position: 'ARMADOR', birthDate: '2012-06-27', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '14' } },
+        { id: 'ply_14_8', number: '14', name: 'Emma Suárez', position: 'ARMADOR', birthDate: '2011-06-27', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '14' } },
 
         { id: 'ply_multi_1', number: '10', name: 'Mía Pereyra', position: 'PUNTA', birthDate: '2013-02-18', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub13Verde, tmSub14Verde], numbersByTeam: { [tmSub13Verde]: '10', [tmSub14Verde]: '6' } },
 
@@ -942,7 +943,7 @@
             role: 'admin',
             category: 'SISTEMA',
             action: 'SEED_INIT',
-            detail: 'Inicializó datos de ejemplo de Defensores de Banfield (v1.10.26)'
+            detail: 'Inicializó datos de ejemplo de Defensores de Banfield (v1.10.27)'
           }
         ],
         preMatch: {
@@ -3214,43 +3215,89 @@
 
     function suggestCategoryForPlayer(player, originTeam, targetYear) {
       const originCatIdx = CATEGORIES.indexOf(originTeam?.category || 'Sub-14');
-      let minAllowedCatIdx = originCatIdx >= 0
+      let immediateCatIdx = originCatIdx >= 0
         ? Math.min(originCatIdx + 1, CATEGORIES.length - 1)
         : 0;
+      let birthYear = null;
+      let ageInTargetSeason = null;
 
       if (player?.birthDate) {
-        const birthYear = Number(String(player.birthDate).slice(0, 4));
-        if (!Number.isNaN(birthYear) && birthYear > 1950) {
-          const ageInTargetSeason = targetYear - birthYear;
+        const parsedYear = Number(String(player.birthDate).slice(0, 4));
+        if (!Number.isNaN(parsedYear) && parsedYear > 1950) {
+          birthYear = parsedYear;
+          ageInTargetSeason = targetYear - parsedYear;
           const ageCat = getCategoryForAge(ageInTargetSeason);
           const ageCatIdx = ageCat ? CATEGORIES.indexOf(ageCat) : -1;
           if (ageCatIdx >= 0) {
-            minAllowedCatIdx = ageCatIdx;
+            immediateCatIdx = ageCatIdx;
           }
         }
       }
 
-      const suggestedCat = CATEGORIES[minAllowedCatIdx] || originTeam?.category || 'Sub-15';
-      const allowedCategories = CATEGORIES.slice(minAllowedCatIdx);
+      const suggestedCat = CATEGORIES[immediateCatIdx] || originTeam?.category || 'Sub-15';
+      const immediateCategories = [suggestedCat];
       const originLine = String(originTeam?.line || 'ÚNICA').toUpperCase();
+      const configuredLines = (appState.clubConfig?.lines || DEFAULT_LINES)
+        .map((l) => String(l || '').trim().toUpperCase())
+        .filter((l) => l && l !== 'ÚNICA');
       const clubLines = Array.from(
-        new Set([originLine, ...(appState.clubConfig?.lines || DEFAULT_LINES).map((l) => String(l || '').toUpperCase())].filter(Boolean))
+        new Set([originLine, ...(configuredLines.length ? configuredLines : ['VERDE', 'BLANCA'])].filter(Boolean))
       );
 
       return {
         suggestedCat,
-        allowedCategories,
+        immediateCategories,
+        allowedCategories: immediateCategories,
         clubLines,
-        originLine
+        originLine,
+        birthYear,
+        ageInTargetSeason
       };
+    }
+
+    function applyBulkSeasonPassSelection(mode = 'SAME_LINE') {
+      const sourceTeamId = safeGetEl('pass-source-team')?.value || appState.activeTeamId || '';
+      const targetYear = Number(safeGetEl('pass-target-year')?.value || seasonPassTargetYearState) || 2027;
+      const sourceTeam = getTeamById(sourceTeamId);
+      if (!sourceTeam) return;
+
+      const sourcePlayers = getTeamPlayers(sourceTeam.id);
+      let updatedCount = 0;
+
+      sourcePlayers.forEach((player) => {
+        const sel = safeGetEl(`pass-decision-${player.id}`);
+        if (!sel) return;
+        const sug = suggestCategoryForPlayer(player, sourceTeam, targetYear);
+        if (mode === 'LEAVE_ALL') {
+          sel.value = 'LEAVE_CLUB';
+          updatedCount++;
+          return;
+        }
+        const desiredLine =
+          mode === 'SAME_LINE'
+            ? sug.originLine
+            : String(mode || sug.originLine).toUpperCase();
+        const targetVal = `${sug.suggestedCat}::${desiredLine}`;
+        const hasOption = Array.from(sel.options).some((opt) => opt.value === targetVal);
+        if (hasOption) {
+          sel.value = targetVal;
+          updatedCount++;
+        }
+      });
+
+      setBanner(
+        mode === 'LEAVE_ALL'
+          ? `Se marcaron ${updatedCount} jugador(es) como baja para ${targetYear}.`
+          : `Asignación rápida aplicada (${updatedCount} jugador(es)) respetando su categoría etaria en ${targetYear}.`,
+        'info'
+      );
     }
 
     function executeSeasonPass(event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
       const sourceTeamId = safeGetEl('pass-source-team')?.value || '';
-      const targetYear = Number(safeGetEl('pass-target-year')?.value) || 2027;
+      const targetYear = Number(safeGetEl('pass-target-year')?.value || seasonPassTargetYearState) || 2027;
       const customName = (safeGetEl('pass-custom-name')?.value || '').trim();
-      const defaultTargetCat = safeGetEl('pass-default-category')?.value || 'Sub-15';
 
       const sourceTeam = getTeamById(sourceTeamId);
       if (!sourceTeam) {
@@ -3306,12 +3353,12 @@
         }
 
         const sug = suggestCategoryForPlayer(player, sourceTeam, targetYear);
-        let targetCategory = sug.suggestedCat || defaultTargetCat;
+        let targetCategory = sug.suggestedCat;
         let targetLine = sug.originLine;
 
         if (decision && decision !== 'SUGGESTED') {
           const [parsedCat, parsedLine] = String(decision).split('::');
-          if (parsedCat && sug.allowedCategories.includes(parsedCat)) {
+          if (parsedCat && sug.immediateCategories.includes(parsedCat)) {
             targetCategory = parsedCat;
           }
           if (parsedLine) {
@@ -3320,15 +3367,21 @@
         }
 
         const destTeam = getOrCreateDestinationTeam(targetCategory, targetLine);
+        const keepJersey = getPlayerNumberForTeam(player, sourceTeam.id) || player.number || '';
         player.teamIds = Array.from(new Set([...(player.teamIds || []), destTeam.id]));
+        player.numbersByTeam =
+          player.numbersByTeam && typeof player.numbersByTeam === 'object' ? { ...player.numbersByTeam } : {};
+        if (keepJersey && !player.numbersByTeam[destTeam.id]) {
+          player.numbersByTeam[destTeam.id] = keepJersey;
+        }
         player.line = destTeam.line || player.line || 'ÚNICA';
         promotedCount++;
       });
 
-      logAudit('SEASON_PASS', `Pase de ${formatTeamLabel(sourceTeam)} a ${targetYear}: ${promotedCount} promovidos`);
+      logAudit('SEASON_PASS', `Pase de ${formatTeamLabel(sourceTeam)} a ${targetYear}: ${promotedCount} promovidos, ${leftClubCount} bajas`);
       persistAll();
       setBanner(
-        `Pase de temporada ${targetYear} completado: ${promotedCount} promovidos y ${leftClubCount} sin plantel en ${targetYear}.`,
+        `Pase de temporada ${targetYear} completado: ${promotedCount} jugador(es) asignado(s) y ${leftClubCount} baja(s) del club (historial ${sourceTeam.season} conservado).`,
         'success'
       );
       renderApp();
@@ -5323,42 +5376,160 @@
         const defaultSourceId = appState.activeTeamId || allTeams[0]?.id || '';
         const selectedSourceTeam = getTeamById(defaultSourceId);
         const sourcePlayers = selectedSourceTeam ? getTeamPlayers(selectedSourceTeam.id) : [];
-        const targetSeasonDefault = (Number(selectedSourceTeam?.season) || 2026) + 1;
+        const defaultNextYear = (Number(selectedSourceTeam?.season) || 2026) + 1;
+        const targetSeasonYear =
+          seasonPassTargetYearState !== null ? Number(seasonPassTargetYearState) : defaultNextYear;
+        const canManageSource = selectedSourceTeam ? canManageTeam(selectedSourceTeam.id) : false;
+
+        const clubTiras = Array.from(
+          new Set(
+            [
+              selectedSourceTeam?.line || 'VERDE',
+              ...(appState.clubConfig?.lines || ['VERDE', 'BLANCA'])
+            ]
+              .map((l) => String(l || '').trim().toUpperCase())
+              .filter((l) => l && l !== 'ÚNICA')
+          )
+        );
 
         submenuBody = `
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
-            ${subHeader('4 • Pase de Temporada')}
-            <form onsubmit="executeSeasonPass(event)" class="space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${subHeader('4 • Pase de Temporada (Promoción Individual por Edad Inmediata)')}
+
+            <form onsubmit="executeSeasonPass(event)" class="space-y-5">
+              <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel de Origen</label>
-                  <select id="pass-source-team" onchange="appState.activeTeamId=this.value; renderApp();"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <select id="pass-source-team"
+                    onchange="appState.activeTeamId=this.value; seasonPassTargetYearState=null; renderApp();"
+                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs font-bold text-white">
                     ${allTeams.map((t) => `<option value="${esc(t.id)}" ${t.id === defaultSourceId ? 'selected' : ''}>${esc(formatTeamLabel(t))}</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nueva Temporada</label>
-                  <input id="pass-target-year" type="number" value="${targetSeasonDefault}"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Temporada Destino</label>
+                  <input id="pass-target-year" type="number" value="${targetSeasonYear}"
+                    onchange="seasonPassTargetYearState=Number(this.value) || ${defaultNextYear}; renderApp();"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs font-bold text-white" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría Destino Base</label>
-                  <select id="pass-default-category" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                    ${CATEGORIES.map((cat) => `<option value="${cat}">${cat}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre Nuevo Plantel</label>
-                  <input id="pass-custom-name" type="text" placeholder="Ej. Defensores de Banfield"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre Base Nuevo Plantel</label>
+                  <input id="pass-custom-name" type="text" value="${esc(selectedSourceTeam?.name || 'Defensores de Banfield')}"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                 </div>
               </div>
-              <div class="text-xs text-slate-400">${sourcePlayers.length} jugador(es) en el plantel seleccionado.</div>
-              <button type="submit"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg">
-                🔄 Ejecutar Pase de Temporada
-              </button>
+
+              <div class="rounded-2xl bg-sky-950/25 border border-sky-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="text-xs text-sky-100">
+                  <strong>Criterio automático por edad (${targetSeasonYear}):</strong> cada jugador muestra únicamente las tiras inmediatas de su categoría natural en ${targetSeasonYear} (ej. nacido en 2012 → <strong>Sub-15</strong>; nacido en 2013 → <strong>Sub-14</strong>) o <strong>Deja el club</strong>.
+                </div>
+                ${
+                  canManageSource && sourcePlayers.length
+                    ? `<div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="applyBulkSeasonPassSelection('SAME_LINE')"
+                          class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold px-3 py-1.5 text-[11px]">
+                          Todos a misma Tira (${esc(selectedSourceTeam?.line || 'ORIGEN')})
+                        </button>
+                        ${clubTiras
+                          .map(
+                            (ln) => `<button type="button" onclick="applyBulkSeasonPassSelection('${esc(ln)}')"
+                              class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-[11px]">
+                              Todos a Tira ${esc(ln)}
+                            </button>`
+                          )
+                          .join('')}
+                      </div>`
+                    : ''
+                }
+              </div>
+
+              <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80">
+                <table class="text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                      <th class="py-2.5 px-3">Dorsal</th>
+                      <th class="py-2.5 px-3">Jugador</th>
+                      <th class="py-2.5 px-3">Nacimiento / Edad ${targetSeasonYear}</th>
+                      <th class="py-2.5 px-3">Categoría Inmediata ${targetSeasonYear}</th>
+                      <th class="py-2.5 px-3">Destino en Temporada ${targetSeasonYear}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${
+                      sourcePlayers.length
+                        ? sourcePlayers
+                            .map((player) => {
+                              const sug = suggestCategoryForPlayer(player, selectedSourceTeam, targetSeasonYear);
+                              const jersey = getPlayerNumberForTeam(player, selectedSourceTeam.id);
+                              const defaultOptionVal = `${sug.suggestedCat}::${sug.originLine}`;
+                              const immediateOptions = sug.clubLines.map((ln) => {
+                                const existingDest = (appState.teams || []).find(
+                                  (t) =>
+                                    Number(t.season) === Number(targetSeasonYear) &&
+                                    t.category === sug.suggestedCat &&
+                                    String(t.line || '').toUpperCase() === ln
+                                );
+                                return {
+                                  value: `${sug.suggestedCat}::${ln}`,
+                                  label: `${sug.suggestedCat} • Tira ${ln} (${targetSeasonYear})${existingDest ? '' : ' [Nuevo]'}`
+                                };
+                              });
+
+                              return `
+                                <tr class="hover:bg-slate-900/70">
+                                  <td class="py-2.5 px-3 font-extrabold text-emerald-400">#${esc(jersey || '-')}</td>
+                                  <td class="py-2.5 px-3 font-bold text-white">
+                                    ${esc(player.name)}
+                                    <span class="text-[11px] font-normal text-slate-400 ml-1">(${esc(player.position || 'PUNTA')})</span>
+                                  </td>
+                                  <td class="py-2.5 px-3 text-slate-300">
+                                    ${
+                                      player.birthDate
+                                        ? `${esc(player.birthDate)} <span class="text-sky-300 font-bold">(${sug.ageInTargetSeason} años)</span>`
+                                        : `<span class="text-slate-500 italic">Sin fecha definida</span>`
+                                    }
+                                  </td>
+                                  <td class="py-2.5 px-3">
+                                    <span class="inline-block rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 px-2.5 py-0.5 text-[11px] font-extrabold">
+                                      ${esc(sug.suggestedCat)}
+                                    </span>
+                                  </td>
+                                  <td class="py-2.5 px-3">
+                                    <select id="pass-decision-${esc(player.id)}" ${canManageSource ? '' : 'disabled'}
+                                      class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-bold text-white">
+                                      ${immediateOptions
+                                        .map(
+                                          (opt) => `<option value="${esc(opt.value)}" ${opt.value === defaultOptionVal ? 'selected' : ''}>${esc(opt.label)}</option>`
+                                        )
+                                        .join('')}
+                                      <option value="LEAVE_CLUB">🚪 Deja el club / No continúa en ${targetSeasonYear}</option>
+                                    </select>
+                                  </td>
+                                </tr>
+                              `;
+                            })
+                            .join('')
+                        : `<tr><td colspan="5" class="py-6 text-center text-slate-500 italic">Este plantel no tiene jugadores cargados para promover.</td></tr>`
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span class="text-xs text-slate-400">
+                  Total en plantel origen: <strong class="text-white">${sourcePlayers.length}</strong> jugador(es) • El historial de ${esc(selectedSourceTeam?.season || '')} se conserva intacto.
+                </span>
+                ${
+                  canManageSource
+                    ? `<button type="submit"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg">
+                        🔄 Ejecutar Pase de Temporada (${targetSeasonYear})
+                      </button>`
+                    : `<span class="text-xs font-bold text-amber-300">Modo Lector: necesitás permiso de Gestor en este plantel para ejecutar el pase.</span>`
+                }
+              </div>
             </form>
           </div>
         `;
