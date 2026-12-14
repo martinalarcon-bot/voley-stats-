@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.21" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.21)</title>
+  <meta name="app-version" content="v1.10.22" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.22)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +45,7 @@
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.21';
+    const APP_VERSION = 'v1.10.22';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
@@ -81,6 +81,7 @@
     let editingTeamId = null;
     let editingPlayerId = null;
     let activeEquiposSubmenu = null;
+    let activeAdminSubmenu = null;
     let plantelesFilterLine = 'ALL';
     let plantelesFilterSeason = 'ALL';
     let dbFilterPosition = 'ALL';
@@ -1449,6 +1450,9 @@
       if (tab !== 'equipos') {
         activeEquiposSubmenu = null;
       }
+      if (tab !== 'admin') {
+        activeAdminSubmenu = null;
+      }
       if (tab !== 'admin' || currentSession?.role !== 'admin') {
         viewportPreviewMode = detectRealDeviceViewportMode();
       }
@@ -1465,9 +1469,16 @@
       renderApp();
     }
 
+    function openAdminSubmenu(subKey) {
+      appState.activeTab = 'admin';
+      activeAdminSubmenu = activeAdminSubmenu === subKey ? null : subKey;
+      renderApp();
+    }
+
     function goToMainMenu() {
       appState.activeTab = 'inicio';
       activeEquiposSubmenu = null;
+      activeAdminSubmenu = null;
       viewportPreviewMode = detectRealDeviceViewportMode();
       renderApp();
     }
@@ -3934,6 +3945,7 @@
     function startEditUser(userId) {
       const u = usersList.find((item) => item.id === userId);
       if (!u) return;
+      activeAdminSubmenu = 'usuarios';
       editingUserId = u.id;
       editingUserDraftManagedIds = [...getManagedTeamIdsForUser(u)];
       adminPermFilterSeason = 'ALL';
@@ -6049,292 +6061,481 @@
       const auditActions = Array.from(new Set(rawAuditLogs.map((e) => e.action).filter(Boolean)));
       const filteredAuditEntries = getFilteredAuditEntries();
 
+      const adminSubHeader = (titleText) => `
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+          <h3 class="text-xl font-black text-white">${esc(titleText)}</h3>
+          <button type="button" onclick="goToMainMenu()"
+            class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
+            🏠 Volver al menú principal
+          </button>
+        </div>
+      `;
+
+      const usuariosSectionHtml = `
+        <div id="admin-user-editor-card" class="rounded-3xl bg-slate-900/85 border ${editingUserObj ? 'border-amber-400/50' : 'border-slate-800'} p-6 space-y-5">
+          ${adminSubHeader('1 • Gestión de Usuarios')}
+
+          ${
+            pendingMgrReqs.length
+              ? `
+              <div class="rounded-2xl bg-emerald-950/30 border border-emerald-400/40 p-4 space-y-2.5">
+                <div class="text-xs font-black uppercase tracking-wider text-emerald-300">
+                  ✉️ Solicitudes de Permiso de Gestor de Contenido (${pendingMgrReqs.length})
+                </div>
+                ${pendingMgrReqs
+                  .map(
+                    (reqItem) => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-xs">
+                      <div>
+                        <strong class="text-white">${esc(reqItem.fullName || reqItem.username)}</strong>
+                        <span class="text-slate-400">(@${esc(reqItem.username)})</span>
+                        <span class="text-slate-300 ml-1.5">solicita ser Gestor de</span>
+                        <strong class="text-sky-300 ml-1">${esc(reqItem.teamLabel || reqItem.teamId)}</strong>
+                      </div>
+                      <button type="button" onclick="approveManagerPermissionRequest('${esc(reqItem.id)}')"
+                        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                        ✓ Otorgar Gestor
+                      </button>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
+            `
+              : ''
+          }
+
+          ${
+            pendingResets.length
+              ? `
+              <div class="rounded-2xl bg-amber-950/30 border border-amber-400/40 p-4 space-y-2.5">
+                <div class="text-xs font-black uppercase tracking-wider text-amber-300">
+                  🔑 Solicitudes de Reseteo de Contraseña Pendientes (${pendingResets.length})
+                </div>
+                ${pendingResets
+                  .map(
+                    (rst) => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-xs">
+                      <div>
+                        <strong class="text-white">@${esc(rst.username)}</strong>
+                        ${rst.note ? `<span class="text-slate-400 ml-2">• ${esc(rst.note)}</span>` : ''}
+                      </div>
+                      <button type="button" onclick="approvePasswordReset('${esc(rst.id)}', '1234')"
+                        class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 text-xs">
+                        Blanquear clave a "1234"
+                      </button>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
+            `
+              : ''
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-black uppercase tracking-wider text-emerald-300">
+                ${editingUserObj ? `Editando Perfil: ${esc(editingUserObj.username)}` : 'Nuevo Usuario y Permisos de Gestor por Equipo'}
+              </h4>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
+              </p>
+            </div>
+            ${
+              editingUserObj
+                ? `<span class="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-[11px] font-extrabold text-amber-200">
+                    🔒 Edición protegida (sincro pausada hasta guardar o cancelar)
+                  </span>`
+                : ''
+            }
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario (login)</label>
+              <input id="adm-username" type="text" value="${esc(editingUserObj?.username || '')}" placeholder="Usuario (login)"
+                ${editingUserObj?.username === 'defeadmin' ? 'readonly' : ''}
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white read-only:opacity-70" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre completo</label>
+              <input id="adm-fullname" type="text" value="${esc(editingUserObj?.fullName || '')}" placeholder="Nombre completo"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Contraseña</label>
+              <input id="adm-password" type="password" value="" placeholder="${editingUserObj ? 'Dejar vacío para mantener clave actual' : 'Contraseña inicial (defecto: 1234)'}"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Rol del Sistema</label>
+              <select id="adm-role"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="coach" ${(editingUserObj?.role || 'coach') === 'coach' ? 'selected' : ''}>Entrenador (Lector global + Gestor en equipos marcados)</option>
+                <option value="admin" ${editingUserObj?.role === 'admin' ? 'selected' : ''}>Administrador (Control total)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+                Permisos de Gestor de Contenido por Equipo (${draftManagedSet.size} asignado${draftManagedSet.size === 1 ? '' : 's'})
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select onchange="adminPermFilterSeason=this.value; renderApp();"
+                  class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
+                  <option value="ALL" ${adminPermFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                  ${permSeasons
+                    .map((yr) => `<option value="${esc(yr)}" ${adminPermFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`)
+                    .join('')}
+                </select>
+                <select onchange="adminPermFilterLine=this.value; renderApp();"
+                  class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
+                  <option value="ALL" ${adminPermFilterLine === 'ALL' ? 'selected' : ''}>Todas las tiras</option>
+                  ${permLines
+                    .map((ln) => `<option value="${esc(ln)}" ${adminPermFilterLine === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`)
+                    .join('')}
+                </select>
+                ${
+                  filteredPermTeams.length
+                    ? `<button type="button" onclick='applyBulkDraftManagedTeams("SELECT_VISIBLE", ${visiblePermTeamIdsJson})'
+                        class="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-1 text-[11px]">
+                        + Seleccionar visibles
+                      </button>
+                      <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_VISIBLE", ${visiblePermTeamIdsJson})'
+                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
+                        Quitar visibles
+                      </button>`
+                    : ''
+                }
+                ${
+                  draftManagedSet.size > 0
+                    ? `<button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL")'
+                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                        Quitar todos
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            ${
+              filteredPermTeams.length
+                ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    ${filteredPermTeams
+                      .map((tm) => {
+                        const isChecked = draftManagedSet.has(tm.id);
+                        return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs cursor-pointer transition ${
+                          isChecked
+                            ? 'bg-emerald-950/35 border-emerald-400/50 text-white'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                        }">
+                          <input type="checkbox" value="${esc(tm.id)}" ${isChecked ? 'checked' : ''}
+                            onchange="toggleDraftManagedTeam('${esc(tm.id)}', this.checked)"
+                            class="adm-team-checkbox rounded border-slate-700" />
+                          <span class="truncate font-semibold">${esc(formatTeamLabel(tm))}</span>
+                        </label>`;
+                      })
+                      .join('')}
+                  </div>`
+                : `<div class="text-xs text-slate-500">No hay equipos que coincidan con los filtros seleccionados.</div>`
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="saveUserFromAdminForm()"
+              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+              ${editingUserObj ? '💾 Guardar Cambios de Usuario' : '+ Guardar Usuario'}
+            </button>
+            ${
+              editingUserObj
+                ? `<button type="button" onclick="cancelEditUser()"
+                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
+                    Cancelar Edición
+                  </button>`
+                : ''
+            }
+          </div>
+
+          <div class="space-y-2 pt-2">
+            ${usersList
+              .map((u) => {
+                const managedIds = getManagedTeamIdsForUser(u);
+                const managedNames = managedIds
+                  .map((tid) => getTeamById(tid))
+                  .filter(Boolean)
+                  .map((t) => formatTeamLabel(t));
+                const isBeingEdited = editingUserObj?.id === u.id;
+                return `
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+                  isBeingEdited ? 'bg-amber-950/20 border-amber-400/50' : 'bg-slate-950 border-slate-800'
+                }">
+                  <div class="space-y-0.5">
+                    <div>
+                      <span class="font-extrabold text-white">${esc(u.username)}</span>
+                      <span class="text-slate-400 ml-2">(${esc(u.fullName || '')})</span>
+                      <span class="ml-2 rounded-full bg-slate-800 text-emerald-300 px-2.5 py-0.5 text-[10px] font-bold">${u.role === 'admin' ? 'ADMIN' : 'ENTRENADOR'}</span>
+                      ${u.mustChangePassword ? '<span class="ml-1.5 rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] font-bold">Cambio clave pendiente</span>' : ''}
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                      Gestor de contenido: <strong class="text-sky-300">${
+                        u.role === 'admin'
+                          ? 'Todos los equipos'
+                          : managedNames.length
+                          ? esc(managedNames.join(' • '))
+                          : 'Ninguno (solo Lector)'
+                      }</strong>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="startEditUser('${esc(u.id)}')"
+                      class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 text-[11px]">
+                      Editar
+                    </button>
+                    ${
+                      u.username !== 'defeadmin'
+                        ? `<button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
+                            class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
+                            🔑 Blanquear clave (1234)
+                          </button>
+                          <button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
+                            class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
+                            Eliminar
+                          </button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      const auditoriaSectionHtml = `
+        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+          ${adminSubHeader('2 • Auditoría del Sistema')}
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-xs text-slate-400">
+              Registro de accesos, altas/bajas/ediciones, movimientos de partidos y cambios de configuración.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
+                ${filteredAuditEntries.length} registro${filteredAuditEntries.length === 1 ? '' : 's'}
+              </span>
+              <button type="button" onclick="exportAuditCsv()"
+                class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
+                ⬇️ Exportar CSV
+              </button>
+              <button type="button" onclick="clearAuditLogByAdmin()"
+                class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                🧹 Limpiar Auditoría
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
+              <select onchange="auditFilterCategory=this.value; renderApp();"
+                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
+                <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>ACCESO (Login / Claves)</option>
+                <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Equipos / Jugadores / Pase)</option>
+                <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>PARTIDO (En Vivo / Sets)</option>
+                <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>SISTEMA (Config / Sync)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
+              <select onchange="auditFilterActor=this.value; renderApp();"
+                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
+                ${auditActors
+                  .map(
+                    (act) =>
+                      `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Acción</label>
+              <select onchange="auditFilterAction=this.value; renderApp();"
+                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todas las acciones</option>
+                ${auditActions
+                  .map(
+                    (ac) =>
+                      `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
+              <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
+                placeholder="Jugador, equipo, usuario..."
+                class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/70">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
+                <tr>
+                  <th class="py-2.5 px-3">Fecha y Hora</th>
+                  <th class="py-2.5 px-3">Categoría</th>
+                  <th class="py-2.5 px-3">Usuario</th>
+                  <th class="py-2.5 px-3">Acción</th>
+                  <th class="py-2.5 px-3">Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
+                ${renderAuditRowsHtml(filteredAuditEntries)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const conexionesSectionHtml = `
+        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
+          ${adminSubHeader('3 • Conexiones (Supabase)')}
+
+          <p class="text-xs text-slate-400">
+            Configurá la conexión en la nube para sincronizar planteles, jugadores, partidos y usuarios entre dispositivos.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">URL del Proyecto Supabase</label>
+              <input id="sb-url" type="text" value="${esc(supabaseConfig.url || '')}" placeholder="https://xxxx.supabase.co"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Anon Key (API Key pública)</label>
+              <input id="sb-key" type="password" value="${esc(supabaseConfig.anonKey || '')}" placeholder="eyJ..."
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tabla</label>
+              <input id="sb-table" type="text" value="${esc(supabaseConfig.table || 'voley_stats_db')}"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">ID de Fila</label>
+              <input id="sb-row" type="text" value="${esc(supabaseConfig.rowId || 'club_db_main')}"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+              <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''}
+                class="rounded border-slate-700 bg-slate-950" />
+              Sincronización automática al guardar cambios
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="saveSupabaseConfig({
+                url: document.getElementById('sb-url')?.value,
+                anonKey: document.getElementById('sb-key')?.value,
+                table: document.getElementById('sb-table')?.value,
+                rowId: document.getElementById('sb-row')?.value,
+                autoSync: document.getElementById('sb-autosync')?.checked
+              }); renderApp();"
+                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
+                💾 Guardar Conexión
+              </button>
+              <button type="button" onclick="testSupabaseConnection()"
+                class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                ☁️ Probar y Sincronizar Ahora
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let adminSubmenuBody = '';
+      if (activeAdminSubmenu === 'usuarios') {
+        adminSubmenuBody = usuariosSectionHtml;
+      } else if (activeAdminSubmenu === 'auditoria') {
+        adminSubmenuBody = auditoriaSectionHtml;
+      } else if (activeAdminSubmenu === 'conexiones') {
+        adminSubmenuBody = conexionesSectionHtml;
+      } else {
+        adminSubmenuBody = `
+          <div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center space-y-2">
+            <div class="text-base font-extrabold text-white">Seleccioná un submenú de Administración</div>
+            <p class="text-xs text-slate-400">Presioná <strong>1 • Gestión de Usuarios</strong>, <strong>2 • Auditoría</strong> o <strong>3 • Conexiones</strong> para desplegarlo.</p>
+          </div>
+        `;
+      }
+
       return `
         <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración del Sistema</h2>
-              <p class="text-xs text-slate-400">Gestión de usuarios, permisos de Gestor de contenido, restablecimiento de contraseñas y Supabase.</p>
+              <p class="text-xs text-slate-400">Submenús desplegables de usuarios y permisos, auditoría y conexión con Supabase.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
-              🏠 Menú Principal
+              🏠 Volver al menú principal
             </button>
-          <div id="admin-user-editor-card" class="rounded-3xl bg-slate-900/85 border ${editingUserObj ? 'border-amber-400/50' : 'border-slate-800'} p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">
-                  👥 ${editingUserObj ? `Editando Perfil: ${esc(editingUserObj.username)}` : 'Nuevo Usuario y Permisos de Gestor por Equipo'}
-                </h3>
-                <p class="text-xs text-slate-400 mt-0.5">
-                  Todos los usuarios ven todos los equipos en modo <strong>Lector</strong>. Marcá los equipos en los que tendrá permiso de <strong>Gestor de contenido</strong> (editar/borrar).
-                </p>
-              </div>
-              ${
-                editingUserObj
-                  ? `<span class="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-[11px] font-extrabold text-amber-200">
-                      🔒 Edición protegida (sincro pausada hasta guardar o cancelar)
-                    </span>`
-                  : ''
-              }
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario (login)</label>
-                <input id="adm-username" type="text" value="${esc(editingUserObj?.username || '')}" placeholder="Usuario (login)"
-                  ${editingUserObj?.username === 'defeadmin' ? 'readonly' : ''}
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white read-only:opacity-70" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre completo</label>
-                <input id="adm-fullname" type="text" value="${esc(editingUserObj?.fullName || '')}" placeholder="Nombre completo"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Contraseña</label>
-                <input id="adm-password" type="password" value="" placeholder="${editingUserObj ? 'Dejar vacío para mantener clave actual' : 'Contraseña inicial (defecto: 1234)'}"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Rol del Sistema</label>
-                <select id="adm-role"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="coach" ${(editingUserObj?.role || 'coach') === 'coach' ? 'selected' : ''}>Entrenador (Lector global + Gestor en equipos marcados)</option>
-                  <option value="admin" ${editingUserObj?.role === 'admin' ? 'selected' : ''}>Administrador (Control total)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
-                  Permisos de Gestor de Contenido por Equipo (${draftManagedSet.size} asignado${draftManagedSet.size === 1 ? '' : 's'})
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <select onchange="adminPermFilterSeason=this.value; renderApp();"
-                    class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
-                    <option value="ALL" ${adminPermFilterSeason === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
-                    ${permSeasons
-                      .map((yr) => `<option value="${esc(yr)}" ${adminPermFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`)
-                      .join('')}
-                  </select>
-                  <select onchange="adminPermFilterLine=this.value; renderApp();"
-                    class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-white">
-                    <option value="ALL" ${adminPermFilterLine === 'ALL' ? 'selected' : ''}>Todas las tiras</option>
-                    ${permLines
-                      .map((ln) => `<option value="${esc(ln)}" ${adminPermFilterLine === ln ? 'selected' : ''}>Tira ${esc(ln)}</option>`)
-                      .join('')}
-                  </select>
-                  ${
-                    filteredPermTeams.length
-                      ? `<button type="button" onclick='applyBulkDraftManagedTeams("SELECT_VISIBLE", ${visiblePermTeamIdsJson})'
-                          class="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold px-2.5 py-1 text-[11px]">
-                          + Seleccionar visibles
-                        </button>
-                        <button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_VISIBLE", ${visiblePermTeamIdsJson})'
-                          class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">
-                          Quitar visibles
-                        </button>`
-                      : ''
-                  }
-                  ${
-                    draftManagedSet.size > 0
-                      ? `<button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL")'
-                          class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
-                          Quitar todos
-                        </button>`
-                      : ''
-                  }
-                </div>
-              </div>
-
-              ${
-                filteredPermTeams.length
-                  ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      ${filteredPermTeams
-                        .map((tm) => {
-                          const isChecked = draftManagedSet.has(tm.id);
-                          return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs cursor-pointer transition ${
-                            isChecked
-                              ? 'bg-emerald-950/35 border-emerald-400/50 text-white'
-                              : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-                          }">
-                            <input type="checkbox" value="${esc(tm.id)}" ${isChecked ? 'checked' : ''}
-                              onchange="toggleDraftManagedTeam('${esc(tm.id)}', this.checked)"
-                              class="adm-team-checkbox rounded border-slate-700" />
-                            <span class="truncate font-semibold">${esc(formatTeamLabel(tm))}</span>
-                          </label>`;
-                        })
-                        .join('')}
-                    </div>`
-                  : `<div class="text-xs text-slate-500">No hay equipos que coincidan con los filtros seleccionados.</div>`
-              }
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="saveUserFromAdminForm()"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                ${editingUserObj ? '💾 Guardar Cambios de Usuario' : '+ Guardar Usuario'}
-              </button>
-              ${
-                editingUserObj
-                  ? `<button type="button" onclick="cancelEditUser()"
-                      class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
-                      Cancelar Edición
-                    </button>`
-                  : ''
-              }
-            </div>
-
-            <div class="space-y-2 pt-2">
-              ${usersList
-                .map((u) => {
-                  const managedIds = getManagedTeamIdsForUser(u);
-                  const managedNames = managedIds
-                    .map((tid) => getTeamById(tid))
-                    .filter(Boolean)
-                    .map((t) => formatTeamLabel(t));
-                  const isBeingEdited = editingUserObj?.id === u.id;
-                  return `
-                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
-                    isBeingEdited ? 'bg-amber-950/20 border-amber-400/50' : 'bg-slate-950 border-slate-800'
-                  }">
-                    <div class="space-y-0.5">
-                      <div>
-                        <span class="font-extrabold text-white">${esc(u.username)}</span>
-                        <span class="text-slate-400 ml-2">(${esc(u.fullName || '')})</span>
-                        <span class="ml-2 rounded-full bg-slate-800 text-emerald-300 px-2.5 py-0.5 text-[10px] font-bold">${u.role === 'admin' ? 'ADMIN' : 'ENTRENADOR'}</span>
-                        ${u.mustChangePassword ? '<span class="ml-1.5 rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] font-bold">Cambio clave pendiente</span>' : ''}
-                      </div>
-                      <div class="text-[11px] text-slate-400">
-                        Gestor de contenido: <strong class="text-sky-300">${
-                          u.role === 'admin'
-                            ? 'Todos los equipos'
-                            : managedNames.length
-                            ? esc(managedNames.join(' • '))
-                            : 'Ninguno (solo Lector)'
-                        }</strong>
-                      </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <button type="button" onclick="startEditUser('${esc(u.id)}')"
-                        class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 text-[11px]">
-                        Editar
-                      </button>
-                      ${
-                        u.username !== 'defeadmin'
-                          ? `<button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
-                              class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
-                              🔑 Blanquear clave (1234)
-                            </button>
-                            <button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
-                              class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
-                              Eliminar
-                            </button>`
-                          : ''
-                      }
-                    </div>
-                  </div>
-                `;
-                })
-                .join('')}
-            </div>
           </div>
 
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">🕵️ Auditoría del Sistema</h3>
-                <p class="text-xs text-slate-400">
-                  Registro de accesos, altas/bajas/ediciones, movimientos de partidos y cambios de configuración.
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span id="admin-audit-count" class="rounded-full bg-slate-950 border border-slate-800 px-3 py-1 text-xs font-extrabold text-sky-300">
-                  ${filteredAuditEntries.length} registro${filteredAuditEntries.length === 1 ? '' : 's'}
-                </span>
-                <button type="button" onclick="exportAuditCsv()"
-                  class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold px-3.5 py-2 text-xs">
-                  ⬇️ Exportar CSV
-                </button>
-                <button type="button" onclick="clearAuditLogByAdmin()"
-                  class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
-                  🧹 Limpiar Auditoría
-                </button>
-              </div>
-            </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <button type="button" onclick="openAdminSubmenu('usuarios')"
+              class="rounded-2xl p-4 text-left border transition ${
+                activeAdminSubmenu === 'usuarios'
+                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
+              }">
+              <div class="text-sm font-black">1 • Gestión de Usuarios</div>
+              <div class="text-xs text-slate-400 mt-0.5">ABM, permisos de lectura/gestor y solicitudes</div>
+            </button>
 
-            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría</label>
-                <select onchange="auditFilterCategory=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="ALL" ${auditFilterCategory === 'ALL' ? 'selected' : ''}>Todas las categorías</option>
-                  <option value="ACCESO" ${auditFilterCategory === 'ACCESO' ? 'selected' : ''}>ACCESO (Login / Claves)</option>
-                  <option value="ABM" ${auditFilterCategory === 'ABM' ? 'selected' : ''}>ABM (Equipos / Jugadores / Pase)</option>
-                  <option value="PARTIDO" ${auditFilterCategory === 'PARTIDO' ? 'selected' : ''}>PARTIDO (En Vivo / Sets)</option>
-                  <option value="SISTEMA" ${auditFilterCategory === 'SISTEMA' ? 'selected' : ''}>SISTEMA (Config / Sync)</option>
-                </select>
-              </div>
+            <button type="button" onclick="openAdminSubmenu('auditoria')"
+              class="rounded-2xl p-4 text-left border transition ${
+                activeAdminSubmenu === 'auditoria'
+                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
+              }">
+              <div class="text-sm font-black">2 • Auditoría</div>
+              <div class="text-xs text-slate-400 mt-0.5">Historial de eventos, filtros, CSV y limpieza</div>
+            </button>
 
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Usuario</label>
-                <select onchange="auditFilterActor=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="ALL" ${auditFilterActor === 'ALL' ? 'selected' : ''}>Todos los usuarios</option>
-                  ${auditActors
-                    .map(
-                      (act) =>
-                        `<option value="${esc(act)}" ${auditFilterActor === act ? 'selected' : ''}>${esc(act)}</option>`
-                    )
-                    .join('')}
-                </select>
-              </div>
-
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Acción</label>
-                <select onchange="auditFilterAction=this.value; renderApp();"
-                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="ALL" ${auditFilterAction === 'ALL' ? 'selected' : ''}>Todas las acciones</option>
-                  ${auditActions
-                    .map(
-                      (ac) =>
-                        `<option value="${esc(ac)}" ${auditFilterAction === ac ? 'selected' : ''}>${esc(ac)}</option>`
-                    )
-                    .join('')}
-                </select>
-              </div>
-
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
-                <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
-                  placeholder="Jugador, equipo, usuario..."
-                  class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
-              </div>
-            </div>
-
-            <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/70">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
-                  <tr>
-                    <th class="py-2.5 px-3">Fecha y Hora</th>
-                    <th class="py-2.5 px-3">Categoría</th>
-                    <th class="py-2.5 px-3">Usuario</th>
-                    <th class="py-2.5 px-3">Acción</th>
-                    <th class="py-2.5 px-3">Detalle</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/70">
-                  ${renderAuditRowsHtml(filteredAuditEntries)}
-                </tbody>
-              </table>
-            </div>
+            <button type="button" onclick="openAdminSubmenu('conexiones')"
+              class="rounded-2xl p-4 text-left border transition ${
+                activeAdminSubmenu === 'conexiones'
+                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
+              }">
+              <div class="text-sm font-black">3 • Conexiones</div>
+              <div class="text-xs text-slate-400 mt-0.5">Credenciales Supabase, sincronización y prueba</div>
+            </button>
           </div>
+
+          ${adminSubmenuBody}
+
+          ${renderViewportSwitcherHtml()}
 
           <div class="rounded-3xl bg-rose-950/20 border border-rose-500/30 p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
