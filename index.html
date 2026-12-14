@@ -4,20 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="app-release-baseline" content="v1.10.4-estable" />
-  <meta name="app-version" content="v1.10.22" />
-  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.22)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <meta name="app-version" content="v1.10.23" />
+  <title>Voley Stats Live — Planilla y Estadísticas en Vivo (v1.10.23)</title>
   <style>
-    /* Estilos base del tema oscuro y scrollbars personalizados */
-    body {
-      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    /* =====================================================================
+       RESET, TIPOGRAFÍA DEL SISTEMA Y ESTILOS BASE SIN DEPENDENCIAS REMOTAS
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
       background-color: #060b14;
       color: #f8fafc;
       overflow-x: hidden;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
+
+    ::selection {
+      background-color: rgba(16, 185, 129, 0.3);
+      color: #a7f3d0;
+    }
+
     ::-webkit-scrollbar {
       width: 8px;
       height: 8px;
@@ -32,26 +44,335 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #334155;
     }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    /* =====================================================================
+       UTILIDADES DE LAYOUT Y DISEÑO ADAPTABLE (ESTILO TAILWIND RESILIENTE)
+       ===================================================================== */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #060b14;
+      color: #f1f5f9;
+      transition: max-width 0.2s ease, border-color 0.2s ease;
+    }
+
+    .container-main {
+      width: 100%;
+      max-width: 80rem; /* 1280px */
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .items-end { align-items: flex-end; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .justify-end { justify-content: flex-end; }
+
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-5 { gap: 1.25rem; }
+    .gap-6 { gap: 1.5rem; }
+
+    .space-y-1 > * + * { margin-top: 0.25rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+    .space-y-6 > * + * { margin-top: 1.5rem; }
+
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    @media (min-width: 640px) {
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:inline { display: inline; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 768px) {
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 1024px) {
+      .lg\:col-span-2 { grid-column: span 2 / span 2; }
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .lg\:grid-cols-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    }
+
+    .w-full { width: 100%; }
+    .w-16 { width: 4rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-h-56 { max-height: 14rem; }
+    .max-h-96 { max-height: 24rem; }
+    .min-h-screen { min-height: 100vh; }
+    .h-4 { height: 1rem; }
+    .w-4 { width: 1rem; }
+    .h-12 { height: 3rem; }
+    .w-12 { width: 3rem; }
+    .h-14 { height: 3.5rem; }
+    .w-14 { width: 3.5rem; }
+
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .p-8 { padding: 2rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pt-3 { padding-top: 0.75rem; }
+    .pt-4 { padding-top: 1rem; }
+    .pb-3 { padding-bottom: 0.75rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .pb-10 { padding-bottom: 2.5rem; }
+
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mt-5 { margin-top: 1.25rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-1\.5 { margin-bottom: 0.375rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .ml-1 { margin-left: 0.25rem; }
+    .ml-1\.5 { margin-left: 0.375rem; }
+    .ml-2 { margin-left: 0.5rem; }
+    .mr-1 { margin-right: 0.25rem; }
+    .mr-2 { margin-right: 0.5rem; }
+
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-3xl { border-radius: 1.5rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .border { border: 1px solid #1e293b; }
+    .border-x { border-left: 1px solid #1e293b; border-right: 1px solid #1e293b; }
+    .border-t { border-top: 1px solid #1e293b; }
+    .border-b { border-bottom: 1px solid #1e293b; }
+    .border-slate-700 { border-color: #334155; }
+    .border-slate-800 { border-color: #1e293b; }
+    .border-slate-800\/70 { border-color: rgba(30, 41, 59, 0.7); }
+    .border-slate-800\/80 { border-color: rgba(30, 41, 59, 0.8); }
+    .border-slate-800\/90 { border-color: rgba(30, 41, 59, 0.9); }
+    .border-emerald-400 { border-color: #34d399; }
+    .border-emerald-400\/30 { border-color: rgba(52, 211, 153, 0.3); }
+    .border-emerald-400\/40 { border-color: rgba(52, 211, 153, 0.4); }
+    .border-emerald-400\/50 { border-color: rgba(52, 211, 153, 0.5); }
+    .border-emerald-400\/60 { border-color: rgba(52, 211, 153, 0.6); }
+    .border-emerald-500\/25 { border-color: rgba(16, 185, 129, 0.25); }
+    .border-emerald-500\/30 { border-color: rgba(16, 185, 129, 0.3); }
+    .border-emerald-500\/40 { border-color: rgba(16, 185, 129, 0.4); }
+    .border-sky-400 { border-color: #38bdf8; }
+    .border-sky-400\/30 { border-color: rgba(56, 189, 248, 0.3); }
+    .border-sky-400\/40 { border-color: rgba(56, 189, 248, 0.4); }
+    .border-sky-500\/30 { border-color: rgba(14, 165, 233, 0.3); }
+    .border-amber-300 { border-color: #fcd34d; }
+    .border-amber-400\/30 { border-color: rgba(251, 191, 36, 0.3); }
+    .border-amber-400\/40 { border-color: rgba(251, 191, 36, 0.4); }
+    .border-amber-400\/50 { border-color: rgba(251, 191, 36, 0.5); }
+    .border-rose-400\/40 { border-color: rgba(251, 113, 133, 0.4); }
+    .border-rose-500\/30 { border-color: rgba(244, 63, 94, 0.3); }
+    .border-violet-300 { border-color: #c4b5fd; }
+    .border-violet-400\/30 { border-color: rgba(167, 139, 250, 0.3); }
+    .border-violet-400\/40 { border-color: rgba(167, 139, 250, 0.4); }
+
+    .bg-slate-800 { background-color: #1e293b; }
+    .bg-slate-900 { background-color: #0f172a; }
+    .bg-slate-900\/70 { background-color: rgba(15, 23, 42, 0.7); }
+    .bg-slate-900\/85 { background-color: rgba(15, 23, 42, 0.85); }
+    .bg-slate-900\/90 { background-color: rgba(15, 23, 42, 0.9); }
+    .bg-slate-950 { background-color: #020617; }
+    .bg-slate-950\/70 { background-color: rgba(2, 6, 23, 0.7); }
+    .bg-slate-950\/80 { background-color: rgba(2, 6, 23, 0.8); }
+    .bg-slate-950\/90 { background-color: rgba(2, 6, 23, 0.9); }
+    .bg-emerald-400 { background-color: #34d399; }
+    .bg-emerald-500 { background-color: #10b981; }
+    .bg-emerald-600 { background-color: #059669; }
+    .bg-emerald-500\/15 { background-color: rgba(16, 185, 129, 0.15); }
+    .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
+    .bg-emerald-950\/20 { background-color: rgba(2, 44, 34, 0.2); }
+    .bg-emerald-950\/25 { background-color: rgba(2, 44, 34, 0.25); }
+    .bg-emerald-950\/30 { background-color: rgba(2, 44, 34, 0.3); }
+    .bg-emerald-950\/35 { background-color: rgba(2, 44, 34, 0.35); }
+    .bg-sky-400 { background-color: #38bdf8; }
+    .bg-sky-500 { background-color: #0ea5e9; }
+    .bg-sky-500\/15 { background-color: rgba(14, 165, 233, 0.15); }
+    .bg-sky-500\/20 { background-color: rgba(14, 165, 233, 0.2); }
+    .bg-sky-950\/40 { background-color: rgba(8, 47, 73, 0.4); }
+    .bg-sky-950\/90 { background-color: rgba(8, 47, 73, 0.9); }
+    .bg-amber-300 { background-color: #fcd34d; }
+    .bg-amber-400 { background-color: #fbbf24; }
+    .bg-amber-500\/15 { background-color: rgba(245, 158, 11, 0.15); }
+    .bg-amber-500\/20 { background-color: rgba(245, 158, 11, 0.2); }
+    .bg-amber-950\/20 { background-color: rgba(69, 26, 3, 0.2); }
+    .bg-amber-950\/30 { background-color: rgba(69, 26, 3, 0.3); }
+    .bg-amber-950\/35 { background-color: rgba(69, 26, 3, 0.35); }
+    .bg-amber-950\/90 { background-color: rgba(69, 26, 3, 0.9); }
+    .bg-rose-500\/15 { background-color: rgba(244, 63, 94, 0.15); }
+    .bg-rose-500\/20 { background-color: rgba(244, 63, 94, 0.2); }
+    .bg-rose-600 { background-color: #e11d48; }
+    .bg-rose-950\/20 { background-color: rgba(76, 5, 25, 0.2); }
+    .bg-rose-950\/50 { background-color: rgba(76, 5, 25, 0.5); }
+    .bg-rose-950\/70 { background-color: rgba(76, 5, 25, 0.7); }
+    .bg-rose-950\/90 { background-color: rgba(76, 5, 25, 0.9); }
+    .bg-violet-400 { background-color: #a78bfa; }
+    .bg-violet-500\/15 { background-color: rgba(139, 92, 246, 0.15); }
+    .bg-violet-500\/20 { background-color: rgba(139, 92, 246, 0.2); }
+
+    .bg-gradient-to-r-slate-emerald {
+      background: linear-gradient(90deg, #0f172a 0%, #0f172a 55%, rgba(6, 78, 59, 0.45) 100%);
+    }
+    .bg-gradient-to-r-amber-slate {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, #0f172a 60%, #0f172a 100%);
+    }
+
+    .text-white { color: #ffffff; }
+    .text-slate-100 { color: #f1f5f9; }
+    .text-slate-200 { color: #e2e8f0; }
+    .text-slate-300 { color: #cbd5e1; }
+    .text-slate-400 { color: #94a3b8; }
+    .text-slate-500 { color: #64748b; }
+    .text-slate-600 { color: #475569; }
+    .text-slate-950 { color: #020617; }
+    .text-emerald-200 { color: #a7f3d0; }
+    .text-emerald-300 { color: #6ee7b7; }
+    .text-emerald-400 { color: #34d399; }
+    .text-sky-100 { color: #e0f2fe; }
+    .text-sky-200 { color: #bae6fd; }
+    .text-sky-300 { color: #7dd3fc; }
+    .text-sky-400 { color: #38bdf8; }
+    .text-sky-400\/80 { color: rgba(56, 189, 248, 0.8); }
+    .text-amber-200 { color: #fde68a; }
+    .text-amber-300 { color: #fcd34d; }
+    .text-rose-200 { color: #fecdd3; }
+    .text-rose-300 { color: #fda4af; }
+    .text-rose-400 { color: #fb7185; }
+    .text-violet-200 { color: #ddd6fe; }
+    .text-violet-300 { color: #c4b5fd; }
+
+    .text-\[10px\] { font-size: 10px; line-height: 14px; }
+    .text-\[11px\] { font-size: 11px; line-height: 16px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+    .text-5xl { font-size: 3rem; line-height: 1; }
+
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .font-black { font-weight: 900; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .italic { font-style: italic; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+
+    .sticky { position: sticky; }
+    .top-0 { top: 0; }
+    .z-10 { z-index: 10; }
+    .z-30 { z-index: 30; }
+    .z-50 { z-index: 50; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .inline-block { display: inline-block; }
+    .inline-flex { display: inline-flex; }
+    .hidden { display: none; }
+
+    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.45); }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65); }
+    .shadow-md { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.35); }
+    .transition { transition: all 0.15s ease; }
+
+    .border-collapse { border-collapse: collapse; }
+    .divide-y > * + * { border-top: 1px solid rgba(30, 41, 59, 0.7); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid rgba(30, 41, 59, 0.65); }
   </style>
 </head>
-<body class="min-h-screen bg-[#060b14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+<body class="min-h-screen bg-[#060b14] text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-200">
   <div id="app" class="min-h-screen flex flex-col"></div>
 
   <script>
     // =========================================================================
-    // CONSTANTES Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN
+    // CONSTANTES Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN (v1.10.23)
     // =========================================================================
     const STORAGE_KEY = 'voley_stats_live_v1_8_9_state';
+    const CLUB_STATE_KEY = 'club_state';
     const USERS_KEY = 'voley_stats_live_v1_8_9_users';
     const SESSION_KEY = 'voley_stats_live_v1_8_9_session';
     const SUPABASE_CFG_KEY = 'voley_stats_live_v1_8_9_supabase';
-    const APP_VERSION = 'v1.10.22';
+    const APP_VERSION = 'v1.10.23';
 
     const RELEASE_BASELINE = Object.freeze({
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Nueva versión base estable definida por el usuario (preservando v1.8.9 como origen).'
+      notes: 'Versión estable v1.10.23 con submenú 4 • Sistema y Pruebas y sincronización protegida.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -74,6 +395,8 @@
     let currentSession = null;
     let supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG };
     let statusBanner = { message: '', type: 'info' };
+
+    // Estados de edición vinculados directamente al formulario (sin setTimeout destructivo)
     let editingUserId = null;
     let editingUserDraftManagedIds = [];
     let adminPermFilterSeason = 'ALL';
@@ -124,10 +447,22 @@
         .replace(/'/g, '&#39;');
     }
 
+    function safeGetEl(id) {
+      try {
+        return document.getElementById(id);
+      } catch (_err) {
+        return null;
+      }
+    }
+
     function setBanner(message, type = 'info') {
       statusBanner = { message, type };
-      const el = document.getElementById('status-banner');
-      if (el) el.innerHTML = renderBannerHtml();
+      const el = safeGetEl('status-banner');
+      if (el) {
+        try {
+          el.innerHTML = renderBannerHtml();
+        } catch (_err) {}
+      }
     }
 
     function renderBannerHtml() {
@@ -140,7 +475,7 @@
       };
       const cls = palette[statusBanner.type] || palette.info;
       return `
-        <div class="max-w-7xl mx-auto px-4 pt-3">
+        <div class="container-main px-4 pt-3">
           <div class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs font-medium ${cls}">
             <span>${esc(statusBanner.message)}</span>
             <button type="button" onclick="statusBanner={message:'',type:'info'};renderApp();" class="opacity-70 hover:opacity-100 font-bold">✕</button>
@@ -181,7 +516,7 @@
 
     function logAudit(action, detail = '') {
       if (!appState) return;
-      appState.auditLog = appState.auditLog || [];
+      appState.auditLog = Array.isArray(appState.auditLog) ? appState.auditLog : [];
       appState.auditLog.unshift({
         id: uid('aud'),
         at: new Date().toISOString(),
@@ -207,28 +542,32 @@
 
     function exportAuditCsv() {
       if (currentSession?.role !== 'admin' || !appState) return;
-      const entries = getFilteredAuditEntries();
-      const headers = ['Fecha_Hora', 'Categoria', 'Usuario', 'Rol', 'Accion', 'Detalle'];
-      const rows = entries.map((e) => {
-        const dt = e.at ? new Date(e.at).toLocaleString('es-AR') : '';
-        const cat = e.category || classifyAuditCategory(e.action);
-        return [
-          `"${dt}"`,
-          `"${cat}"`,
-          `"${String(e.actor || '').replace(/"/g, '""')}"`,
-          `"${String(e.role || '').replace(/"/g, '""')}"`,
-          `"${String(e.action || '').replace(/"/g, '""')}"`,
-          `"${String(e.detail || '').replace(/"/g, '""')}"`
-        ].join(',');
-      });
-      const csv = [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `auditoria_voley_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      try {
+        const entries = getFilteredAuditEntries();
+        const headers = ['Fecha_Hora', 'Categoria', 'Usuario', 'Rol', 'Accion', 'Detalle'];
+        const rows = entries.map((e) => {
+          const dt = e.at ? new Date(e.at).toLocaleString('es-AR') : '';
+          const cat = e.category || classifyAuditCategory(e.action);
+          return [
+            `"${dt}"`,
+            `"${cat}"`,
+            `"${String(e.actor || '').replace(/"/g, '""')}"`,
+            `"${String(e.role || '').replace(/"/g, '""')}"`,
+            `"${String(e.action || '').replace(/"/g, '""')}"`,
+            `"${String(e.detail || '').replace(/"/g, '""')}"`
+          ].join(',');
+        });
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `auditoria_voley_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (_err) {
+        setBanner('No se pudo exportar el CSV de auditoría en este entorno.', 'warning');
+      }
     }
 
     function getFilteredAuditEntries() {
@@ -291,8 +630,8 @@
 
     function handleAuditSearchInput(nextValue) {
       auditFilterSearch = String(nextValue ?? '');
-      const tbody = document.getElementById('admin-audit-tbody');
-      const countEl = document.getElementById('admin-audit-count');
+      const tbody = safeGetEl('admin-audit-tbody');
+      const countEl = safeGetEl('admin-audit-count');
       if (!tbody) {
         renderApp();
         return;
@@ -541,6 +880,7 @@
         if (!existingAdmin.fullName) existingAdmin.fullName = 'Administrador General';
       }
       return list.map((u) => {
+        const normalizedRole = u.role === 'admin' ? 'admin' : 'coach';
         const managed = Array.isArray(u.managedTeamIds)
           ? Array.from(new Set(u.managedTeamIds))
           : Array.isArray(u.assignedTeamIds)
@@ -548,6 +888,7 @@
           : [];
         return {
           ...u,
+          role: normalizedRole,
           managedTeamIds: managed,
           assignedTeamIds: managed
         };
@@ -560,15 +901,17 @@
           const direct = localStorage.getItem(prefix);
           if (direct) return JSON.parse(direct);
         } catch (_err) {}
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key && key.startsWith(prefix)) {
-            try {
-              const raw = localStorage.getItem(key);
-              if (raw) return JSON.parse(raw);
-            } catch (_err) {}
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(prefix)) {
+              try {
+                const raw = localStorage.getItem(key);
+                if (raw) return JSON.parse(raw);
+              } catch (_err) {}
+            }
           }
-        }
+        } catch (_err) {}
       }
       return null;
     }
@@ -596,12 +939,12 @@
       supabaseConfig = {
         ...DEFAULT_SUPABASE_CONFIG,
         ...supabaseConfig,
-        ...nextCfg,
-        url: String(nextCfg.url ?? supabaseConfig.url ?? '').trim().replace(/\/+$/, ''),
-        anonKey: String(nextCfg.anonKey ?? supabaseConfig.anonKey ?? '').trim(),
-        table: String(nextCfg.table || 'voley_stats_db').trim(),
-        rowId: String(nextCfg.rowId || 'club_db_main').trim(),
-        autoSync: Boolean(nextCfg.autoSync)
+        ...(nextCfg || {}),
+        url: String(nextCfg?.url ?? supabaseConfig.url ?? '').trim().replace(/\/+$/, ''),
+        anonKey: String(nextCfg?.anonKey ?? supabaseConfig.anonKey ?? '').trim(),
+        table: String(nextCfg?.table || 'voley_stats_db').trim(),
+        rowId: String(nextCfg?.rowId || 'club_db_main').trim(),
+        autoSync: Boolean(nextCfg?.autoSync)
       };
       try {
         localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(supabaseConfig));
@@ -617,10 +960,15 @@
 
       let loadedState = null;
       try {
-        const rawState = localStorage.getItem(STORAGE_KEY);
-        if (rawState) loadedState = JSON.parse(rawState);
+        const rawClubState = localStorage.getItem(CLUB_STATE_KEY);
+        if (rawClubState) loadedState = JSON.parse(rawClubState);
       } catch (_err) {}
-
+      if (!loadedState) {
+        try {
+          const rawState = localStorage.getItem(STORAGE_KEY);
+          if (rawState) loadedState = JSON.parse(rawState);
+        } catch (_err) {}
+      }
       if (!loadedState) {
         loadedState = findStoredJsonByPrefixes(['voley_stats_live_state', 'voley_stats_state']);
       }
@@ -718,7 +1066,7 @@
               userId: matchUser.id,
               username: matchUser.username,
               fullName: matchUser.fullName || matchUser.username,
-              role: matchUser.role
+              role: matchUser.role === 'admin' ? 'admin' : 'coach'
             };
           }
         }
@@ -735,7 +1083,9 @@
       syncActiveLiveMatchPointer();
       usersList = ensureAdminUser(usersList);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const serializedState = JSON.stringify(appState);
+        localStorage.setItem(STORAGE_KEY, serializedState);
+        localStorage.setItem(CLUB_STATE_KEY, serializedState);
         localStorage.setItem(USERS_KEY, JSON.stringify(usersList));
       } catch (_err) {}
       if (!skipCloud && supabaseConfig.autoSync && supabaseConfig.url && supabaseConfig.anonKey) {
@@ -963,7 +1313,7 @@
     }
 
     // =========================================================================
-    // SINCRONIZACIÓN CON SUPABASE (REST API)
+    // SINCRONIZACIÓN CON SUPABASE (REST API) Y GUARDIA ESTRICTA DE EDICIÓN
     // =========================================================================
     function formatSupabaseSyncClock(dateObj = new Date()) {
       return dateObj.toLocaleTimeString('es-AR', {
@@ -1017,10 +1367,10 @@
         setBanner('Solo el Administrador puede probar o configurar Supabase.', 'warning');
         return;
       }
-      const url = document.getElementById('sb-url')?.value?.trim().replace(/\/+$/, '') || supabaseConfig.url;
-      const anonKey = document.getElementById('sb-key')?.value?.trim() || supabaseConfig.anonKey;
-      const table = document.getElementById('sb-table')?.value?.trim() || supabaseConfig.table || 'voley_stats_db';
-      const rowId = document.getElementById('sb-row')?.value?.trim() || supabaseConfig.rowId || 'club_db_main';
+      const url = safeGetEl('sb-url')?.value?.trim().replace(/\/+$/, '') || supabaseConfig.url;
+      const anonKey = safeGetEl('sb-key')?.value?.trim() || supabaseConfig.anonKey;
+      const table = safeGetEl('sb-table')?.value?.trim() || supabaseConfig.table || 'voley_stats_db';
+      const rowId = safeGetEl('sb-row')?.value?.trim() || supabaseConfig.rowId || 'club_db_main';
 
       if (!url || !anonKey) {
         setBanner('Completá URL del proyecto y Anon Key de Supabase para probar la conexión.', 'warning');
@@ -1031,7 +1381,7 @@
         anonKey,
         table,
         rowId,
-        autoSync: Boolean(document.getElementById('sb-autosync')?.checked ?? supabaseConfig.autoSync)
+        autoSync: Boolean(safeGetEl('sb-autosync')?.checked ?? supabaseConfig.autoSync)
       });
       await pushToSupabaseSilently(true);
       setBanner(
@@ -1044,19 +1394,25 @@
 
     function isUserCurrentlyTyping() {
       if (isTypingInForm) return true;
-      const activeEl = document.activeElement;
-      if (!activeEl) return false;
-      const tag = String(activeEl.tagName || '').toUpperCase();
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      try {
+        const activeEl = document.activeElement;
+        if (!activeEl) return false;
+        const tag = String(activeEl.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      } catch (_err) {
+        return false;
+      }
     }
 
     function isEditingEntityInForm() {
-      return Boolean(editingUserId || editingTeamId || selectedProfilePlayerId);
+      return editingUserId !== null || editingTeamId !== null || selectedProfilePlayerId !== null;
     }
 
+    // Guardia estricta: pausa el polling en segundo plano mientras se edita o escribe
     function shouldAllowBackgroundSync() {
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return false;
-      if (document.hidden || isUserCurrentlyTyping() || isEditingEntityInForm()) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      if (isEditingEntityInForm() || isUserCurrentlyTyping()) return false;
       if (!currentSession) {
         return Boolean(showForgotPasswordForm);
       }
@@ -1066,7 +1422,7 @@
     async function pullFromSupabaseIfConfigured(options = {}) {
       const force = Boolean(options?.force);
       if (!supabaseConfig.url || !supabaseConfig.anonKey) return;
-      if (!force && (document.hidden || isUserCurrentlyTyping() || isEditingEntityInForm())) return;
+      if (!force && !shouldAllowBackgroundSync()) return;
       const table = supabaseConfig.table || 'voley_stats_db';
       const rowId = supabaseConfig.rowId || 'club_db_main';
       try {
@@ -1222,7 +1578,7 @@
     }
 
     function completeForcedPasswordChange(event) {
-      event.preventDefault();
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
       const targetUser = usersList.find((u) => u.id === pendingForcePasswordUserId);
       if (!targetUser) {
         setBanner('Sesión de cambio de clave expirada. Volvé a iniciar sesión.', 'warning');
@@ -1231,8 +1587,8 @@
         return;
       }
 
-      const newPass = document.getElementById('force-new-password')?.value || '';
-      const confirmPass = document.getElementById('force-confirm-password')?.value || '';
+      const newPass = safeGetEl('force-new-password')?.value || '';
+      const confirmPass = safeGetEl('force-confirm-password')?.value || '';
 
       if (!isValidStrongPassword(newPass)) {
         setBanner('La nueva contraseña debe tener al menos 8 caracteres e incluir letras y números.', 'warning');
@@ -1252,13 +1608,13 @@
         userId: targetUser.id,
         username: targetUser.username,
         fullName: targetUser.fullName || targetUser.username,
-        role: targetUser.role
+        role: targetUser.role === 'admin' ? 'admin' : 'coach'
       };
       try {
         const payload = JSON.stringify({
           userId: targetUser.id,
           username: targetUser.username,
-          role: targetUser.role
+          role: currentSession.role
         });
         sessionStorage.setItem(SESSION_KEY, payload);
         localStorage.setItem(SESSION_KEY, payload);
@@ -1279,9 +1635,9 @@
     }
 
     function handleLoginSubmit(event) {
-      event.preventDefault();
-      const usernameInput = document.getElementById('login-username')?.value?.trim() || '';
-      const passwordInput = document.getElementById('login-password')?.value || '';
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      const usernameInput = safeGetEl('login-username')?.value?.trim() || '';
+      const passwordInput = safeGetEl('login-password')?.value || '';
 
       const found = usersList.find(
         (u) => String(u.username || '').toLowerCase() === usernameInput.toLowerCase()
@@ -1309,13 +1665,13 @@
         userId: found.id,
         username: found.username,
         fullName: found.fullName || found.username,
-        role: found.role
+        role: found.role === 'admin' ? 'admin' : 'coach'
       };
       try {
         const payload = JSON.stringify({
           userId: found.id,
           username: found.username,
-          role: found.role
+          role: currentSession.role
         });
         sessionStorage.setItem(SESSION_KEY, payload);
         localStorage.setItem(SESSION_KEY, payload);
@@ -1329,16 +1685,16 @@
       pendingFinishMatchModal = false;
       viewportPreviewMode = detectRealDeviceViewportMode();
       syncActiveLiveMatchPointer();
-      logAudit('LOGIN', `Ingresó ${found.username} (${found.role})`);
+      logAudit('LOGIN', `Ingresó ${found.username} (${currentSession.role})`);
       persistAll();
       setBanner(`Bienvenido, ${found.fullName || found.username}.`, 'success');
       renderApp();
     }
 
     function handleForgotPasswordRequest(event) {
-      event.preventDefault();
-      const reqUser = document.getElementById('forgot-username')?.value?.trim() || '';
-      const reqNote = document.getElementById('forgot-note')?.value?.trim() || '';
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      const reqUser = safeGetEl('forgot-username')?.value?.trim() || '';
+      const reqNote = safeGetEl('forgot-note')?.value?.trim() || '';
       if (!reqUser) {
         setBanner('Ingresá tu nombre de usuario para solicitar el reseteo.', 'warning');
         return;
@@ -1407,6 +1763,9 @@
       }
       currentSession = null;
       editingUserId = null;
+      editingUserDraftManagedIds = [];
+      editingTeamId = null;
+      selectedProfilePlayerId = null;
       selectedLivePlayerId = null;
       selectedCourtRotationZone = null;
       pendingFinishMatchModal = false;
@@ -1521,7 +1880,7 @@
                     <button type="button" onclick="setViewportPreviewMode('${m.id}')"
                       class="rounded-xl px-3 py-1.5 text-xs font-extrabold border transition ${
                         active
-                          ? 'bg-sky-500 text-slate-950 border-sky-400 shadow'
+                          ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-md'
                           : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
                       }">
                       ${m.label} <span class="opacity-75 text-[10px]">(${m.hint})</span>
@@ -1543,7 +1902,7 @@
         setBanner('Solo el Administrador puede modificar las tiras del club.', 'warning');
         return;
       }
-      const input = document.getElementById('new-line-name');
+      const input = safeGetEl('new-line-name');
       const raw = (input?.value || '').trim().toUpperCase();
       if (!raw) {
         setBanner('Ingresá un nombre para la tira (ej. VERDE, BLANCA, AZUL).', 'warning');
@@ -1569,7 +1928,7 @@
       const lines = appState.clubConfig.lines || [];
       const current = lines[index];
       if (!current) return;
-      const input = document.getElementById(`rename-line-${index}`);
+      const input = safeGetEl(`rename-line-${index}`);
       const nextVal = (input?.value || '').trim().toUpperCase();
       if (!nextVal || nextVal === current) return;
       if (lines.includes(nextVal)) {
@@ -1618,11 +1977,11 @@
         setBanner('Solo el Administrador puede crear o editar torneos.', 'warning');
         return;
       }
-      const name = (document.getElementById('trn-name')?.value || '').trim();
-      const year = Number(document.getElementById('trn-year')?.value) || new Date().getFullYear();
-      const bestOf = Number(document.getElementById('trn-bestof')?.value) === 3 ? 3 : 5;
-      const isFmvAnnual = Boolean(document.getElementById('trn-fmv')?.checked);
-      const editId = document.getElementById('trn-edit-id')?.value || '';
+      const name = (safeGetEl('trn-name')?.value || '').trim();
+      const year = Number(safeGetEl('trn-year')?.value) || new Date().getFullYear();
+      const bestOf = Number(safeGetEl('trn-bestof')?.value) === 3 ? 3 : 5;
+      const isFmvAnnual = Boolean(safeGetEl('trn-fmv')?.checked);
+      const editId = safeGetEl('trn-edit-id')?.value || '';
 
       if (!name) {
         setBanner('Ingresá el nombre del torneo.', 'warning');
@@ -1661,11 +2020,16 @@
       if (currentSession?.role !== 'admin') return;
       const tr = getTournamentById(trnId);
       if (!tr) return;
-      document.getElementById('trn-edit-id').value = tr.id;
-      document.getElementById('trn-name').value = tr.name;
-      document.getElementById('trn-year').value = tr.year || new Date().getFullYear();
-      document.getElementById('trn-bestof').value = String(tr.bestOf || 5);
-      document.getElementById('trn-fmv').checked = Boolean(tr.isFmvAnnual);
+      const editIdEl = safeGetEl('trn-edit-id');
+      const nameEl = safeGetEl('trn-name');
+      const yearEl = safeGetEl('trn-year');
+      const bestOfEl = safeGetEl('trn-bestof');
+      const fmvEl = safeGetEl('trn-fmv');
+      if (editIdEl) editIdEl.value = tr.id;
+      if (nameEl) nameEl.value = tr.name;
+      if (yearEl) yearEl.value = tr.year || new Date().getFullYear();
+      if (bestOfEl) bestOfEl.value = String(tr.bestOf || 5);
+      if (fmvEl) fmvEl.checked = Boolean(tr.isFmvAnnual);
     }
 
     function deleteTournament(trnId) {
@@ -1691,10 +2055,10 @@
     // PLANTELES, BASE DE JUGADORES, DUPLICADOS Y PASE DE TEMPORADA
     // =========================================================================
     function saveTeamFromForm() {
-      const name = (document.getElementById('team-name')?.value || '').trim();
-      const category = document.getElementById('team-category')?.value || 'Sub-14';
-      const line = (document.getElementById('team-line')?.value || 'ÚNICA').trim().toUpperCase();
-      const season = Number(document.getElementById('team-season')?.value) || new Date().getFullYear();
+      const name = (safeGetEl('team-name')?.value || '').trim();
+      const category = safeGetEl('team-category')?.value || 'Sub-14';
+      const line = (safeGetEl('team-line')?.value || 'ÚNICA').trim().toUpperCase();
+      const season = Number(safeGetEl('team-season')?.value) || new Date().getFullYear();
 
       if (!name) {
         setBanner('Ingresá el nombre del plantel (ej. DBANF).', 'warning');
@@ -1759,9 +2123,9 @@
         setBanner('Modo Lector: no tenés permiso para editar este jugador.', 'warning');
         return;
       }
-      const numVal = (document.getElementById(`member-num-${playerId}`)?.value || '').trim();
-      const posVal = document.getElementById(`member-pos-${playerId}`)?.value || p.position || 'PUNTA';
-      const nameVal = (document.getElementById(`member-name-${playerId}`)?.value || '').trim();
+      const numVal = (safeGetEl(`member-num-${playerId}`)?.value || '').trim();
+      const posVal = safeGetEl(`member-pos-${playerId}`)?.value || p.position || 'PUNTA';
+      const nameVal = (safeGetEl(`member-name-${playerId}`)?.value || '').trim();
       if (nameVal) p.name = nameVal;
       if (teamId) {
         p.numbersByTeam = p.numbersByTeam && typeof p.numbersByTeam === 'object' ? { ...p.numbersByTeam } : {};
@@ -1894,7 +2258,7 @@
 
     function handleDbSearchInput(nextValue) {
       dbSearchQuery = String(nextValue ?? '');
-      const tbody = document.getElementById('db-players-tbody');
+      const tbody = safeGetEl('db-players-tbody');
       if (!tbody) {
         renderApp();
         return;
@@ -1914,12 +2278,12 @@
         setBanner('Modo Lector: no tenés permiso de Gestor de contenido para editar este jugador.', 'warning');
         return;
       }
-      const nameVal = (document.getElementById('profile-player-name')?.value || '').trim();
-      const numberVal = (document.getElementById('profile-player-number')?.value || '').trim();
-      const posVal = document.getElementById('profile-player-pos')?.value || p.position || 'PUNTA';
-      const secPosRaw = document.getElementById('profile-player-sec-pos')?.value || '';
+      const nameVal = (safeGetEl('profile-player-name')?.value || '').trim();
+      const numberVal = (safeGetEl('profile-player-number')?.value || '').trim();
+      const posVal = safeGetEl('profile-player-pos')?.value || p.position || 'PUNTA';
+      const secPosRaw = safeGetEl('profile-player-sec-pos')?.value || '';
       const secPosVal = secPosRaw && secPosRaw !== posVal ? secPosRaw : '';
-      const birthVal = normalizeBirthDateInput(document.getElementById('profile-player-birthdate')?.value || '');
+      const birthVal = normalizeBirthDateInput(safeGetEl('profile-player-birthdate')?.value || '');
 
       if (!nameVal) {
         setBanner('El nombre del jugador no puede quedar vacío.', 'warning');
@@ -1934,7 +2298,7 @@
       const nextNumbersByTeam = { ...(p.numbersByTeam || {}) };
       (p.teamIds || []).forEach((tid) => {
         if (!canManageTeam(tid)) return;
-        const teamNumInput = document.getElementById(`profile-team-num-${tid}`);
+        const teamNumInput = safeGetEl(`profile-team-num-${tid}`);
         if (!teamNumInput) return;
         const val = (teamNumInput.value || '').trim();
         if (val) {
@@ -2159,14 +2523,6 @@
       editingTeamId = tm.id;
       appState.activeTeamId = tm.id;
       renderApp();
-      setTimeout(() => {
-        if (document.getElementById('team-name')) {
-          document.getElementById('team-name').value = tm.name;
-          document.getElementById('team-category').value = tm.category || 'Sub-14';
-          document.getElementById('team-line').value = tm.line || 'ÚNICA';
-          document.getElementById('team-season').value = tm.season || new Date().getFullYear();
-        }
-      }, 0);
     }
 
     function deleteTeam(teamId) {
@@ -2183,6 +2539,9 @@
       if (appState.activeTeamId === teamId) {
         appState.activeTeamId = appState.teams[0]?.id || null;
       }
+      if (editingTeamId === teamId) {
+        editingTeamId = null;
+      }
       logAudit('DELETE_TEAM', `Eliminó plantel ${tm.name}`);
       persistAll();
       setBanner('Plantel eliminado.', 'success');
@@ -2190,11 +2549,11 @@
     }
 
     function addPlayerToGeneralDb() {
-      const number = (document.getElementById('db-player-number')?.value || '').trim();
-      const name = (document.getElementById('db-player-name')?.value || '').trim();
-      const position = document.getElementById('db-player-pos')?.value || 'PUNTA';
-      const birthDate = (document.getElementById('db-player-birthdate')?.value || '').trim();
-      const targetTeamId = document.getElementById('db-player-team')?.value || appState.activeTeamId || '';
+      const number = (safeGetEl('db-player-number')?.value || '').trim();
+      const name = (safeGetEl('db-player-name')?.value || '').trim();
+      const position = safeGetEl('db-player-pos')?.value || 'PUNTA';
+      const birthDate = (safeGetEl('db-player-birthdate')?.value || '').trim();
+      const targetTeamId = safeGetEl('db-player-team')?.value || appState.activeTeamId || '';
 
       if (!name) {
         setBanner('Ingresá el nombre y apellido del jugador.', 'warning');
@@ -2296,6 +2655,9 @@
         return;
       }
       appState.playersDb = (appState.playersDb || []).filter((item) => item.id !== playerId);
+      if (selectedProfilePlayerId === playerId) {
+        selectedProfilePlayerId = null;
+      }
       logAudit('DELETE_PLAYER_DB', `Eliminó jugador ${p.name}`);
       persistAll();
       setBanner(`Jugador "${p.name}" eliminado de la DB.`, 'success');
@@ -2336,9 +2698,9 @@
       if (!appState) return;
       appState.playersDb = Array.isArray(appState.playersDb) ? appState.playersDb : [];
 
-      const textarea = document.getElementById('bulk-players-text');
+      const textarea = safeGetEl('bulk-players-text');
       const rawText = String(textarea?.value ?? '').trim();
-      const teamSelect = document.getElementById('db-player-team');
+      const teamSelect = safeGetEl('db-player-team');
       const targetTeamId = teamSelect?.value || appState.activeTeamId || '';
       let targetTeam = getTeamById(targetTeamId);
 
@@ -2569,11 +2931,11 @@
     }
 
     function executeSeasonPass(event) {
-      event.preventDefault();
-      const sourceTeamId = document.getElementById('pass-source-team')?.value || '';
-      const targetYear = Number(document.getElementById('pass-target-year')?.value) || (new Date().getFullYear() + 1);
-      const customName = (document.getElementById('pass-custom-name')?.value || '').trim();
-      const defaultTargetCat = document.getElementById('pass-default-category')?.value || 'Sub-15';
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      const sourceTeamId = safeGetEl('pass-source-team')?.value || '';
+      const targetYear = Number(safeGetEl('pass-target-year')?.value) || (new Date().getFullYear() + 1);
+      const customName = (safeGetEl('pass-custom-name')?.value || '').trim();
+      const defaultTargetCat = safeGetEl('pass-default-category')?.value || 'Sub-15';
 
       const sourceTeam = getTeamById(sourceTeamId);
       if (!sourceTeam) {
@@ -2630,7 +2992,7 @@
       let leftClubCount = 0;
 
       sourcePlayers.forEach((player) => {
-        const decisionEl = document.getElementById(`pass-decision-${player.id}`);
+        const decisionEl = safeGetEl(`pass-decision-${player.id}`);
         const decision = decisionEl ? decisionEl.value : 'SUGGESTED';
 
         if (decision === 'LEAVE_CLUB') {
@@ -2717,24 +3079,24 @@
 
     function startLiveMatchFromPrepartido() {
       const pm = appState.preMatch;
-      const selectedTeamId = document.getElementById('pre-team-select')?.value || pm.teamId || appState.activeTeamId;
-      const selectedTournamentId = document.getElementById('pre-tournament-select')?.value || pm.tournamentId || appState.activeTournamentId;
-      const opponentName = (document.getElementById('pre-opponent')?.value || pm.opponentName || 'Rival').trim() || 'Rival';
-      const bestOf = Number(document.getElementById('pre-bestof')?.value || pm.bestOf || 5) === 3 ? 3 : 5;
+      const selectedTeamId = safeGetEl('pre-team-select')?.value || pm.teamId || appState.activeTeamId;
+      const selectedTournamentId = safeGetEl('pre-tournament-select')?.value || pm.tournamentId || appState.activeTournamentId;
+      const opponentName = (safeGetEl('pre-opponent')?.value || pm.opponentName || 'Rival').trim() || 'Rival';
+      const bestOf = Number(safeGetEl('pre-bestof')?.value || pm.bestOf || 5) === 3 ? 3 : 5;
 
       const court = {
-        Z1: document.getElementById('pre-z1')?.value || pm.court?.Z1 || null,
-        Z2: document.getElementById('pre-z2')?.value || pm.court?.Z2 || null,
-        Z3: document.getElementById('pre-z3')?.value || pm.court?.Z3 || null,
-        Z4: document.getElementById('pre-z4')?.value || pm.court?.Z4 || null,
-        Z5: document.getElementById('pre-z5')?.value || pm.court?.Z5 || null,
-        Z6: document.getElementById('pre-z6')?.value || pm.court?.Z6 || null
+        Z1: safeGetEl('pre-z1')?.value || pm.court?.Z1 || null,
+        Z2: safeGetEl('pre-z2')?.value || pm.court?.Z2 || null,
+        Z3: safeGetEl('pre-z3')?.value || pm.court?.Z3 || null,
+        Z4: safeGetEl('pre-z4')?.value || pm.court?.Z4 || null,
+        Z5: safeGetEl('pre-z5')?.value || pm.court?.Z5 || null,
+        Z6: safeGetEl('pre-z6')?.value || pm.court?.Z6 || null
       };
 
-      const defLiberoId = document.getElementById('pre-def-libero')?.value || pm.defLiberoId || null;
-      const recLiberoId = document.getElementById('pre-rec-libero')?.value || pm.recLiberoId || null;
-      const doubleSubSetterId = document.getElementById('pre-sub-setter')?.value || pm.doubleSubSetterId || null;
-      const doubleSubOppositeId = document.getElementById('pre-sub-opposite')?.value || pm.doubleSubOppositeId || null;
+      const defLiberoId = safeGetEl('pre-def-libero')?.value || pm.defLiberoId || null;
+      const recLiberoId = safeGetEl('pre-rec-libero')?.value || pm.recLiberoId || null;
+      const doubleSubSetterId = safeGetEl('pre-sub-setter')?.value || pm.doubleSubSetterId || null;
+      const doubleSubOppositeId = safeGetEl('pre-sub-opposite')?.value || pm.doubleSubOppositeId || null;
 
       const rosterIds = pm.rosterIds?.length
         ? [...pm.rosterIds]
@@ -3237,25 +3599,6 @@
       renderApp();
     }
 
-    function assignLiberoRole(roleType, playerId) {
-      const lm = getCurrentUserLiveMatch(true);
-      if (!lm) return;
-      snapshotLiveMatch();
-      const chosenId = playerId || null;
-      if (roleType === 'def') {
-        lm.defLiberoId = chosenId;
-      } else {
-        lm.recLiberoId = chosenId;
-      }
-      const lib = getPlayerById(chosenId);
-      persistAll();
-      setBanner(
-        `Líbero de ${roleType === 'def' ? 'Defensa' : 'Recepción'} actualizado${lib ? `: #${lib.number} ${lib.name}` : ''}.`,
-        'success'
-      );
-      renderApp();
-    }
-
     function checkSetCompletion(lm) {
       const targetPoints = lm.currentSet === lm.bestOf ? 15 : 25;
       const a = lm.score.team;
@@ -3424,7 +3767,7 @@
         lm.plays.unshift({
           id: uid('play'),
           setNumber: lm.currentSet || 1,
-          text: `Toque / amortiguación en bloqueo o defensa de #${player.number} ${player.name}.`
+          text: `Toque / defensa de #${player.number} ${player.name}.`
         });
       }
       persistAll();
@@ -3598,7 +3941,7 @@
       snapshotLiveMatch();
       const flow = lm.receptionFlow || {};
       const isSetterTouchedMode = flow.mode === 'SETTER_TOUCHED';
-      const selectedSetterId = document.getElementById('pp-set-error-player')?.value || flow.setterId || '';
+      const selectedSetterId = safeGetEl('pp-set-error-player')?.value || flow.setterId || '';
       const setter =
         getPlayerById(selectedSetterId) ||
         (isSetterTouchedMode ? findAlternativeSetterInCourt(lm, flow.receiverId) : findActiveSetterInCourt(lm));
@@ -3814,31 +4157,35 @@
     function exportMatchCsv(matchId) {
       const m = (appState.matches || []).find((item) => item.id === matchId);
       if (!m) return;
-      const headers = ['Jugador', 'Dorsal', 'Puesto', 'Puntos', 'Ace', 'Ataque Ganador', 'Bloqueo', 'Rec PP', 'Asistencias', 'Errores'];
-      const rows = Object.entries(m.statsByPlayer || {}).map(([pid, st]) => {
-        const p = getPlayerById(pid) || { name: pid, number: '', position: '' };
-        const met = computeMetrics(st);
-        return [
-          `"${String(p.name || '').replace(/"/g, '""')}"`,
-          `"${p.number || ''}"`,
-          `"${p.position || ''}"`,
-          met.totalPoints,
-          st.ace || 0,
-          st.atkKill || 0,
-          st.blkPoint || 0,
-          st.recPP || 0,
-          st.assist || 0,
-          met.totalErrors
-        ].join(',');
-      });
-      const csv = [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `partido_${(m.opponentName || 'rival').replace(/\s+/g, '_')}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      try {
+        const headers = ['Jugador', 'Dorsal', 'Puesto', 'Puntos', 'Ace', 'Ataque Ganador', 'Bloqueo', 'Rec PP', 'Asistencias', 'Errores'];
+        const rows = Object.entries(m.statsByPlayer || {}).map(([pid, st]) => {
+          const p = getPlayerById(pid) || { name: pid, number: '', position: '' };
+          const met = computeMetrics(st);
+          return [
+            `"${String(p.name || '').replace(/"/g, '""')}"`,
+            `"${p.number || ''}"`,
+            `"${p.position || ''}"`,
+            met.totalPoints,
+            st.ace || 0,
+            st.atkKill || 0,
+            st.blkPoint || 0,
+            st.recPP || 0,
+            st.assist || 0,
+            met.totalErrors
+          ].join(',');
+        });
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `partido_${(m.opponentName || 'rival').replace(/\s+/g, '_')}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (_err) {
+        setBanner('No se pudo descargar el CSV en este entorno.', 'warning');
+      }
     }
 
     // =========================================================================
@@ -3880,10 +4227,10 @@
 
     function saveUserFromAdminForm() {
       if (currentSession?.role !== 'admin') return;
-      const username = (document.getElementById('adm-username')?.value || '').trim();
-      const fullName = (document.getElementById('adm-fullname')?.value || '').trim();
-      const password = document.getElementById('adm-password')?.value || '';
-      const role = document.getElementById('adm-role')?.value === 'admin' ? 'admin' : 'coach';
+      const username = (safeGetEl('adm-username')?.value || '').trim();
+      const fullName = (safeGetEl('adm-fullname')?.value || '').trim();
+      const password = safeGetEl('adm-password')?.value || '';
+      const role = safeGetEl('adm-role')?.value === 'admin' ? 'admin' : 'coach';
       const validTeamIds = new Set((appState?.teams || []).map((t) => t.id));
       const checkedManagedTeamIds = Array.from(new Set(editingUserDraftManagedIds)).filter((id) => validTeamIds.has(id));
 
@@ -3892,7 +4239,7 @@
         return;
       }
 
-      if (editingUserId) {
+      if (editingUserId !== null) {
         const u = usersList.find((item) => item.id === editingUserId);
         if (u) {
           u.username = username;
@@ -3918,6 +4265,7 @@
         }
         editingUserId = null;
         editingUserDraftManagedIds = [];
+        isTypingInForm = false;
       } else {
         if (usersList.some((item) => String(item.username || '').toLowerCase() === username.toLowerCase())) {
           setBanner('Ya existe un usuario con ese nombre.', 'warning');
@@ -3936,6 +4284,7 @@
         logAudit('ADD_USER', `Creó usuario ${username} (${checkedManagedTeamIds.length} equipo(s) como Gestor)`);
         setBanner(`Usuario "${username}" creado.`, 'success');
         editingUserDraftManagedIds = [];
+        isTypingInForm = false;
       }
 
       persistAll();
@@ -3951,15 +4300,12 @@
       adminPermFilterSeason = 'ALL';
       adminPermFilterLine = 'ALL';
       renderApp();
-      const formEl = document.getElementById('admin-user-editor-card');
-      if (formEl && typeof formEl.scrollIntoView === 'function') {
-        formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
     }
 
     function cancelEditUser() {
       editingUserId = null;
       editingUserDraftManagedIds = [];
+      isTypingInForm = false;
       renderApp();
     }
 
@@ -3987,6 +4333,10 @@
       const seed = buildDefaultSeed();
       appState = seed;
       usersList = ensureAdminUser(usersList.filter((u) => u.role === 'admin'));
+      editingUserId = null;
+      editingUserDraftManagedIds = [];
+      editingTeamId = null;
+      selectedProfilePlayerId = null;
       logAudit('RESET_DB', 'Reinició datos deportivos conservando administrador');
       persistAll();
       setBanner('Datos deportivos reiniciados conservando las cuentas de administrador.', 'success');
@@ -4020,14 +4370,14 @@
                   <input id="force-new-password" type="password" required
                     onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                     placeholder="Mínimo 8 caracteres, letras y números"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-white" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Repetir Nueva Contraseña</label>
                   <input id="force-confirm-password" type="password" required
                     onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                     placeholder="Repetí la nueva contraseña"
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-white" />
                 </div>
                 <p class="text-[11px] text-slate-400">
                   Requisitos: al menos <strong>8 caracteres</strong> y combinación de <strong>letras y números</strong>.
@@ -4038,7 +4388,7 @@
                     Cancelar
                   </button>
                   <button type="submit"
-                    class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition shadow-lg shadow-emerald-500/20">
+                    class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition shadow-lg">
                     Guardar Nueva Clave
                   </button>
                 </div>
@@ -4069,17 +4419,17 @@
                 <input id="login-username" type="text" required autocomplete="username"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   placeholder="Ingresá tu usuario (ej. defeadmin)"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-white" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Contraseña</label>
                 <input id="login-password" type="password" required autocomplete="current-password"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   placeholder="••••••••"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-400 focus:outline-none px-4 py-2.5 text-sm text-white" />
+                  class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-white" />
               </div>
               <button type="submit"
-                class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition shadow-lg shadow-emerald-500/20">
+                class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition shadow-lg">
                 Ingresar al Sistema
               </button>
             </form>
@@ -4151,8 +4501,8 @@
       }
 
       return `
-        <header class="sticky top-0 z-30 bg-[#080f1d]/95 backdrop-blur border-b border-slate-800/90">
-          <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <header class="sticky top-0 z-30 bg-slate-950/90 border-b border-slate-800/90">
+          <div class="container-main px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 font-bold text-emerald-300">
                 Conectado como ${esc(currentSession?.username || '')} • ${currentSession?.role === 'admin' ? 'Administrador' : 'Entrenador'}
@@ -4161,8 +4511,8 @@
                 title="Cambiar entre sincronización automática y manual con Supabase"
                 class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-bold transition ${
                   isAutoSync
-                    ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/40 text-sky-200'
-                    : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/40 text-amber-200'
+                    ? 'bg-sky-500/15 hover:bg-sky-500/20 border-sky-400/40 text-sky-200'
+                    : 'bg-amber-500/15 hover:bg-amber-500/20 border-amber-400/40 text-amber-200'
                 }">
                 <span>${syncLabel}</span>
                 <span class="text-[11px] font-semibold opacity-80">(${esc(syncTimeText)})</span>
@@ -4171,8 +4521,8 @@
                 ${canSaveManual ? '' : 'disabled'}
                 class="inline-flex items-center gap-1 rounded-full border px-3 py-1 font-extrabold transition ${
                   canSaveManual
-                    ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 text-slate-950 cursor-pointer'
-                    : 'bg-slate-900/70 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+                    ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 text-slate-950'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-500'
                 }">
                 ☁️ Guardar en la nube
               </button>
@@ -4181,13 +4531,13 @@
             <div class="flex items-center gap-2 text-xs">
               <span class="text-slate-500 font-semibold hidden sm:inline">${esc(APP_VERSION)} (Base ${esc(RELEASE_BASELINE.version)})</span>
               <button type="button" onclick="logoutUser()"
-                class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3 py-1.5">
+                class="rounded-xl bg-rose-950/70 hover:bg-rose-950/90 border border-rose-500/30 text-rose-200 font-bold px-3 py-1.5">
                 Salir
               </button>
             </div>
           </div>
 
-          <nav class="max-w-7xl mx-auto px-4 pb-3 flex items-center gap-1.5 overflow-x-auto">
+          <nav class="container-main px-4 pb-3 flex items-center gap-1.5 overflow-x-auto">
             ${navItems
               .map((item) => {
                 const isActive = appState.activeTab === item.id;
@@ -4195,7 +4545,7 @@
                   <button type="button" onclick="setTab('${item.id}')"
                     class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                       isActive
-                        ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                        ? 'bg-emerald-500 text-slate-950 shadow-md'
                         : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
                     }">
                     ${item.label}
@@ -4214,7 +4564,7 @@
         { tab: 'prepartido', icon: '📋', title: 'Prepartido', desc: 'Convocatoria, Z1–Z6, Líberos y Formato' },
         { tab: 'vivo', icon: '⚡', title: 'Partido en Vivo', desc: 'Rotaciones, Recepción PP y Marcador' },
         { tab: 'rendimiento', icon: '📊', title: 'Rendimiento & MVP', desc: 'Planilla individual y jugador destacado' },
-        { tab: 'rankings', icon: '🏆', title: 'Rankings', desc: 'Líderes por partido, torneo y temporada' },
+        { tab: 'rankings', label: 'Rankings', icon: '🏆', title: 'Rankings', desc: 'Líderes por partido, torneo y temporada' },
         { tab: 'biblioteca', icon: '📚', title: 'Biblioteca', desc: 'Partidos guardados y exportación CSV' }
       ];
       if (currentSession?.role === 'admin') {
@@ -4222,12 +4572,12 @@
           tab: 'admin',
           icon: '⚙️',
           title: 'Administración',
-          desc: 'Usuarios, permisos, contraseñas y Supabase'
+          desc: 'Usuarios, auditoría, conexiones y sistema'
         });
       }
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">Menú Principal</h2>
@@ -4240,12 +4590,12 @@
               .map(
                 (c) => `
                 <button type="button" onclick="setTab('${c.tab}')"
-                  class="text-left rounded-3xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-emerald-400/50 p-6 transition group shadow-lg">
+                  class="text-left rounded-3xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-emerald-400/50 p-6 transition shadow-lg">
                   <div class="flex items-center justify-between mb-4">
-                    <span class="h-14 w-14 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-3xl group-hover:scale-105 transition">
+                    <span class="h-14 w-14 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-3xl">
                       ${c.icon}
                     </span>
-                    <span class="text-slate-500 group-hover:text-emerald-400 font-bold text-sm">→</span>
+                    <span class="text-slate-500 font-bold text-sm">→</span>
                   </div>
                   <div class="text-lg font-black text-white">${esc(c.title)}</div>
                   <div class="text-xs text-slate-400 mt-1">${esc(c.desc)}</div>
@@ -4292,6 +4642,7 @@
                 isAdmin
                   ? `<div class="flex flex-wrap gap-2">
                       <input id="new-line-name" type="text" placeholder="Nueva tira (ej. VERDE, BLANCA, AZUL)"
+                        onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                         class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
                       <button type="button" onclick="addClubLine()"
                         class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
@@ -4308,14 +4659,15 @@
                       ${
                         isAdmin
                           ? `<input id="rename-line-${idx}" type="text" value="${esc(ln)}"
-                              class="bg-transparent text-xs font-bold text-white focus:outline-none w-full" />
+                              onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                              class="bg-transparent text-xs font-bold text-white w-full" />
                             <div class="flex items-center gap-1.5 shrink-0">
                               <button type="button" onclick="renameClubLine(${idx})"
                                 class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 text-[11px]">
                                 Guardar
                               </button>
                               <button type="button" onclick="deleteClubLine(${idx})"
-                                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
                                 Eliminar
                               </button>
                             </div>`
@@ -4336,8 +4688,10 @@
                   ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       <input id="trn-edit-id" type="hidden" value="" />
                       <input id="trn-name" type="text" placeholder="Nombre del torneo"
+                        onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                         class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
                       <input id="trn-year" type="number" value="${new Date().getFullYear()}" placeholder="Año"
+                        onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                         class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
                       <select id="trn-bestof" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                         <option value="5">Al mejor de 5 sets (Bo5)</option>
@@ -4378,7 +4732,7 @@
                                 Editar
                               </button>
                               <button type="button" onclick="deleteTournament('${esc(tr.id)}')"
-                                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
                                 Eliminar
                               </button>`
                             : ''
@@ -4479,6 +4833,7 @@
                       </div>
                       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                         <input id="team-name" type="text" value="${esc(managedTeam?.name || '')}" placeholder="Nombre del plantel (ej. DBANF)"
+                          onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                           class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
                         <select id="team-category" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                           ${CATEGORIES.map((cat) => `<option value="${cat}" ${(managedTeam?.category || 'Sub-14') === cat ? 'selected' : ''}>${cat}</option>`).join('')}
@@ -4487,6 +4842,7 @@
                           ${lines.map((ln) => `<option value="${esc(ln)}" ${(managedTeam?.line || lines[0]) === ln ? 'selected' : ''}>${esc(ln)}</option>`).join('')}
                         </select>
                         <input id="team-season" type="number" value="${esc(managedTeam?.season || new Date().getFullYear())}"
+                          onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                           class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
                         <div class="flex gap-1.5">
                           <button type="button" onclick="saveTeamFromForm()"
@@ -4536,7 +4892,7 @@
                                 ${
                                   isManagerOfTeam
                                     ? `<button type="button" onclick="deleteTeam('${esc(tm.id)}')"
-                                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2 py-1 text-[11px]">
+                                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 text-rose-200 font-bold px-2 py-1 text-[11px]">
                                         ✕
                                       </button>`
                                     : ''
@@ -4596,13 +4952,16 @@
                         <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Alta Manual de Integrante</div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                           <input id="db-player-number" type="text" placeholder="Dorsal #"
+                            onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                             class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
                           <input id="db-player-name" type="text" placeholder="Nombre y Apellido"
+                            onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                             class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white lg:col-span-2" />
                           <select id="db-player-pos" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                             ${POSITIONS.map((pos) => `<option value="${pos}">${pos}</option>`).join('')}
                           </select>
                           <input id="db-player-birthdate" type="date"
+                            onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                             class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
                           <button type="button" onclick="addPlayerToGeneralDb()"
                             class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-2 text-xs">
@@ -4623,7 +4982,7 @@
                                 )
                                 .join('')}
                             </select>
-                            <button type="button" onclick="togglePlayerInTeam(document.getElementById('existing-db-player-select')?.value, '${esc(managedTeam.id)}')"
+                            <button type="button" onclick="togglePlayerInTeam(safeGetEl('existing-db-player-select')?.value, '${esc(managedTeam.id)}')"
                               class="rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold px-3 py-1.5 text-xs">
                               + Sumar al Equipo
                             </button>
@@ -4635,8 +4994,9 @@
                       <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-2.5">
                         <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Carga Masiva de Integrantes</div>
                         <textarea id="bulk-players-text" rows="4"
+                          onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                           placeholder="Pegá el listado con o sin bullets (ej. bloque con número, nombre, puesto opcional y '14 años', o líneas Dorsal; Nombre; PUESTO; AAAA-MM-DD)"
-                          class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2 text-xs text-white focus:outline-none"></textarea>
+                          class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2 text-xs text-white"></textarea>
                         <button type="button" onclick="importBulkPlayersToDb()"
                           class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-4 py-2 text-xs">
                           + Importar Lote al Equipo
@@ -4647,10 +5007,10 @@
                   }
 
                   <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
+                    <table class="text-left border-collapse text-xs">
                       <thead>
                         <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                          <th class="py-2 px-3 w-20">Dorsal</th>
+                          <th class="py-2 px-3 w-16">Dorsal</th>
                           <th class="py-2 px-3">Nombre y Apellido</th>
                           <th class="py-2 px-3">Puesto</th>
                           <th class="py-2 px-3 text-right">Acciones</th>
@@ -4668,6 +5028,7 @@
                                       ${
                                         canEditManagedTeam
                                           ? `<input id="member-num-${esc(m.id)}" type="text" value="${esc(teamNum)}"
+                                              onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                                               class="w-16 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-xs font-bold text-emerald-400" />`
                                           : `<span class="font-extrabold text-emerald-400">#${esc(teamNum || '-')}</span>`
                                       }
@@ -4676,6 +5037,7 @@
                                       ${
                                         canEditManagedTeam
                                           ? `<input id="member-name-${esc(m.id)}" type="text" value="${esc(m.name)}"
+                                              onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                                               class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs font-bold text-white" />`
                                           : `<span class="font-bold text-white">${esc(m.name)}</span>`
                                       }
@@ -4706,7 +5068,7 @@
                                       ${
                                         canEditManagedTeam
                                           ? `<button type="button" onclick="togglePlayerInTeam('${esc(m.id)}', '${esc(managedTeam.id)}')"
-                                              class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                                              class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
                                               Quitar
                                             </button>`
                                           : ''
@@ -4755,11 +5117,11 @@
                   <h3 class="text-xl font-black text-white">#${esc(profilePlayer.number || '-')} ${esc(profilePlayer.name)}</h3>
                 </div>
                 <div class="flex items-center gap-2">
-                  <button type="button" onclick="selectedProfilePlayerId=null; renderApp();"
+                  <button type="button" onclick="selectedProfilePlayerId=null; isTypingInForm=false; renderApp();"
                     class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
                     ← Volver a DB de Jugadores
                   </button>
-                  <button type="button" onclick="goToMainMenu()"
+                  <button type="button" onclick="selectedProfilePlayerId=null; isTypingInForm=false; goToMainMenu();"
                     class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 text-xs">
                     🏠 Menú Principal
                   </button>
@@ -4771,24 +5133,26 @@
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Dorsal Base #</label>
                     <input id="profile-player-number" type="text" value="${esc(profilePlayer.number || '')}" ${canEditProfile ? '' : 'disabled'}
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-70" />
+                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre y Apellido</label>
                     <input id="profile-player-name" type="text" value="${esc(profilePlayer.name)}" ${canEditProfile ? '' : 'disabled'}
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-70" />
+                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Posición Principal</label>
                     <select id="profile-player-pos" ${canEditProfile ? '' : 'disabled'}
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-70">
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                       ${POSITIONS.map((pos) => `<option value="${pos}" ${(profilePlayer.position || 'PUNTA') === pos ? 'selected' : ''}>${pos}</option>`).join('')}
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Posición Secundaria</label>
                     <select id="profile-player-sec-pos" ${canEditProfile ? '' : 'disabled'}
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-70">
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white">
                       <option value="">-- Sin posición secundaria --</option>
                       ${POSITIONS.map((pos) => `<option value="${pos}" ${(profilePlayer.secondaryPosition || '') === pos ? 'selected' : ''}>${pos}</option>`).join('')}
                     </select>
@@ -4796,7 +5160,8 @@
                   <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Fecha de Nacimiento</label>
                     <input id="profile-player-birthdate" type="date" value="${esc(profilePlayer.birthDate || '')}" ${canEditProfile ? '' : 'disabled'}
-                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-70" />
+                      onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                      class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                   </div>
                 </div>
 
@@ -4816,7 +5181,8 @@
                                 <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs">
                                   <span class="font-bold text-slate-200 truncate">${esc(formatTeamLabel(t))} ${canEditTeamNum ? '(Gestor)' : '(Lector)'}</span>
                                   <input id="profile-team-num-${esc(t.id)}" type="text" value="${esc(specificNum)}" placeholder="#" ${canEditTeamNum ? '' : 'disabled'}
-                                    class="w-16 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-extrabold text-emerald-400 text-center disabled:opacity-70" />
+                                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                                    class="w-16 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-extrabold text-emerald-400 text-center" />
                                 </div>
                               `;
                             })
@@ -5045,13 +5411,14 @@
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar Jugador</label>
                   <input id="db-search-input" type="text" value="${esc(dbSearchQuery)}" oninput="handleDbSearchInput(this.value)"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                     placeholder="Nombre o dorsal..."
                     class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
                 </div>
               </div>
 
               <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
+                <table class="text-left border-collapse text-xs">
                   <thead>
                     <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
                       <th class="py-2.5 px-3">#</th>
@@ -5102,13 +5469,14 @@
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Año Destino</label>
                   <input id="pass-target-year" type="number" value="${esc(targetYear)}" ${canManageSource ? '' : 'disabled'}
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-60" />
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
                 </div>
 
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Categoría por Defecto</label>
                   <select id="pass-default-category" ${canManageSource ? '' : 'disabled'}
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-60">
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
                     ${defaultPassCategories.map((cat) => `<option value="${cat}">${cat}</option>`).join('')}
                   </select>
                 </div>
@@ -5116,7 +5484,8 @@
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre Destino (Opcional)</label>
                   <input id="pass-custom-name" type="text" placeholder="Vacío = mismo nombre del plantel" ${canManageSource ? '' : 'disabled'}
-                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white disabled:opacity-60" />
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
                 </div>
               </div>
 
@@ -5137,7 +5506,7 @@
                                 </span>
                               </div>
                               <select id="pass-decision-${esc(p.id)}" ${canManageSource ? '' : 'disabled'}
-                                class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white disabled:opacity-60">
+                                class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white">
                                 <option value="SUGGESTED">Pasar a sugerido (${esc(sug.suggestedCat)} • ${esc(sug.originLine)})</option>
                                 ${sug.allowedCategories
                                   .map((cat) =>
@@ -5190,7 +5559,7 @@
       }
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-5">
+        <section class="container-main px-4 py-6 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">🏐 Equipos</h2>
@@ -5270,7 +5639,7 @@
           .join('');
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📋 Prepartido</h2>
@@ -5301,6 +5670,7 @@
               <div>
                 <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Equipo Rival</label>
                 <input id="pre-opponent" type="text" value="${esc(pm.opponentName || '')}" placeholder="Nombre del rival"
+                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   oninput="updatePreMatchField('opponentName', this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
               </div>
@@ -5371,7 +5741,7 @@
 
             <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
               <button type="button" onclick="startLiveMatchFromPrepartido()"
-                class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-sm shadow-lg shadow-emerald-500/20">
+                class="rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 text-sm shadow-lg">
                 ⚡ Iniciar Partido en Vivo
               </button>
             </div>
@@ -5432,7 +5802,7 @@
 
       const finishMatchModalHtml = pendingFinishMatchModal
         ? `
-          <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
             <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-5">
               <div class="space-y-1.5">
                 <div class="text-xs font-black uppercase tracking-wider text-emerald-400">Cierre de Partido</div>
@@ -5462,7 +5832,7 @@
         : '';
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           ${finishMatchModalHtml}
 
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -5475,8 +5845,8 @@
                 ${canUndoPlay ? '' : 'disabled'}
                 class="rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
                   canUndoPlay
-                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200 cursor-pointer'
-                    : 'bg-slate-900/70 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-500'
                 }">
                 ↩️ Deshacer Jugada
               </button>
@@ -5491,7 +5861,7 @@
             </div>
           </div>
 
-          <div class="rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 p-6">
+          <div class="rounded-3xl bg-gradient-to-r-slate-emerald border border-slate-800 p-6">
             <div class="grid grid-cols-3 items-center text-center gap-4">
               <div>
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
@@ -5542,7 +5912,7 @@
               <button type="button" onclick="toggleLiberoRotationSwap()"
                 class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
                   isLiberoSwapActive
-                    ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 shadow-md shadow-amber-400/20'
+                    ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 shadow-md'
                     : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/40 text-amber-200'
                 }">
                 ${isLiberoSwapActive ? '↩️ Deshacer Cambio Líbero' : '🔁 Cambio Líbero'}
@@ -5550,7 +5920,7 @@
               <button type="button" onclick="toggleDoubleSubstitution()"
                 class="rounded-xl border font-extrabold px-4 py-2 text-xs transition ${
                   isDoubleSubActive
-                    ? 'bg-violet-400 hover:bg-violet-300 border-violet-300 text-slate-950 shadow-md shadow-violet-400/20'
+                    ? 'bg-violet-400 hover:bg-violet-300 border-violet-300 text-slate-950 shadow-md'
                     : 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/40 text-violet-200'
                 }">
                 ${isDoubleSubActive ? '↩️ Deshacer Doble Cambio' : '🔄 Doble Cambio'}
@@ -5649,7 +6019,7 @@
                         Saque +
                       </button>
                       <button type="button" onclick="recordServeAction('${esc(currentServer?.id || activePlayer?.id)}', 'ERR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
                         Error Saque
                       </button>
                     </div>
@@ -5674,7 +6044,7 @@
                     P-
                   </button>
                   <button type="button" onclick="recordReceptionAction('${esc(activePlayer?.id)}', 'ERR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
                     Error
                   </button>
                 </div>
@@ -5722,7 +6092,7 @@
                         Free Ball
                       </button>
                       <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'SET_ERROR')"
-                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
+                        class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
                         Err. Armado
                       </button>
                       <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'UNFORCED_ERROR')"
@@ -5747,7 +6117,7 @@
                     Ataque Punto (+1)
                   </button>
                   <button type="button" onclick="resolvePerfectSetAttack('${esc(activePlayer?.id)}', 'ERROR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
+                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
                     Error Ataque
                   </button>
                   <button type="button" onclick="recordBlockAction('${esc(activePlayer?.id)}', 'POINT')"
@@ -5821,7 +6191,7 @@
       const mvp = rows[0] || null;
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📊 Rendimiento & MVP</h2>
@@ -5849,7 +6219,7 @@
 
           ${
             mvp
-              ? `<div class="rounded-3xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-900 border border-amber-400/30 p-5 flex flex-wrap items-center justify-between gap-4">
+              ? `<div class="rounded-3xl bg-gradient-to-r-amber-slate border border-amber-400/30 p-5 flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <div class="text-xs font-black uppercase tracking-wider text-amber-300">⭐ Jugador Destacado (MVP)</div>
                     <div class="text-xl font-black text-white mt-1">#${esc(mvp.player.number || '-')} ${esc(mvp.player.name)}</div>
@@ -5864,7 +6234,7 @@
           }
 
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
                   <th class="py-2.5 px-3">#</th>
@@ -5934,7 +6304,7 @@
       `;
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">🏆 Rankings</h2>
@@ -5961,7 +6331,7 @@
       const allSelected = matches.length > 0 && matches.every((m) => selectedLibraryMatchIds.includes(m.id));
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">📚 Biblioteca de Partidos</h2>
@@ -6002,7 +6372,7 @@
                         <div class="flex items-start gap-3">
                           <input type="checkbox" ${isChecked ? 'checked' : ''}
                             onchange="toggleSelectLibraryMatch('${esc(m.id)}')"
-                            class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" />
+                            class="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-950" />
                           <div>
                             <div class="text-xs font-bold text-slate-400">${esc(m.dateLabel || '')} • ${esc(m.tournamentName || '')}</div>
                             <div class="text-base font-black text-white mt-0.5">
@@ -6016,7 +6386,7 @@
                             ⬇️ Exportar CSV
                           </button>
                           <button type="button" onclick="deleteSingleLibraryMatch('${esc(m.id)}')"
-                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                            class="rounded-xl bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-3.5 py-2 text-xs">
                             Eliminar
                           </button>
                         </div>
@@ -6035,13 +6405,13 @@
 
     function renderAdminTab() {
       if (currentSession?.role !== 'admin') {
-        return `<section class="max-w-7xl mx-auto px-4 py-6"><div class="rounded-2xl bg-rose-950/50 border border-rose-500/30 p-4 text-xs text-rose-200">Acceso restringido a Administradores.</div></section>`;
+        return `<section class="container-main px-4 py-6"><div class="rounded-2xl bg-rose-950/50 border border-rose-500/30 p-4 text-xs text-rose-200">Acceso restringido a Administradores.</div></section>`;
       }
 
       const pendingResets = (appState.passwordResetRequests || []).filter((r) => r.status === 'pending');
       const pendingMgrReqs = (appState.managerPermissionRequests || []).filter((r) => r.status === 'pending');
       const allTeams = appState.teams || [];
-      const editingUserObj = editingUserId ? usersList.find((u) => u.id === editingUserId) || null : null;
+      const editingUserObj = editingUserId !== null ? usersList.find((u) => u.id === editingUserId) || null : null;
       const draftManagedSet = new Set(editingUserDraftManagedIds || []);
       const permSeasons = Array.from(new Set(allTeams.map((t) => String(t.season || '')).filter(Boolean))).sort(
         (a, b) => Number(b) - Number(a)
@@ -6157,7 +6527,7 @@
               <input id="adm-username" type="text" value="${esc(editingUserObj?.username || '')}" placeholder="Usuario (login)"
                 ${editingUserObj?.username === 'defeadmin' ? 'readonly' : ''}
                 onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white read-only:opacity-70" />
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
             </div>
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre completo</label>
@@ -6217,7 +6587,7 @@
                 ${
                   draftManagedSet.size > 0
                     ? `<button type="button" onclick='applyBulkDraftManagedTeams("CLEAR_ALL")'
-                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
+                        class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 text-[11px]">
                         Quitar todos
                       </button>`
                     : ''
@@ -6231,7 +6601,7 @@
                     ${filteredPermTeams
                       .map((tm) => {
                         const isChecked = draftManagedSet.has(tm.id);
-                        return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs cursor-pointer transition ${
+                        return `<label class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${
                           isChecked
                             ? 'bg-emerald-950/35 border-emerald-400/50 text-white'
                             : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
@@ -6301,11 +6671,11 @@
                     ${
                       u.username !== 'defeadmin'
                         ? `<button type="button" onclick="resetUserPasswordFromAdmin('${esc(u.id)}')"
-                            class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
+                            class="rounded-lg bg-amber-500/15 hover:bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold px-3 py-1 text-[11px]">
                             🔑 Blanquear clave (1234)
                           </button>
                           <button type="button" onclick="deleteUserFromAdmin('${esc(u.id)}')"
-                            class="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
+                            class="rounded-lg bg-rose-500/15 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold px-3 py-1 text-[11px]">
                             Eliminar
                           </button>`
                         : ''
@@ -6336,7 +6706,7 @@
                 ⬇️ Exportar CSV
               </button>
               <button type="button" onclick="clearAuditLogByAdmin()"
-                class="rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
+                class="rounded-xl bg-rose-950/70 hover:bg-rose-950/90 border border-rose-500/30 text-rose-200 font-bold px-3.5 py-2 text-xs">
                 🧹 Limpiar Auditoría
               </button>
             </div>
@@ -6386,13 +6756,14 @@
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Buscar en detalle</label>
               <input type="text" value="${esc(auditFilterSearch)}" oninput="handleAuditSearchInput(this.value)"
+                onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                 placeholder="Jugador, equipo, usuario..."
                 class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white" />
             </div>
           </div>
 
           <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/70">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="text-left border-collapse text-xs">
               <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10">
                 <tr>
                   <th class="py-2.5 px-3">Fecha y Hora</th>
@@ -6446,7 +6817,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300">
               <input id="sb-autosync" type="checkbox" ${supabaseConfig.autoSync ? 'checked' : ''}
                 class="rounded border-slate-700 bg-slate-950" />
               Sincronización automática al guardar cambios
@@ -6454,11 +6825,11 @@
 
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="saveSupabaseConfig({
-                url: document.getElementById('sb-url')?.value,
-                anonKey: document.getElementById('sb-key')?.value,
-                table: document.getElementById('sb-table')?.value,
-                rowId: document.getElementById('sb-row')?.value,
-                autoSync: document.getElementById('sb-autosync')?.checked
+                url: safeGetEl('sb-url')?.value,
+                anonKey: safeGetEl('sb-key')?.value,
+                table: safeGetEl('sb-table')?.value,
+                rowId: safeGetEl('sb-row')?.value,
+                autoSync: Boolean(safeGetEl('sb-autosync')?.checked)
               }); renderApp();"
                 class="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2 text-xs">
                 💾 Guardar Conexión
@@ -6472,6 +6843,25 @@
         </div>
       `;
 
+      const sistemaPruebasSectionHtml = `
+        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
+          ${adminSubHeader('4 • Sistema y Pruebas')}
+
+          ${renderViewportSwitcherHtml()}
+
+          <div class="rounded-2xl bg-rose-950/20 border border-rose-500/30 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-black text-rose-300">Reiniciar Datos Deportivos</div>
+              <div class="text-xs text-slate-400">Restaura equipos, jugadores, torneos y partidos iniciales conservando las cuentas de administrador.</div>
+            </div>
+            <button type="button" onclick="resetAllDataKeepAdmin()"
+              class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
+              Reiniciar Datos
+            </button>
+          </div>
+        </div>
+      `;
+
       let adminSubmenuBody = '';
       if (activeAdminSubmenu === 'usuarios') {
         adminSubmenuBody = usuariosSectionHtml;
@@ -6479,21 +6869,23 @@
         adminSubmenuBody = auditoriaSectionHtml;
       } else if (activeAdminSubmenu === 'conexiones') {
         adminSubmenuBody = conexionesSectionHtml;
+      } else if (activeAdminSubmenu === 'sistema') {
+        adminSubmenuBody = sistemaPruebasSectionHtml;
       } else {
         adminSubmenuBody = `
           <div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center space-y-2">
             <div class="text-base font-extrabold text-white">Seleccioná un submenú de Administración</div>
-            <p class="text-xs text-slate-400">Presioná <strong>1 • Gestión de Usuarios</strong>, <strong>2 • Auditoría</strong> o <strong>3 • Conexiones</strong> para desplegarlo.</p>
+            <p class="text-xs text-slate-400">Presioná <strong>1 • Gestión de Usuarios</strong>, <strong>2 • Auditoría</strong>, <strong>3 • Conexiones</strong> o <strong>4 • Sistema y Pruebas</strong> para desplegarlo.</p>
           </div>
         `;
       }
 
       return `
-        <section class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-black tracking-tight text-white">⚙️ Administración del Sistema</h2>
-              <p class="text-xs text-slate-400">Submenús desplegables de usuarios y permisos, auditoría y conexión con Supabase.</p>
+              <p class="text-xs text-slate-400">Submenús desplegables de usuarios y permisos, auditoría, conexión con Supabase y pruebas del sistema.</p>
             </div>
             <button type="button" onclick="goToMainMenu()"
               class="rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold px-3.5 py-2 text-xs">
@@ -6501,7 +6893,7 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <button type="button" onclick="openAdminSubmenu('usuarios')"
               class="rounded-2xl p-4 text-left border transition ${
                 activeAdminSubmenu === 'usuarios'
@@ -6531,22 +6923,19 @@
               <div class="text-sm font-black">3 • Conexiones</div>
               <div class="text-xs text-slate-400 mt-0.5">Credenciales Supabase, sincronización y prueba</div>
             </button>
+
+            <button type="button" onclick="openAdminSubmenu('sistema')"
+              class="rounded-2xl p-4 text-left border transition ${
+                activeAdminSubmenu === 'sistema'
+                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                  : 'bg-slate-900/90 border-slate-800 text-slate-200 hover:border-slate-700'
+              }">
+              <div class="text-sm font-black">4 • Sistema y Pruebas</div>
+              <div class="text-xs text-slate-400 mt-0.5">Simulador de vista y reinicio de datos</div>
+            </button>
           </div>
 
           ${adminSubmenuBody}
-
-          ${renderViewportSwitcherHtml()}
-
-          <div class="rounded-3xl bg-rose-950/20 border border-rose-500/30 p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-black text-rose-300">Reiniciar Datos Deportivos</div>
-              <div class="text-xs text-slate-400">Restaura equipos, jugadores, torneos y partidos iniciales conservando las cuentas de administrador.</div>
-            </div>
-            <button type="button" onclick="resetAllDataKeepAdmin()"
-              class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 text-xs">
-              Reiniciar Datos
-            </button>
-          </div>
         </section>
       `;
     }
@@ -6555,7 +6944,7 @@
     // RENDERIZADO PRINCIPAL Y ARRANQUE
     // =========================================================================
     function renderApp() {
-      const root = document.getElementById('app');
+      const root = safeGetEl('app');
       if (!root) return;
 
       if (!currentSession) {
@@ -6606,7 +6995,7 @@
           : 'w-full';
 
       root.innerHTML = `
-        <div class="${viewportFrameStyle} min-h-screen flex flex-col bg-[#060b14] transition-all duration-200">
+        <div class="app-shell ${viewportFrameStyle}">
           ${renderTopBar()}
           <div id="status-banner">${renderBannerHtml()}</div>
           <main class="flex-1 pb-10">
@@ -6614,7 +7003,7 @@
           </main>
           ${
             isSimulatingViewport
-              ? `<div class="max-w-7xl w-full mx-auto px-4 pb-4 text-center text-[11px] text-sky-400/80">
+              ? `<div class="container-main px-4 pb-4 text-center text-[11px] text-sky-400/80">
                   Vista simulada: <strong>${esc(effectiveViewport)}</strong> (solo activa mientras estás en Admin)
                 </div>`
               : ''
@@ -6623,15 +7012,21 @@
       `;
     }
 
-    document.addEventListener('DOMContentLoaded', async () => {
+    async function bootApplication() {
       loadAll();
       viewportPreviewMode = detectRealDeviceViewportMode();
       renderApp();
-      if (supabaseConfig.url && supabaseConfig.anonKey) {
+      if (supabaseConfig.url && supabaseConfig.anonKey && shouldAllowBackgroundSync()) {
         await pullFromSupabaseIfConfigured({ force: true });
       }
       startSupabaseLivePolling();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApplication);
+    } else {
+      bootApplication();
+    }
 
     window.addEventListener('resize', () => {
       if (!(currentSession?.role === 'admin' && appState?.activeTab === 'admin')) {
