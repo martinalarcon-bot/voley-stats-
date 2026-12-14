@@ -366,7 +366,7 @@
       version: 'v1.10.4',
       tag: 'v1.10.4-estable',
       locked: true,
-      notes: 'Versión v1.10.25 con nombres legibles en oscuro en DB y consolidación persistente de jugadores duplicados.'
+      notes: 'Versión v1.10.25 restaurando pantalla de inicio/acceso sin autologueo (como v1.10.24), nombres legibles en oscuro en DB y consolidación persistente de jugadores duplicados.'
     });
 
     const DEFAULT_SUPABASE_CONFIG = Object.freeze({
@@ -746,7 +746,6 @@
       ];
 
       const demoPlayers = [
-        // Plantel principal Sub-14 Verde (nacidos ~2012 -> edad 14 en 2026)
         { id: 'ply_14_1', number: '4', name: 'Sofía Martínez', position: 'ARMADOR', birthDate: '2012-03-12', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '4' } },
         { id: 'ply_14_2', number: '9', name: 'Valentina Gómez', position: 'OPUESTO', birthDate: '2012-07-21', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '9' } },
         { id: 'ply_14_3', number: '12', name: 'Camila Rodríguez', position: 'CENTRAL', birthDate: '2012-01-08', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '12' } },
@@ -756,17 +755,14 @@
         { id: 'ply_14_7', number: '2', name: 'Agustina Díaz', position: 'LÍBERO', birthDate: '2012-04-14', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '2' } },
         { id: 'ply_14_8', number: '14', name: 'Emma Suárez', position: 'ARMADOR', birthDate: '2012-06-27', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '14' } },
 
-        // Jugadora con dos dorsales en dos categorías (Sub-13 usa #10 y Sub-14 usa #6; nació 2013 -> edad 13 -> prioriza #10)
         { id: 'ply_multi_1', number: '10', name: 'Mía Pereyra', position: 'PUNTA', birthDate: '2013-02-18', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub13Verde, tmSub14Verde], numbersByTeam: { [tmSub13Verde]: '10', [tmSub14Verde]: '6' } },
 
-        // Sub-12, Sub-13, Sub-15, Sub-16 y Sub-18
         { id: 'ply_12_1', number: '8', name: 'Zoe Benítez', position: 'ARMADOR', birthDate: '2014-08-10', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub12Verde], numbersByTeam: { [tmSub12Verde]: '8' } },
         { id: 'ply_13_1', number: '5', name: 'Alma Quiroga', position: 'CENTRAL', birthDate: '2013-05-03', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub13Verde], numbersByTeam: { [tmSub13Verde]: '5' } },
         { id: 'ply_15_1', number: '3', name: 'Catalina Sosa', position: 'OPUESTO', birthDate: '2011-04-22', line: 'BLANCA', createdBy: 'defeadmin', teamIds: [tmSub15Blanca], numbersByTeam: { [tmSub15Blanca]: '3' } },
         { id: 'ply_16_1', number: '1', name: 'Bianca Herrera', position: 'LÍBERO', birthDate: '2010-10-11', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub16Verde], numbersByTeam: { [tmSub16Verde]: '1' } },
         { id: 'ply_18_1', number: '13', name: 'Florencia Castro', position: 'PUNTA', birthDate: '2008-03-29', line: 'BLANCA', createdBy: 'defeadmin', teamIds: [tmSub18Blanca], numbersByTeam: { [tmSub18Blanca]: '13' } },
 
-        // Par duplicado de ejemplo para probar consolidación persistente
         { id: 'ply_dup_a', number: '16', name: 'Clara Medina', position: 'CENTRAL', birthDate: '2012-09-15', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub14Verde], numbersByTeam: { [tmSub14Verde]: '16' } },
         { id: 'ply_dup_b', number: '16', name: 'Clara A. Medina', position: 'CENTRAL', birthDate: '2012-09-15', line: 'VERDE', createdBy: 'defeadmin', teamIds: [tmSub13Verde], numbersByTeam: { [tmSub13Verde]: '16' } }
       ];
@@ -996,6 +992,7 @@
       setBanner('Configuración de Supabase guardada.', 'success');
     }
 
+    // Carga estado y usuarios, restaurando sesión explícita si existe sin autologuear en vacío (como v1.10.24)
     function loadAll() {
       loadSupabaseConfig();
       const seed = buildDefaultSeed();
@@ -1062,6 +1059,7 @@
       }
       usersList = ensureAdminUser(loadedUsers || []);
 
+      currentSession = null;
       try {
         const rawSession = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
         if (rawSession) {
@@ -1077,19 +1075,6 @@
           }
         }
       } catch (_err) {}
-
-      if (!currentSession) {
-        const defaultAdmin = usersList.find((u) => String(u.username || '').toLowerCase() === 'defeadmin') || usersList[0];
-        if (defaultAdmin) {
-          currentSession = {
-            userId: defaultAdmin.id,
-            username: defaultAdmin.username,
-            fullName: defaultAdmin.fullName || defaultAdmin.username,
-            role: defaultAdmin.role === 'admin' ? 'admin' : 'coach'
-          };
-          appState.activeTab = 'inicio';
-        }
-      }
 
       if (!appState.activeTournamentId && appState.tournaments[0]) {
         appState.activeTournamentId = appState.tournaments[0].id;
@@ -4113,7 +4098,7 @@
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
                 <input id="login-username" type="text" required autocomplete="username"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  placeholder="Ingresá tu usuario (ej. defeadmin)"
+                  placeholder="Ingresá tu usuario"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-white" />
               </div>
               <div>
