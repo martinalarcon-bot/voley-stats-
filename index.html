@@ -479,6 +479,7 @@
     let adminPermFilterSeason = 'ALL';
     let adminPermFilterLine = 'ALL';
     let editingTeamId = null;
+    let editingTournamentId = null;
     let pendingDeleteTeamId = null;
     let rosterLoadMode = 'manual'; // 'manual' | 'bulk' | 'db'
     let rosterBulkRawText = '';
@@ -2088,7 +2089,13 @@
     }
 
     function isEditingEntityInForm() {
-      return editingUserId !== null || editingTeamId !== null || selectedProfilePlayerId !== null;
+      return (
+        editingUserId !== null ||
+        editingTeamId !== null ||
+        editingTournamentId !== null ||
+        selectedProfilePlayerId !== null ||
+        (typeof activeEquiposSubmenu !== 'undefined' && activeEquiposSubmenu === 'club')
+      );
     }
 
     function shouldAllowBackgroundSync() {
@@ -2412,6 +2419,7 @@
       editingUserId = null;
       editingUserDraftManagedIds = [];
       editingTeamId = null;
+      editingTournamentId = null;
       selectedProfilePlayerId = null;
       selectedLivePlayerId = null;
       selectedCourtRotationZone = null;
@@ -2624,6 +2632,12 @@
       renderApp();
     }
 
+    function cancelEditTournament() {
+      editingTournamentId = null;
+      isTypingInForm = false;
+      renderApp();
+    }
+
     function saveTournamentFromForm() {
       if (currentSession?.role !== 'admin') {
         setBanner('Solo el Administrador puede crear o editar torneos.', 'warning');
@@ -2633,7 +2647,7 @@
       const year = Number(safeGetEl('trn-year')?.value) || 2026;
       const bestOf = Number(safeGetEl('trn-bestof')?.value) === 3 ? 3 : 5;
       const isFmvAnnual = Boolean(safeGetEl('trn-fmv')?.checked);
-      const editId = safeGetEl('trn-edit-id')?.value || '';
+      const editId = (safeGetEl('trn-edit-id')?.value || editingTournamentId || '').trim();
 
       if (!name) {
         setBanner('Ingresá el nombre del torneo.', 'warning');
@@ -2647,6 +2661,8 @@
           tr.year = year;
           tr.bestOf = bestOf;
           tr.isFmvAnnual = isFmvAnnual;
+          editingTournamentId = null;
+          isTypingInForm = false;
           logAudit('EDIT_TOURNAMENT', `Editó torneo ${name} (${year})`);
           setBanner('Torneo actualizado.', 'success');
         }
@@ -2660,6 +2676,8 @@
         };
         appState.tournaments.push(newTr);
         appState.activeTournamentId = newTr.id;
+        editingTournamentId = null;
+        isTypingInForm = false;
         logAudit('ADD_TOURNAMENT', `Creó torneo ${name} (${year})`);
         setBanner(`Torneo "${name} (${year})" creado.`, 'success');
       }
@@ -2672,16 +2690,24 @@
       if (currentSession?.role !== 'admin') return;
       const tr = getTournamentById(trnId);
       if (!tr) return;
-      const editIdEl = safeGetEl('trn-edit-id');
-      const nameEl = safeGetEl('trn-name');
-      const yearEl = safeGetEl('trn-year');
-      const bestOfEl = safeGetEl('trn-bestof');
-      const fmvEl = safeGetEl('trn-fmv');
-      if (editIdEl) editIdEl.value = tr.id;
-      if (nameEl) nameEl.value = tr.name;
-      if (yearEl) yearEl.value = tr.year || 2026;
-      if (bestOfEl) bestOfEl.value = String(tr.bestOf || 5);
-      if (fmvEl) fmvEl.checked = Boolean(tr.isFmvAnnual);
+      editingTournamentId = tr.id;
+      isTypingInForm = true;
+      renderApp();
+      setTimeout(() => {
+        const editIdEl = safeGetEl('trn-edit-id');
+        const nameEl = safeGetEl('trn-name');
+        const yearEl = safeGetEl('trn-year');
+        const bestOfEl = safeGetEl('trn-bestof');
+        const fmvEl = safeGetEl('trn-fmv');
+        if (editIdEl) editIdEl.value = tr.id;
+        if (nameEl) {
+          nameEl.value = tr.name || '';
+          if (typeof nameEl.focus === 'function') nameEl.focus();
+        }
+        if (yearEl) yearEl.value = tr.year || 2026;
+        if (bestOfEl) bestOfEl.value = String(tr.bestOf || 5);
+        if (fmvEl) fmvEl.checked = Boolean(tr.isFmvAnnual);
+      }, 20);
     }
 
     function deleteTournament(trnId) {
@@ -4696,28 +4722,46 @@
             </div>
 
             <div class="space-y-3 pt-4 border-t border-slate-800">
-              <h4 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">ABM de Torneos</h4>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                <input id="trn-edit-id" type="hidden" value="" />
-                <input id="trn-name" type="text" placeholder="Nombre del torneo"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-                <input id="trn-year" type="number" value="2026"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-                <select id="trn-bestof" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="5">Al mejor de 5 sets (Bo5)</option>
-                  <option value="3">Al mejor de 3 sets (Bo3)</option>
-                </select>
-                <button type="button" onclick="saveTournamentFromForm()"
-                  class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                  + Guardar Torneo
-                </button>
-              </div>
-              <label class="inline-flex items-center gap-2 text-xs text-slate-300">
-                <input id="trn-fmv" type="checkbox" class="rounded border-slate-700" />
-                Marcar como Torneo Anual Metro FMV
-              </label>
+              ${(() => {
+                const editingTrn = editingTournamentId ? getTournamentById(editingTournamentId) : null;
+                return `
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">
+                      ${editingTrn ? `ABM de Torneos • Editando: ${esc(editingTrn.name)}` : 'ABM de Torneos'}
+                    </h4>
+                    ${
+                      editingTrn
+                        ? `<button type="button" onclick="cancelEditTournament()"
+                            class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1 text-xs">
+                            Cancelar Edición
+                          </button>`
+                        : ''
+                    }
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <input id="trn-edit-id" type="hidden" value="${esc(editingTrn?.id || '')}" />
+                    <input id="trn-name" type="text" value="${esc(editingTrn?.name || '')}" placeholder="Nombre del torneo"
+                      onfocus="isTypingInForm = true;" onblur="setTimeout(() => { if (!editingTournamentId) isTypingInForm = false; }, 150);"
+                      class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                    <input id="trn-year" type="number" value="${esc(editingTrn?.year || 2026)}"
+                      onfocus="isTypingInForm = true;" onblur="setTimeout(() => { if (!editingTournamentId) isTypingInForm = false; }, 150);"
+                      class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                    <select id="trn-bestof" onfocus="isTypingInForm = true;" onblur="setTimeout(() => { if (!editingTournamentId) isTypingInForm = false; }, 150);"
+                      class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                      <option value="5" ${Number(editingTrn?.bestOf || 5) === 5 ? 'selected' : ''}>Al mejor de 5 sets (Bo5)</option>
+                      <option value="3" ${Number(editingTrn?.bestOf || 5) === 3 ? 'selected' : ''}>Al mejor de 3 sets (Bo3)</option>
+                    </select>
+                    <button type="button" onclick="saveTournamentFromForm()"
+                      class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                      ${editingTrn ? 'Guardar Cambios de Torneo' : '+ Guardar Torneo'}
+                    </button>
+                  </div>
+                  <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+                    <input id="trn-fmv" type="checkbox" ${editingTrn?.isFmvAnnual ? 'checked' : ''} class="rounded border-slate-700" />
+                    Marcar como Torneo Anual Metro FMV
+                  </label>
+                `;
+              })()}
 
               <div class="space-y-2">
                 ${tournaments
