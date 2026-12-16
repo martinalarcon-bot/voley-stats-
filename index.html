@@ -511,6 +511,10 @@
     let matchJustFinishedReset = false;
     let selectedLibraryMatchIds = [];
     let showMvpScoringHelp = false;
+    let rendimientoSourceMode = 'auto'; // 'auto' | 'live' | 'saved'
+    let rendimientoSelectedMatchId = 'latest';
+    let rankingSeasonFilter = 'ALL';
+    let rankingTeamFilter = 'ALL';
     let viewportPreviewMode = 'desktop';
     let auditFilterCategory = 'ALL';
     let auditFilterActor = 'ALL';
@@ -6070,10 +6074,57 @@
       return { score, points, errors, recPP, assists };
     }
 
+    function hasActiveLiveStats(lm) {
+      if (!lm || typeof lm !== 'object') return false;
+      const hasPlays = Array.isArray(lm.plays) && lm.plays.length > 0;
+      const hasScore = (Number(lm.score?.team) || 0) > 0 || (Number(lm.score?.opp) || 0) > 0;
+      const hasPlayerStats = Object.values(lm.statsByPlayer || {}).some((st) => {
+        if (!st) return false;
+        const m = computeMetrics(st);
+        return (
+          m.totalPoints > 0 ||
+          m.totalErrors > 0 ||
+          (Number(st.recPP) || 0) > 0 ||
+          (Number(st.recPos) || 0) > 0 ||
+          (Number(st.recNeg) || 0) > 0 ||
+          (Number(st.recTotal) || 0) > 0 ||
+          (Number(st.assist) || 0) > 0 ||
+          (Number(st.setPerfect) || 0) > 0 ||
+          (Number(st.srvPos) || 0) > 0 ||
+          (Number(st.blkTouch) || 0) > 0
+        );
+      });
+      return hasPlays || hasScore || hasPlayerStats;
+    }
+
     function renderRendimientoTab() {
+      const lm = getCurrentUserLiveMatch(true);
+      const liveHasData = hasActiveLiveStats(lm);
       const matches = appState.matches || [];
-      const selectedMatch = matches[0] || null;
-      const statsMap = selectedMatch?.statsByPlayer || {};
+
+      let mode = rendimientoSourceMode;
+      if (mode === 'auto') {
+        mode = liveHasData ? 'live' : 'saved';
+      }
+      if (mode === 'live' && !liveHasData && matches.length > 0) {
+        mode = 'saved';
+      }
+
+      let sourceLabel = 'Sin datos cargados todavía.';
+      let statsMap = {};
+
+      if (mode === 'live' && liveHasData) {
+        const liveTeam = getTeamById(lm.teamId);
+        sourceLabel = `Partido en Vivo (sin guardar): ${liveTeam ? formatTeamLabel(liveTeam) : (liveTeam?.name || 'Plantel')} vs ${lm.opponentName || 'Rival'} • Set ${lm.currentSet || 1}`;
+        statsMap = lm.statsByPlayer || {};
+      } else if (matches.length > 0) {
+        const chosenSaved =
+          rendimientoSelectedMatchId && rendimientoSelectedMatchId !== 'latest'
+            ? matches.find((m) => m.id === rendimientoSelectedMatchId) || matches[0]
+            : matches[0];
+        sourceLabel = `Partido finalizado: ${chosenSaved.teamName || ''} ${chosenSaved.teamCategory ? `• ${chosenSaved.teamCategory}` : ''} vs ${chosenSaved.opponentName || ''} (${chosenSaved.dateLabel || ''})`;
+        statsMap = chosenSaved.statsByPlayer || {};
+      }
 
       const rows = Object.entries(statsMap)
         .map(([pid, st]) => {
@@ -6081,6 +6132,21 @@
           const met = computeMetrics(st);
           const mvp = computeMvpScore(st);
           return { player: p, st, met, mvp };
+        })
+        .filter((r) => {
+          const s = r.st || {};
+          return (
+            r.met.totalPoints > 0 ||
+            r.met.totalErrors > 0 ||
+            (Number(s.recPP) || 0) > 0 ||
+            (Number(s.recPos) || 0) > 0 ||
+            (Number(s.recNeg) || 0) > 0 ||
+            (Number(s.recTotal) || 0) > 0 ||
+            (Number(s.assist) || 0) > 0 ||
+            (Number(s.setPerfect) || 0) > 0 ||
+            (Number(s.srvPos) || 0) > 0 ||
+            (Number(s.blkTouch) || 0) > 0
+          );
         })
         .sort((a, b) => b.mvp.score - a.mvp.score || b.met.totalPoints - a.met.totalPoints);
 
@@ -6090,16 +6156,68 @@
         <section class="container-main px-4 py-6 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-black tracking-tight text-white">Rendimiento & MVP</h2>
-              <p class="text-xs sm:text-sm text-slate-400">
-                ${selectedMatch ? `Último partido guardado: ${esc(selectedMatch.teamName || '')} vs ${esc(selectedMatch.opponentName || '')} (${esc(selectedMatch.dateLabel || '')})` : 'Aún no hay partidos guardados en la Biblioteca.'}
-              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-2xl font-black tracking-tight text-white">Rendimiento & MVP</h2>
+                ${
+                  mode === 'live' && liveHasData
+                    ? `<span class="rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 px-3 py-0.5 text-[11px] font-black uppercase">⚡ En Vivo</span>`
+                    : matches.length > 0
+                    ? `<span class="rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-200 px-3 py-0.5 text-[11px] font-bold">📚 Biblioteca</span>`
+                    : ''
+                }
+              </div>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">${esc(sourceLabel)}</p>
             </div>
-            <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
-              class="rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold px-3.5 py-2 text-xs">
-              ${showMvpScoringHelp ? 'Ocultar criterio MVP' : 'ℹ️ Ver criterio de puntaje MVP'}
-            </button>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${
+                liveHasData
+                  ? `<button type="button" onclick="rendimientoSourceMode='live'; renderApp();"
+                      class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
+                        mode === 'live'
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                      }">
+                      ⚡ Partido en Vivo
+                    </button>`
+                  : ''
+              }
+              ${
+                matches.length > 0
+                  ? `<button type="button" onclick="rendimientoSourceMode='saved'; renderApp();"
+                      class="rounded-xl px-3.5 py-2 text-xs font-extrabold border transition ${
+                        mode === 'saved'
+                          ? 'bg-sky-500 text-slate-950 border-sky-400'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                      }">
+                      📚 Finalizados (${matches.length})
+                    </button>`
+                  : ''
+              }
+              <button type="button" onclick="showMvpScoringHelp=!showMvpScoringHelp; renderApp();"
+                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold px-3.5 py-2 text-xs">
+                ${showMvpScoringHelp ? 'Ocultar criterio MVP' : 'ℹ️ Ver criterio de puntaje MVP'}
+              </button>
+            </div>
           </div>
+
+          ${
+            mode === 'saved' && matches.length > 1
+              ? `<div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-3.5 flex flex-wrap items-center gap-3 text-xs">
+                  <label class="font-bold text-slate-400 uppercase text-[11px]">Partido guardado:</label>
+                  <select onchange="rendimientoSelectedMatchId=this.value; renderApp();"
+                    class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="latest" ${rendimientoSelectedMatchId === 'latest' ? 'selected' : ''}>Último partido guardado</option>
+                    ${matches
+                      .map(
+                        (m) =>
+                          `<option value="${esc(m.id)}" ${rendimientoSelectedMatchId === m.id ? 'selected' : ''}>${esc(m.dateLabel || '')} • ${esc(m.teamName || '')} ${esc(m.teamCategory || '')} vs ${esc(m.opponentName || '')}</option>`
+                      )
+                      .join('')}
+                  </select>
+                </div>`
+              : ''
+          }
 
           ${
             showMvpScoringHelp
@@ -6119,7 +6237,7 @@
               ? `
               <div class="rounded-3xl bg-gradient-to-r-slate-emerald border border-emerald-500/30 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div class="text-[11px] font-black uppercase tracking-wider text-amber-300">🏅 MVP del Partido</div>
+                  <div class="text-[11px] font-black uppercase tracking-wider text-amber-300">🏅 Líder / MVP Actual</div>
                   <div class="text-xl font-black text-white mt-0.5">#${esc(mvpLeader.player.number || '-')} ${esc(mvpLeader.player.name)}</div>
                   <div class="text-xs text-slate-300 mt-0.5">
                     Índice MVP: <strong class="text-amber-300">${esc(mvpLeader.mvp.score)}</strong> • Puntos: <strong>${esc(mvpLeader.met.totalPoints)}</strong> • Rec PP: <strong>${esc(mvpLeader.st.recPP || 0)}</strong> • Asist.: <strong>${esc(mvpLeader.st.assist || 0)}</strong> • Errores: <strong>${esc(mvpLeader.met.totalErrors)}</strong>
@@ -6176,70 +6294,235 @@
       `;
     }
 
-    function renderRankingsTab() {
-      const totalsByPlayer = new Map();
-      (appState.matches || []).forEach((m) => {
-        Object.entries(m.statsByPlayer || {}).forEach(([pid, st]) => {
-          const cur = totalsByPlayer.get(pid) || emptyPlayerStats();
-          addStats(cur, st);
-          totalsByPlayer.set(pid, cur);
-        });
-      });
-
-      const ranked = Array.from(totalsByPlayer.entries())
-        .map(([pid, st]) => {
-          const p = getPlayerById(pid) || { id: pid, name: pid, number: '', position: '' };
-          const met = computeMetrics(st);
-          return { player: p, st, met };
-        })
-        .sort((a, b) => b.met.totalPoints - a.met.totalPoints || b.met.rating - a.met.rating);
-
+    function renderRankingCategoryCard({ title, badgeText, accentClass, entries, valueLabel, getPrimaryValue, getSecondaryText }) {
+      const topRows = entries.filter((item) => getPrimaryValue(item) > 0).slice(0, 8);
       return `
-        <section class="container-main px-4 py-6 space-y-6">
-          <div>
-            <h2 class="text-2xl font-black tracking-tight text-white">Rankings Acumulados</h2>
-            <p class="text-xs sm:text-sm text-slate-400">Tabla general de puntos y rendimiento en partidos guardados.</p>
+        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-black uppercase tracking-wider ${accentClass}">${esc(title)}</h3>
+            <span class="rounded-full bg-slate-950 border border-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-400">${esc(badgeText)}</span>
           </div>
 
-          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 overflow-x-auto">
+          <div class="overflow-x-auto">
             <table class="text-left border-collapse text-xs">
               <thead>
-                <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                  <th class="py-2.5 px-3">#</th>
-                  <th class="py-2.5 px-3">Jugador</th>
-                  <th class="py-2.5 px-3">Puesto</th>
-                  <th class="py-2.5 px-3">Puntos Totales</th>
-                  <th class="py-2.5 px-3">Ace</th>
-                  <th class="py-2.5 px-3">Ataque</th>
-                  <th class="py-2.5 px-3">Bloqueo</th>
-                  <th class="py-2.5 px-3">Rec PP</th>
-                  <th class="py-2.5 px-3">Rating</th>
+                <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                  <th class="py-2 px-2">#</th>
+                  <th class="py-2 px-2">Jugador</th>
+                  <th class="py-2 px-2">Detalle</th>
+                  <th class="py-2 px-2 text-right">${esc(valueLabel)}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/70">
                 ${
-                  ranked.length
-                    ? ranked
-                        .map(
-                          (item, idx) => `
+                  topRows.length
+                    ? topRows
+                        .map((item, idx) => `
                           <tr class="hover:bg-slate-950/60">
-                            <td class="py-2.5 px-3 font-black text-amber-300">${idx + 1}</td>
-                            <td class="py-2.5 px-3 font-extrabold text-white">#${esc(item.player.number || '-')} ${esc(item.player.name)}</td>
-                            <td class="py-2.5 px-3 text-slate-400">${esc(item.player.position || '')}</td>
-                            <td class="py-2.5 px-3 font-black text-emerald-400">${esc(item.met.totalPoints)}</td>
-                            <td class="py-2.5 px-3 text-slate-200">${esc(item.st.ace || 0)}</td>
-                            <td class="py-2.5 px-3 text-slate-200">${esc(item.st.atkKill || 0)}</td>
-                            <td class="py-2.5 px-3 text-slate-200">${esc(item.st.blkPoint || 0)}</td>
-                            <td class="py-2.5 px-3 text-sky-300">${esc(item.st.recPP || 0)}</td>
-                            <td class="py-2.5 px-3 font-bold text-amber-200">${esc(item.met.rating)}</td>
+                            <td class="py-2 px-2 font-black text-amber-300">${idx + 1}</td>
+                            <td class="py-2 px-2 font-extrabold text-white">#${esc(item.player.number || '-')} ${esc(item.player.name)}</td>
+                            <td class="py-2 px-2 text-slate-400">${esc(getSecondaryText(item))}</td>
+                            <td class="py-2 px-2 text-right font-black ${accentClass}">${esc(getPrimaryValue(item))}</td>
                           </tr>
-                        `
-                        )
+                        `)
                         .join('')
-                    : `<tr><td colspan="9" class="py-6 text-center text-slate-400">Aún no hay datos para el ranking.</td></tr>`
+                    : `<tr><td colspan="4" class="py-4 text-center text-slate-500 italic">Sin registros en este rubro para el filtro seleccionado.</td></tr>`
                 }
               </tbody>
             </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRankingsTab() {
+      const finishedMatches = Array.isArray(appState.matches) ? appState.matches : [];
+
+      const seasons = Array.from(
+        new Set(
+          finishedMatches
+            .map((m) => String(m.season || getTeamById(m.teamId)?.season || getTournamentById(m.tournamentId)?.year || ''))
+            .filter(Boolean)
+        )
+      ).sort((a, b) => Number(b) - Number(a));
+
+      if (rankingSeasonFilter !== 'ALL' && !seasons.includes(String(rankingSeasonFilter))) {
+        rankingSeasonFilter = 'ALL';
+      }
+
+      const seasonMatches = finishedMatches.filter((m) => {
+        if (rankingSeasonFilter === 'ALL') return true;
+        const mSeason = String(m.season || getTeamById(m.teamId)?.season || getTournamentById(m.tournamentId)?.year || '');
+        return mSeason === String(rankingSeasonFilter);
+      });
+
+      const teamOptionsMap = new Map();
+      seasonMatches.forEach((m) => {
+        const tm = getTeamById(m.teamId);
+        const key = m.teamId || `${m.teamName || 'Equipo'}::${m.teamCategory || ''}::${m.teamLine || ''}`;
+        const label = tm
+          ? formatTeamLabel(tm)
+          : [m.teamName || 'Equipo', m.teamCategory || '', m.teamLine && m.teamLine !== 'ÚNICA' ? `Tira ${m.teamLine}` : '']
+              .filter(Boolean)
+              .join(' • ');
+        if (!teamOptionsMap.has(key)) {
+          teamOptionsMap.set(key, label);
+        }
+      });
+
+      if (rankingTeamFilter !== 'ALL' && !teamOptionsMap.has(rankingTeamFilter)) {
+        rankingTeamFilter = 'ALL';
+      }
+
+      const filteredMatches = seasonMatches.filter((m) => {
+        if (rankingTeamFilter === 'ALL') return true;
+        const key = m.teamId || `${m.teamName || 'Equipo'}::${m.teamCategory || ''}::${m.teamLine || ''}`;
+        return key === rankingTeamFilter;
+      });
+
+      const totalsByPlayer = new Map();
+      filteredMatches.forEach((m) => {
+        Object.entries(m.statsByPlayer || {}).forEach(([pid, st]) => {
+          const canonId = resolveCanonicalPlayerId(pid);
+          const cur = totalsByPlayer.get(canonId) || emptyPlayerStats();
+          addStats(cur, st);
+          totalsByPlayer.set(canonId, cur);
+        });
+      });
+
+      const baseEntries = Array.from(totalsByPlayer.entries()).map(([pid, st]) => {
+        const p = getPlayerById(pid) || { id: pid, name: pid, number: '', position: '' };
+        const met = computeMetrics(st);
+        const mvp = computeMvpScore(st);
+        const recTotal = Number(st.recTotal) || ((Number(st.recPP) || 0) + (Number(st.recPos) || 0) + (Number(st.recNeg) || 0) + (Number(st.recErr) || 0));
+        return { player: p, st, met, mvp, recTotal };
+      });
+
+      const byScorer = [...baseEntries].sort(
+        (a, b) => b.met.totalPoints - a.met.totalPoints || b.mvp.score - a.mvp.score
+      );
+      const byBlocker = [...baseEntries].sort(
+        (a, b) => (Number(b.st.blkPoint) || 0) - (Number(a.st.blkPoint) || 0) || (Number(b.st.blkTouch) || 0) - (Number(a.st.blkTouch) || 0)
+      );
+      const byServer = [...baseEntries].sort(
+        (a, b) =>
+          (Number(b.st.ace) || 0) - (Number(a.st.ace) || 0) ||
+          (Number(b.st.srvPos) || 0) - (Number(a.st.srvPos) || 0) ||
+          (Number(a.st.srvErr) || 0) - (Number(b.st.srvErr) || 0)
+      );
+      const bySetter = [...baseEntries].sort(
+        (a, b) => (Number(b.st.assist) || 0) - (Number(a.st.assist) || 0) || (Number(b.st.setPerfect) || 0) - (Number(a.st.setPerfect) || 0)
+      );
+      const byReceiver = [...baseEntries].sort(
+        (a, b) => (Number(b.st.recPP) || 0) - (Number(a.st.recPP) || 0) || b.recTotal - a.recTotal
+      );
+      const byMvp = [...baseEntries].sort(
+        (a, b) => b.mvp.score - a.mvp.score || b.met.totalPoints - a.met.totalPoints
+      );
+
+      const activeScopeSummary = `${filteredMatches.length} partido${filteredMatches.length === 1 ? '' : 's'} finalizado${filteredMatches.length === 1 ? '' : 's'} • ${rankingSeasonFilter === 'ALL' ? 'Todas las temporadas' : `Temporada ${rankingSeasonFilter}`} • ${rankingTeamFilter === 'ALL' ? 'Todos los equipos' : (teamOptionsMap.get(rankingTeamFilter) || 'Equipo')}`;
+
+      return `
+        <section class="container-main px-4 py-6 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-black tracking-tight text-white">Rankings por Categoría</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Solo partidos finalizados, separados por rubro, temporada y equipo.</p>
+            </div>
+            <div class="text-xs font-bold text-emerald-300 bg-emerald-950/35 border border-emerald-500/30 rounded-xl px-3.5 py-2">
+              ${esc(activeScopeSummary)}
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Temporada</label>
+              <select onchange="rankingSeasonFilter=this.value; rankingTeamFilter='ALL'; renderApp();"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="ALL" ${rankingSeasonFilter === 'ALL' ? 'selected' : ''}>Todas las temporadas</option>
+                ${seasons.map((yr) => `<option value="${esc(yr)}" ${rankingSeasonFilter === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Equipo / Plantel</label>
+              <select onchange="rankingTeamFilter=this.value; renderApp();"
+                class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                <option value="ALL" ${rankingTeamFilter === 'ALL' ? 'selected' : ''}>Todos los equipos</option>
+                ${Array.from(teamOptionsMap.entries())
+                  .map(([key, lbl]) => `<option value="${esc(key)}" ${rankingTeamFilter === key ? 'selected' : ''}>${esc(lbl)}</option>`)
+                  .join('')}
+              </select>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="rankingSeasonFilter='ALL'; rankingTeamFilter='ALL'; renderApp();"
+                class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-2 text-xs">
+                Limpiar Filtros
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            ${renderRankingCategoryCard({
+              title: '🎯 Máximo Anotador',
+              badgeText: 'Puntos Totales',
+              accentClass: 'text-emerald-400',
+              entries: byScorer,
+              valueLabel: 'Pts',
+              getPrimaryValue: (x) => x.met.totalPoints,
+              getSecondaryText: (x) => `Atq: ${x.st.atkKill || 0} • Ace: ${x.st.ace || 0} • Bloq: ${x.st.blkPoint || 0}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🧱 Máximo Bloqueador',
+              badgeText: 'Bloqueos Punto',
+              accentClass: 'text-sky-300',
+              entries: byBlocker,
+              valueLabel: 'Bloq',
+              getPrimaryValue: (x) => Number(x.st.blkPoint) || 0,
+              getSecondaryText: (x) => `${x.player.position || 'Jugador'} • Toques/Def: ${x.st.blkTouch || 0}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🚀 Máximo Sacador',
+              badgeText: 'Aces',
+              accentClass: 'text-amber-300',
+              entries: byServer,
+              valueLabel: 'Aces',
+              getPrimaryValue: (x) => Number(x.st.ace) || 0,
+              getSecondaryText: (x) => `Saques +: ${x.st.srvPos || 0} • Err. saque: ${x.st.srvErr || 0}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🎯 Máximo Asistidor',
+              badgeText: 'Asistencias de Armado',
+              accentClass: 'text-violet-300',
+              entries: bySetter,
+              valueLabel: 'Asist',
+              getPrimaryValue: (x) => Number(x.st.assist) || 0,
+              getSecondaryText: (x) => `Armados limpios: ${x.st.setPerfect || 0}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🛡️ Mejor Receptor',
+              badgeText: 'Recepción PP',
+              accentClass: 'text-teal-300',
+              entries: byReceiver,
+              valueLabel: 'Rec PP',
+              getPrimaryValue: (x) => Number(x.st.recPP) || 0,
+              getSecondaryText: (x) => `P+: ${x.st.recPos || 0} • Total rec.: ${x.recTotal}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🏅 Índice MVP Acumulado',
+              badgeText: 'Rendimiento Integral',
+              accentClass: 'text-amber-200',
+              entries: byMvp,
+              valueLabel: 'MVP',
+              getPrimaryValue: (x) => x.mvp.score,
+              getSecondaryText: (x) => `Pts: ${x.met.totalPoints} • Rec PP: ${x.st.recPP || 0} • Err: ${x.met.totalErrors}`
+            })}
           </div>
         </section>
       `;
