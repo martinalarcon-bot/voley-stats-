@@ -1973,6 +1973,21 @@
     // Los torneos creados antes de estas reglas no tienen el campo isMetro (boolean) y
     // conservan exactamente su comportamiento anterior (se usa su bestOf tal cual).
     const TOURNAMENT_LEVELS = { INFERIORES: 'Inferiores', MAYORES: 'Mayores', MAXIVOLEY: 'Maxivóley' };
+    // Divisionales en las que se disputan los torneos Metro Anuales. La Superfecha es un torneo único
+    // en el que juegan todas las divisiones juntas, por eso no lleva división.
+    const TOURNAMENT_DIVISIONS = {
+      INFERIORES: { A1: 'A1', B1: 'B1', B2: 'B2', C1: 'C1', C2: 'C2', C3: 'C3' },
+      MAYORES: { HONOR: 'División de Honor', PRIMERA: 'Primera', SEGUNDA: 'Segunda', TERCERA: 'Tercera' },
+      MAXIVOLEY: { PRIMERA: 'Primera', SEGUNDA: 'Segunda', TERCERA: 'Tercera' }
+    };
+
+    function getDivisionsForLevel(level) {
+      return Object.keys(TOURNAMENT_DIVISIONS[level] || {});
+    }
+
+    function getDivisionLabel(level, division) {
+      return (TOURNAMENT_DIVISIONS[level] && TOURNAMENT_DIVISIONS[level][division]) || '';
+    }
 
     function isMetroTournament(tr) {
       return Boolean(tr && (tr.isMetro || tr.isFmvAnnual));
@@ -2007,9 +2022,11 @@
       return 5;
     }
 
-    function buildMetroTournamentName(metroMode, level) {
+    function buildMetroTournamentName(metroMode, level, division = null) {
       if (metroMode === 'SUPERFECHA') return 'Superfecha Metro FMV Inferiores';
-      return `Torneo Anual Metro FMV ${TOURNAMENT_LEVELS[level] || TOURNAMENT_LEVELS.INFERIORES}`;
+      const divTxt = getDivisionLabel(level, division);
+      const suffix = divTxt ? ` ${divTxt}` : '';
+      return `Torneo Anual Metro FMV ${TOURNAMENT_LEVELS[level] || TOURNAMENT_LEVELS.INFERIORES}${suffix}`;
     }
 
     function describeTournamentFormat(tr) {
@@ -2022,6 +2039,7 @@
         return `(${tr.year}) • Abierto${levelTxt ? ` • ${levelTxt}` : ''} • Bo${tr.bestOf || 3}`;
       }
       const modeTxt = tr.metroMode === 'SUPERFECHA' ? 'Superfecha' : 'Anual';
+      const divTxt = tr.metroMode === 'SUPERFECHA' ? '' : getDivisionLabel(tr.level, tr.division);
       let setsTxt;
       if (tr.metroMode === 'SUPERFECHA') {
         setsTxt = 'Bo3';
@@ -2030,7 +2048,7 @@
       } else {
         setsTxt = 'Bo5';
       }
-      return `(${tr.year}) • Metro FMV • ${modeTxt}${levelTxt ? ` • ${levelTxt}` : ''} • ${setsTxt}`;
+      return `(${tr.year}) • Metro FMV • ${modeTxt}${levelTxt ? ` • ${levelTxt}` : ''}${divTxt ? ` • ${divTxt}` : ''} • ${setsTxt}`;
     }
 
     function getMatchRoster(lm) {
@@ -2166,6 +2184,7 @@
         const yearEl = safeGetEl('trn-year');
         const modeEl = safeGetEl('trn-mode');
         const levelEl = safeGetEl('trn-level');
+        const divisionEl = safeGetEl('trn-division');
         const bestOfEl = safeGetEl('trn-bestof');
         return Boolean(
           (editIdEl && editIdEl.value) ||
@@ -2174,6 +2193,7 @@
           kindEl.value !== 'metro' ||
           (modeEl && modeEl.value !== 'ANUAL') ||
           (levelEl && levelEl.value !== 'INFERIORES') ||
+          (divisionEl && levelEl && levelEl.value === 'INFERIORES' && divisionEl.value !== 'A1') ||
           (bestOfEl && String(bestOfEl.value) !== '3')
         );
       } catch (_err) {
@@ -2719,25 +2739,35 @@
     }
 
     // --- Reglas de tiras (Metro) ---
-    // En Metro cada tira funciona como un equipo distinto del club: un jugador no puede jugar
-    // en dos tiras durante la misma temporada; solo puede cambiar de tira al terminar la temporada.
+    // Inferiores: dentro de un mismo club cada tira funciona como un equipo distinto; un jugador no
+    // puede jugar en dos tiras durante la misma temporada y solo puede cambiar de tira al terminar la temporada.
+    // Mayores/Maxivóley: la misma regla, pero se evalúa por separado de Inferiores. Un jugador puede estar en
+    // una tira en Inferiores y en otra en Mayores (ej. Sub-21 Verde jugando en Mayores Blanca).
+    const TIRA_BRANCH_LABELS = { INFERIORES: 'Inferiores', MAYORES: 'Mayores/Maxivóley' };
+
     function getTeamTiraKey(team) {
       const ln = String(team?.line || '').trim().toUpperCase();
       return ln && ln !== 'ÚNICA' ? ln : '';
     }
 
+    function getTeamBranchKey(team) {
+      const cat = normalizeFmvCategoryName(team?.category);
+      return /^Sub-/i.test(cat) ? 'INFERIORES' : 'MAYORES';
+    }
+
+    // Devuelve { 'temporada::RAMA': Set(tiras) } con las tiras en las que figura un jugador.
     function getPlayerTirasBySeason(playerId, includeMatchHistory = false) {
-      const bySeason = {};
-      const add = (season, tira) => {
+      const bySeasonBranch = {};
+      const add = (season, branch, tira) => {
         if (!season || !tira) return;
-        const key = String(season);
-        bySeason[key] = bySeason[key] || new Set();
-        bySeason[key].add(tira);
+        const key = `${season}::${branch}`;
+        bySeasonBranch[key] = bySeasonBranch[key] || new Set();
+        bySeasonBranch[key].add(tira);
       };
       const player = getPlayerById(playerId);
       (player?.teamIds || []).forEach((tid) => {
         const tm = getTeamById(tid);
-        if (tm) add(tm.season, getTeamTiraKey(tm));
+        if (tm) add(tm.season, getTeamBranchKey(tm), getTeamTiraKey(tm));
       });
       if (includeMatchHistory) {
         (appState?.matches || []).forEach((m) => {
@@ -2745,21 +2775,21 @@
           const played = Object.keys(m.statsByPlayer).some((pid) => resolveCanonicalPlayerId(pid) === playerId);
           if (!played) return;
           if (!(m.isFmvAnnual || isMetroTournament(getTournamentById(m.tournamentId)))) return;
-          const tm = getTeamById(m.teamId);
-          add(m.season || tm?.season, getTeamTiraKey(tm || { line: m.teamLine }));
+          const tm = getTeamById(m.teamId) || { line: m.teamLine, category: m.teamCategory };
+          add(m.season || tm.season, getTeamBranchKey(tm), getTeamTiraKey(tm));
         });
       }
-      return bySeason;
+      return bySeasonBranch;
     }
 
     function getTiraConflictsForMatch(teamId, playerIds = []) {
       const team = getTeamById(teamId);
       const targetTira = getTeamTiraKey(team);
       if (!team || !team.season || !targetTira) return [];
-      const season = String(team.season);
+      const key = `${team.season}::${getTeamBranchKey(team)}`;
       const conflicts = [];
       playerIds.forEach((pid) => {
-        const otherTiras = Array.from(getPlayerTirasBySeason(pid, true)[season] || []).filter((t) => t !== targetTira);
+        const otherTiras = Array.from(getPlayerTirasBySeason(pid, true)[key] || []).filter((t) => t !== targetTira);
         if (otherTiras.length) {
           conflicts.push({ player: getPlayerById(pid) || { id: pid, name: pid }, tiras: otherTiras });
         }
@@ -2770,10 +2800,11 @@
     function getPlayersWithMultipleTiras() {
       const rows = [];
       (appState?.playersDb || []).forEach((p) => {
-        const bySeason = getPlayerTirasBySeason(p.id, false);
-        Object.keys(bySeason).forEach((season) => {
-          if (bySeason[season].size > 1) {
-            rows.push({ player: p, season, tiras: Array.from(bySeason[season]) });
+        const bySeasonBranch = getPlayerTirasBySeason(p.id, false);
+        Object.keys(bySeasonBranch).forEach((key) => {
+          if (bySeasonBranch[key].size > 1) {
+            const [season, branch] = key.split('::');
+            rows.push({ player: p, season, branch, tiras: Array.from(bySeasonBranch[key]) });
           }
         });
       });
@@ -2786,9 +2817,11 @@
       const kind = safeGetEl('trn-kind')?.value === 'abierto' ? 'abierto' : 'metro';
       const modeEl = safeGetEl('trn-mode');
       const levelEl = safeGetEl('trn-level');
+      const divisionEl = safeGetEl('trn-division');
       const mode = kind === 'metro' && modeEl?.value === 'SUPERFECHA' ? 'SUPERFECHA' : 'ANUAL';
 
       const metroWrap = safeGetEl('trn-metro-mode-wrap');
+      const divisionWrap = safeGetEl('trn-division-wrap');
       const nameWrap = safeGetEl('trn-open-name-wrap');
       const setsWrap = safeGetEl('trn-open-sets-wrap');
       if (metroWrap) metroWrap.style.display = kind === 'metro' ? '' : 'none';
@@ -2811,6 +2844,20 @@
       }
 
       const level = levelEl?.value || 'INFERIORES';
+
+      // División: solo en torneos Metro de Inferiores o Mayores.
+      const divisionKeys = kind === 'metro' && mode !== 'SUPERFECHA' ? getDivisionsForLevel(level) : [];
+      if (divisionEl) {
+        const currentDiv = divisionKeys.includes(divisionEl.value) ? divisionEl.value : (divisionKeys[0] || '');
+        divisionEl.innerHTML = divisionKeys
+          .map((k) => `<option value="${k}" ${k === currentDiv ? 'selected' : ''}>${getDivisionLabel(level, k)}</option>`)
+          .join('');
+        divisionEl.value = currentDiv;
+      }
+      if (divisionWrap) divisionWrap.style.display = divisionKeys.length ? '' : 'none';
+      const division = divisionKeys.length ? (divisionEl?.value || divisionKeys[0]) : null;
+      const divTxt = division ? ` ${getDivisionLabel(level, division)}` : '';
+
       const hintEl = safeGetEl('trn-format-hint');
       if (hintEl) {
         let txt;
@@ -2818,14 +2865,14 @@
           const bo = Number(safeGetEl('trn-bestof')?.value) === 5 ? 5 : 3;
           txt = `Torneo abierto (${TOURNAMENT_LEVELS[level]}): todos los partidos al mejor de ${bo} sets.`;
         } else if (mode === 'SUPERFECHA') {
-          txt = 'Superfecha Metro FMV (Inferiores): todas las categorías al mejor de 3 sets.';
+          txt = 'Superfecha Metro FMV (Inferiores): torneo único en el que juegan todas las divisiones juntas; todas las categorías al mejor de 3 sets.';
         } else if (level === 'INFERIORES') {
-          txt = 'Anual Metro FMV Inferiores: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5.';
+          txt = `Anual Metro FMV Inferiores${divTxt}: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5.`;
         } else {
-          txt = `Anual Metro FMV ${TOURNAMENT_LEVELS[level]}: al mejor de 5 sets.`;
+          txt = `Anual Metro FMV ${TOURNAMENT_LEVELS[level]}${divTxt}: al mejor de 5 sets.`;
         }
         if (kind === 'metro') {
-          txt += ` Se guarda como "${buildMetroTournamentName(mode, level)}".`;
+          txt += ` Se guarda como "${buildMetroTournamentName(mode, level, division)}".`;
         }
         hintEl.textContent = txt;
       }
@@ -2846,13 +2893,17 @@
       let isMetro;
       let metroMode = null;
       let level;
+      let division = null;
 
       if (kind === 'metro') {
         isMetro = true;
         metroMode = safeGetEl('trn-mode')?.value === 'SUPERFECHA' ? 'SUPERFECHA' : 'ANUAL';
         // Superfecha siempre es de Inferiores.
         level = metroMode === 'SUPERFECHA' ? 'INFERIORES' : (['INFERIORES', 'MAYORES', 'MAXIVOLEY'].includes(levelRaw) ? levelRaw : 'INFERIORES');
-        name = buildMetroTournamentName(metroMode, level);
+        const divisionKeys = metroMode === 'SUPERFECHA' ? [] : getDivisionsForLevel(level);
+        const divisionRaw = safeGetEl('trn-division')?.value || '';
+        division = divisionKeys.length ? (divisionKeys.includes(divisionRaw) ? divisionRaw : divisionKeys[0]) : null;
+        name = buildMetroTournamentName(metroMode, level, division);
         bestOf = getMetroBestOfReference(metroMode, level);
       } else {
         isMetro = false;
@@ -2887,6 +2938,7 @@
           tr.isMetro = isMetro;
           tr.metroMode = metroMode;
           tr.level = level;
+          tr.division = division;
           logAudit('EDIT_TOURNAMENT', `Editó torneo ${name} (${year})`);
           setBanner('Torneo actualizado.', 'success');
         }
@@ -2899,7 +2951,8 @@
           isFmvAnnual,
           isMetro,
           metroMode,
-          level
+          level,
+          division
         };
         appState.tournaments.push(newTr);
         appState.activeTournamentId = newTr.id;
@@ -2922,6 +2975,7 @@
       const kindEl = safeGetEl('trn-kind');
       const modeEl = safeGetEl('trn-mode');
       const levelEl = safeGetEl('trn-level');
+      const divisionEl = safeGetEl('trn-division');
       // Torneos anteriores a las reglas (sin isMetro): el torneo marcado como Anual Metro FMV se
       // abre como Metro/Anual; el resto como torneo abierto. Los datos no cambian hasta guardar.
       const isMetroKind = tr.isMetro === true || (typeof tr.isMetro !== 'boolean' && Boolean(tr.isFmvAnnual));
@@ -2935,6 +2989,10 @@
       if (levelEl) {
         const wantedLevel = tr.level || 'INFERIORES';
         if (Array.from(levelEl.options).some((o) => o.value === wantedLevel)) levelEl.value = wantedLevel;
+      }
+      updateTournamentFormUi();
+      if (divisionEl && tr.division && Array.from(divisionEl.options).some((o) => o.value === tr.division)) {
+        divisionEl.value = tr.division;
       }
       updateTournamentFormUi();
     }
@@ -3723,7 +3781,7 @@
             .map((c) => `${c.player?.name || c.player?.id} (Tira ${c.tiras.join(' / ')})`)
             .join(', ');
           setBanner(
-            `No se puede iniciar el partido: en Metro cada tira es un equipo distinto y hay jugadores que ya figuran en otra tira en la temporada ${confTeam?.season || ''}: ${detail}. Solo pueden cambiar de tira cuando termina la temporada.`,
+            `No se puede iniciar el partido: en Metro cada tira es un equipo distinto y hay jugadores que ya figuran en otra tira en ${TIRA_BRANCH_LABELS[getTeamBranchKey(confTeam)] || 'esta rama'} durante la temporada ${confTeam?.season || ''}: ${detail}. Solo pueden cambiar de tira cuando termina la temporada.`,
             'warning'
           );
           clearBannerTimers();
@@ -4951,7 +5009,7 @@
             ${subHeader('1 • Tu Club')}
             <div class="space-y-3">
               <h4 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">ABM de Tiras del Club</h4>
-              <p class="text-[11px] text-slate-400">En Metro, cada tira funciona como un equipo distinto dentro del club: un jugador no puede jugar en dos tiras durante la misma temporada y solo puede cambiar de tira cuando termina la temporada.</p>
+              <p class="text-[11px] text-slate-400">En Metro, dentro de Inferiores cada tira funciona como un equipo distinto del club: un jugador no puede jugar en dos tiras durante la misma temporada y solo puede cambiar de tira cuando termina la temporada. En Mayores rige lo mismo, pero se evalúa aparte: un jugador puede estar en una tira en Inferiores y en otra en Mayores (por ejemplo, un Sub-21 de tira Verde puede jugar en Mayores tira Blanca).</p>
               <div class="flex flex-wrap gap-2">
                 <input id="new-line-name" type="text" placeholder="Nueva tira (ej. VERDE, BLANCA, AZUL)"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
@@ -4996,7 +5054,7 @@
                         .map(
                           (r) => `<div class="rounded-lg bg-slate-950/90 border border-amber-400/30 px-3 py-1.5 text-xs text-white">
                             <strong>${esc(r.player.name)}</strong>
-                            <span class="text-slate-400 ml-1">• Temporada ${esc(r.season)} • Tiras: ${esc(r.tiras.join(', '))}</span>
+                            <span class="text-slate-400 ml-1">• Temporada ${esc(r.season)} • ${esc(TIRA_BRANCH_LABELS[r.branch] || '')} • Tiras: ${esc(r.tiras.join(', '))}</span>
                           </div>`
                         )
                         .join('')}
@@ -5040,6 +5098,18 @@
                     <option value="MAXIVOLEY">Maxivóley</option>
                   </select>
                 </div>
+                <div id="trn-division-wrap">
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">División</label>
+                  <select id="trn-division" onchange="updateTournamentFormUi()"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="A1">A1</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                    <option value="C1">C1</option>
+                    <option value="C2">C2</option>
+                    <option value="C3">C3</option>
+                  </select>
+                </div>
                 <div id="trn-open-name-wrap" style="display:none">
                   <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre del torneo</label>
                   <input id="trn-name" type="text" placeholder="Nombre del torneo"
@@ -5061,7 +5131,7 @@
                   </button>
                 </div>
               </div>
-              <p id="trn-format-hint" class="text-[11px] text-slate-400">Anual Metro FMV Inferiores: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5. Se guarda como "Torneo Anual Metro FMV Inferiores".</p>
+              <p id="trn-format-hint" class="text-[11px] text-slate-400">Anual Metro FMV Inferiores A1: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5. Se guarda como "Torneo Anual Metro FMV Inferiores A1".</p>
 
               <div class="space-y-2">
                 ${tournaments
