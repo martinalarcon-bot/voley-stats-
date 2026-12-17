@@ -1969,6 +1969,70 @@
       return n.includes('fmv') && (n.includes('anual') || n.includes('metro'));
     }
 
+    // --- Reglas de torneos (Equipos → Tu Club → ABM de Torneos) ---
+    // Los torneos creados antes de estas reglas no tienen el campo isMetro (boolean) y
+    // conservan exactamente su comportamiento anterior (se usa su bestOf tal cual).
+    const TOURNAMENT_LEVELS = { INFERIORES: 'Inferiores', MAYORES: 'Mayores', MAXIVOLEY: 'Maxivóley' };
+
+    function isMetroTournament(tr) {
+      return Boolean(tr && (tr.isMetro || tr.isFmvAnnual));
+    }
+
+    function hasTournamentFormatRules(tr) {
+      return Boolean(tr && typeof tr.isMetro === 'boolean');
+    }
+
+    function getCategoryNumber(category) {
+      const m = String(normalizeFmvCategoryName(category) || '').match(/(\d{2})/);
+      return m ? Number(m[1]) : null;
+    }
+
+    function getMetroBestOfReference(metroMode, level) {
+      if (metroMode === 'SUPERFECHA') return 3;
+      return level === 'INFERIORES' ? 3 : 5;
+    }
+
+    // Sets del partido según torneo y categoría del plantel:
+    // Metro Superfecha → Bo3. Metro Anual Inferiores → Bo3 (Sub-18 y Sub-21 → Bo5).
+    // Metro Mayores / Maxivóley → Bo5. Torneo abierto → la cantidad de sets del torneo (3 o 5).
+    function getTournamentBestOfForTeam(tournamentId, teamId) {
+      const tr = getTournamentById(tournamentId);
+      if (!tr) return 5;
+      if (!tr.isMetro) return Number(tr.bestOf) === 3 ? 3 : 5;
+      if (tr.metroMode === 'SUPERFECHA') return 3;
+      if (tr.level === 'INFERIORES') {
+        const n = getCategoryNumber(getTeamById(teamId)?.category);
+        return n === 18 || n === 21 ? 5 : 3;
+      }
+      return 5;
+    }
+
+    function buildMetroTournamentName(metroMode, level) {
+      if (metroMode === 'SUPERFECHA') return 'Superfecha Metro FMV Inferiores';
+      return `Torneo Anual Metro FMV ${TOURNAMENT_LEVELS[level] || TOURNAMENT_LEVELS.INFERIORES}`;
+    }
+
+    function describeTournamentFormat(tr) {
+      if (!tr) return '';
+      if (!hasTournamentFormatRules(tr)) {
+        return `(${tr.year}) • Bo${tr.bestOf || 5}`;
+      }
+      const levelTxt = TOURNAMENT_LEVELS[tr.level] || '';
+      if (!tr.isMetro) {
+        return `(${tr.year}) • Abierto${levelTxt ? ` • ${levelTxt}` : ''} • Bo${tr.bestOf || 3}`;
+      }
+      const modeTxt = tr.metroMode === 'SUPERFECHA' ? 'Superfecha' : 'Anual';
+      let setsTxt;
+      if (tr.metroMode === 'SUPERFECHA') {
+        setsTxt = 'Bo3';
+      } else if (tr.level === 'INFERIORES') {
+        setsTxt = 'Bo3 (Sub-18 y Sub-21: Bo5)';
+      } else {
+        setsTxt = 'Bo5';
+      }
+      return `(${tr.year}) • Metro FMV • ${modeTxt}${levelTxt ? ` • ${levelTxt}` : ''} • ${setsTxt}`;
+    }
+
     function getMatchRoster(lm) {
       if (!lm) return [];
       const ids = Array.isArray(lm.rosterIds) && lm.rosterIds.length
@@ -2095,18 +2159,22 @@
     // si el refresco automático re-renderiza mientras tiene datos cargados, los borra.
     function isTournamentFormInUse() {
       try {
+        const kindEl = safeGetEl('trn-kind');
+        if (!kindEl) return false;
         const nameEl = safeGetEl('trn-name');
-        if (!nameEl) return false;
         const editIdEl = safeGetEl('trn-edit-id');
         const yearEl = safeGetEl('trn-year');
+        const modeEl = safeGetEl('trn-mode');
+        const levelEl = safeGetEl('trn-level');
         const bestOfEl = safeGetEl('trn-bestof');
-        const fmvEl = safeGetEl('trn-fmv');
         return Boolean(
           (editIdEl && editIdEl.value) ||
-          String(nameEl.value || '').trim() !== '' ||
+          (nameEl && String(nameEl.value || '').trim() !== '') ||
           (yearEl && String(yearEl.value) !== '2026') ||
-          (bestOfEl && String(bestOfEl.value) !== '5') ||
-          (fmvEl && fmvEl.checked)
+          kindEl.value !== 'metro' ||
+          (modeEl && modeEl.value !== 'ANUAL') ||
+          (levelEl && levelEl.value !== 'INFERIORES') ||
+          (bestOfEl && String(bestOfEl.value) !== '3')
         );
       } catch (_err) {
         return false;
@@ -2650,19 +2718,162 @@
       renderApp();
     }
 
+    // --- Reglas de tiras (Metro) ---
+    // En Metro cada tira funciona como un equipo distinto del club: un jugador no puede jugar
+    // en dos tiras durante la misma temporada; solo puede cambiar de tira al terminar la temporada.
+    function getTeamTiraKey(team) {
+      const ln = String(team?.line || '').trim().toUpperCase();
+      return ln && ln !== 'ÚNICA' ? ln : '';
+    }
+
+    function getPlayerTirasBySeason(playerId, includeMatchHistory = false) {
+      const bySeason = {};
+      const add = (season, tira) => {
+        if (!season || !tira) return;
+        const key = String(season);
+        bySeason[key] = bySeason[key] || new Set();
+        bySeason[key].add(tira);
+      };
+      const player = getPlayerById(playerId);
+      (player?.teamIds || []).forEach((tid) => {
+        const tm = getTeamById(tid);
+        if (tm) add(tm.season, getTeamTiraKey(tm));
+      });
+      if (includeMatchHistory) {
+        (appState?.matches || []).forEach((m) => {
+          if (!m || !m.statsByPlayer) return;
+          const played = Object.keys(m.statsByPlayer).some((pid) => resolveCanonicalPlayerId(pid) === playerId);
+          if (!played) return;
+          if (!(m.isFmvAnnual || isMetroTournament(getTournamentById(m.tournamentId)))) return;
+          const tm = getTeamById(m.teamId);
+          add(m.season || tm?.season, getTeamTiraKey(tm || { line: m.teamLine }));
+        });
+      }
+      return bySeason;
+    }
+
+    function getTiraConflictsForMatch(teamId, playerIds = []) {
+      const team = getTeamById(teamId);
+      const targetTira = getTeamTiraKey(team);
+      if (!team || !team.season || !targetTira) return [];
+      const season = String(team.season);
+      const conflicts = [];
+      playerIds.forEach((pid) => {
+        const otherTiras = Array.from(getPlayerTirasBySeason(pid, true)[season] || []).filter((t) => t !== targetTira);
+        if (otherTiras.length) {
+          conflicts.push({ player: getPlayerById(pid) || { id: pid, name: pid }, tiras: otherTiras });
+        }
+      });
+      return conflicts;
+    }
+
+    function getPlayersWithMultipleTiras() {
+      const rows = [];
+      (appState?.playersDb || []).forEach((p) => {
+        const bySeason = getPlayerTirasBySeason(p.id, false);
+        Object.keys(bySeason).forEach((season) => {
+          if (bySeason[season].size > 1) {
+            rows.push({ player: p, season, tiras: Array.from(bySeason[season]) });
+          }
+        });
+      });
+      return rows.sort(
+        (a, b) => Number(b.season) - Number(a.season) || String(a.player.name || '').localeCompare(String(b.player.name || ''))
+      );
+    }
+
+    function updateTournamentFormUi() {
+      const kind = safeGetEl('trn-kind')?.value === 'abierto' ? 'abierto' : 'metro';
+      const modeEl = safeGetEl('trn-mode');
+      const levelEl = safeGetEl('trn-level');
+      const mode = kind === 'metro' && modeEl?.value === 'SUPERFECHA' ? 'SUPERFECHA' : 'ANUAL';
+
+      const metroWrap = safeGetEl('trn-metro-mode-wrap');
+      const nameWrap = safeGetEl('trn-open-name-wrap');
+      const setsWrap = safeGetEl('trn-open-sets-wrap');
+      if (metroWrap) metroWrap.style.display = kind === 'metro' ? '' : 'none';
+      if (nameWrap) nameWrap.style.display = kind === 'abierto' ? '' : 'none';
+      if (setsWrap) setsWrap.style.display = kind === 'abierto' ? '' : 'none';
+
+      if (levelEl) {
+        const allowed =
+          kind === 'abierto'
+            ? ['INFERIORES', 'MAYORES']
+            : mode === 'SUPERFECHA'
+            ? ['INFERIORES']
+            : ['INFERIORES', 'MAYORES', 'MAXIVOLEY'];
+        const current = allowed.includes(levelEl.value) ? levelEl.value : 'INFERIORES';
+        levelEl.innerHTML = allowed
+          .map((k) => `<option value="${k}" ${k === current ? 'selected' : ''}>${TOURNAMENT_LEVELS[k]}</option>`)
+          .join('');
+        levelEl.value = current;
+        levelEl.disabled = allowed.length === 1;
+      }
+
+      const level = levelEl?.value || 'INFERIORES';
+      const hintEl = safeGetEl('trn-format-hint');
+      if (hintEl) {
+        let txt;
+        if (kind === 'abierto') {
+          const bo = Number(safeGetEl('trn-bestof')?.value) === 5 ? 5 : 3;
+          txt = `Torneo abierto (${TOURNAMENT_LEVELS[level]}): todos los partidos al mejor de ${bo} sets.`;
+        } else if (mode === 'SUPERFECHA') {
+          txt = 'Superfecha Metro FMV (Inferiores): todas las categorías al mejor de 3 sets.';
+        } else if (level === 'INFERIORES') {
+          txt = 'Anual Metro FMV Inferiores: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5.';
+        } else {
+          txt = `Anual Metro FMV ${TOURNAMENT_LEVELS[level]}: al mejor de 5 sets.`;
+        }
+        if (kind === 'metro') {
+          txt += ` Se guarda como "${buildMetroTournamentName(mode, level)}".`;
+        }
+        hintEl.textContent = txt;
+      }
+    }
+
     function saveTournamentFromForm() {
       if (currentSession?.role !== 'admin') {
         setBanner('Solo el Administrador puede crear o editar torneos.', 'warning');
         return;
       }
-      const name = (safeGetEl('trn-name')?.value || '').trim();
+      const kind = safeGetEl('trn-kind')?.value === 'abierto' ? 'abierto' : 'metro';
       const year = Number(safeGetEl('trn-year')?.value) || 2026;
-      const bestOf = Number(safeGetEl('trn-bestof')?.value) === 3 ? 3 : 5;
-      const isFmvAnnual = Boolean(safeGetEl('trn-fmv')?.checked);
+      const levelRaw = safeGetEl('trn-level')?.value || 'INFERIORES';
       const editId = safeGetEl('trn-edit-id')?.value || '';
 
-      if (!name) {
-        setBanner('Ingresá el nombre del torneo.', 'warning');
+      let name;
+      let bestOf;
+      let isMetro;
+      let metroMode = null;
+      let level;
+
+      if (kind === 'metro') {
+        isMetro = true;
+        metroMode = safeGetEl('trn-mode')?.value === 'SUPERFECHA' ? 'SUPERFECHA' : 'ANUAL';
+        // Superfecha siempre es de Inferiores.
+        level = metroMode === 'SUPERFECHA' ? 'INFERIORES' : (['INFERIORES', 'MAYORES', 'MAXIVOLEY'].includes(levelRaw) ? levelRaw : 'INFERIORES');
+        name = buildMetroTournamentName(metroMode, level);
+        bestOf = getMetroBestOfReference(metroMode, level);
+      } else {
+        isMetro = false;
+        level = levelRaw === 'MAYORES' ? 'MAYORES' : 'INFERIORES';
+        name = (safeGetEl('trn-name')?.value || '').trim();
+        bestOf = Number(safeGetEl('trn-bestof')?.value) === 5 ? 5 : 3;
+        if (!name) {
+          setBanner('Ingresá el nombre del torneo.', 'warning');
+          return;
+        }
+      }
+      const isFmvAnnual = isMetro && metroMode === 'ANUAL';
+
+      const alreadyExists = (appState.tournaments || []).some(
+        (t) =>
+          t.id !== editId &&
+          String(t.name || '').trim().toLowerCase() === name.toLowerCase() &&
+          Number(t.year) === year
+      );
+      if (alreadyExists) {
+        setBanner(`Ya existe el torneo "${name}" en la temporada ${year}.`, 'warning');
         return;
       }
 
@@ -2673,6 +2884,9 @@
           tr.year = year;
           tr.bestOf = bestOf;
           tr.isFmvAnnual = isFmvAnnual;
+          tr.isMetro = isMetro;
+          tr.metroMode = metroMode;
+          tr.level = level;
           logAudit('EDIT_TOURNAMENT', `Editó torneo ${name} (${year})`);
           setBanner('Torneo actualizado.', 'success');
         }
@@ -2682,12 +2896,15 @@
           name,
           year,
           bestOf,
-          isFmvAnnual
+          isFmvAnnual,
+          isMetro,
+          metroMode,
+          level
         };
         appState.tournaments.push(newTr);
         appState.activeTournamentId = newTr.id;
         logAudit('ADD_TOURNAMENT', `Creó torneo ${name} (${year})`);
-        setBanner(`Torneo "${name} (${year})" creado.`, 'success');
+        setBanner(`Torneo \"${name} (${year})\" creado.`, 'success');
       }
 
       persistAll();
@@ -2702,12 +2919,24 @@
       const nameEl = safeGetEl('trn-name');
       const yearEl = safeGetEl('trn-year');
       const bestOfEl = safeGetEl('trn-bestof');
-      const fmvEl = safeGetEl('trn-fmv');
+      const kindEl = safeGetEl('trn-kind');
+      const modeEl = safeGetEl('trn-mode');
+      const levelEl = safeGetEl('trn-level');
+      // Torneos anteriores a las reglas (sin isMetro): el torneo marcado como Anual Metro FMV se
+      // abre como Metro/Anual; el resto como torneo abierto. Los datos no cambian hasta guardar.
+      const isMetroKind = tr.isMetro === true || (typeof tr.isMetro !== 'boolean' && Boolean(tr.isFmvAnnual));
       if (editIdEl) editIdEl.value = tr.id;
-      if (nameEl) nameEl.value = tr.name;
       if (yearEl) yearEl.value = tr.year || 2026;
-      if (bestOfEl) bestOfEl.value = String(tr.bestOf || 5);
-      if (fmvEl) fmvEl.checked = Boolean(tr.isFmvAnnual);
+      if (kindEl) kindEl.value = isMetroKind ? 'metro' : 'abierto';
+      if (modeEl) modeEl.value = tr.metroMode === 'SUPERFECHA' ? 'SUPERFECHA' : 'ANUAL';
+      if (nameEl) nameEl.value = isMetroKind ? '' : tr.name;
+      if (bestOfEl) bestOfEl.value = String(Number(tr.bestOf) === 5 ? 5 : 3);
+      updateTournamentFormUi();
+      if (levelEl) {
+        const wantedLevel = tr.level || 'INFERIORES';
+        if (Array.from(levelEl.options).some((o) => o.value === wantedLevel)) levelEl.value = wantedLevel;
+      }
+      updateTournamentFormUi();
     }
 
     function deleteTournament(trnId) {
@@ -2963,6 +3192,9 @@
       }
       logAudit('IGNORE_DUPLICATE_GROUP', `Omitió grupo similar (${playerIds.length} jugadores)`);
       persistAll();
+      if (supabaseConfig.url && supabaseConfig.anonKey) {
+        pushToSupabaseSilently(true);
+      }
       setBanner('Grupo omitido: se marcó que son jugadores distintos.', 'info');
       renderApp();
     }
@@ -3411,6 +3643,7 @@
       const pm = appState.preMatch;
       pm.teamId = teamId;
       appState.activeTeamId = teamId;
+      applyTournamentBestOfToPreMatch();
       const players = getTeamPlayers(teamId);
       pm.rosterIds = players.map((p) => p.id);
       pm.court = {
@@ -3439,8 +3672,22 @@
         appState.preMatch.bestOf = Number(value) === 3 ? 3 : 5;
       } else {
         appState.preMatch[field] = value || null;
+        if (field === 'tournamentId') {
+          applyTournamentBestOfToPreMatch();
+        }
       }
       persistAll(true);
+    }
+
+    // Ajusta el formato de sets según el torneo y la categoría del plantel (solo torneos con reglas).
+    function applyTournamentBestOfToPreMatch() {
+      const pm = appState?.preMatch;
+      if (!pm || !pm.tournamentId) return;
+      if (!hasTournamentFormatRules(getTournamentById(pm.tournamentId))) return;
+      const bo = getTournamentBestOfForTeam(pm.tournamentId, pm.teamId || appState.activeTeamId);
+      pm.bestOf = bo;
+      const sel = safeGetEl('pre-bestof');
+      if (sel) sel.value = String(bo);
     }
 
     function startLiveMatchFromPrepartido() {
@@ -3467,6 +3714,22 @@
       const rosterIds = pm.rosterIds?.length
         ? [...pm.rosterIds]
         : getTeamPlayers(selectedTeamId).map((p) => p.id);
+
+      if (isMetroTournament(getTournamentById(selectedTournamentId))) {
+        const tiraConflicts = getTiraConflictsForMatch(selectedTeamId, rosterIds);
+        if (tiraConflicts.length) {
+          const confTeam = getTeamById(selectedTeamId);
+          const detail = tiraConflicts
+            .map((c) => `${c.player?.name || c.player?.id} (Tira ${c.tiras.join(' / ')})`)
+            .join(', ');
+          setBanner(
+            `No se puede iniciar el partido: en Metro cada tira es un equipo distinto y hay jugadores que ya figuran en otra tira en la temporada ${confTeam?.season || ''}: ${detail}. Solo pueden cambiar de tira cuando termina la temporada.`,
+            'warning'
+          );
+          clearBannerTimers();
+          return;
+        }
+      }
 
       const courtIds = new Set(Object.values(court).filter(Boolean));
       const benchIds = rosterIds.filter((id) => !courtIds.has(id));
@@ -4682,11 +4945,13 @@
       if (activeEquiposSubmenu === 'club' && isAdmin) {
         const lines = appState.clubConfig?.lines || [];
         const tournaments = appState.tournaments || [];
+        const multiTiraRows = getPlayersWithMultipleTiras();
         submenuBody = `
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-6">
             ${subHeader('1 • Tu Club')}
             <div class="space-y-3">
               <h4 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">ABM de Tiras del Club</h4>
+              <p class="text-[11px] text-slate-400">En Metro, cada tira funciona como un equipo distinto dentro del club: un jugador no puede jugar en dos tiras durante la misma temporada y solo puede cambiar de tira cuando termina la temporada.</p>
               <div class="flex flex-wrap gap-2">
                 <input id="new-line-name" type="text" placeholder="Nueva tira (ej. VERDE, BLANCA, AZUL)"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
@@ -4721,29 +4986,82 @@
               </div>
             </div>
 
+            ${
+              multiTiraRows.length
+                ? `<div class="rounded-2xl bg-amber-950/25 border border-amber-400/40 p-4 space-y-2">
+                    <div class="text-xs font-black uppercase tracking-wider text-amber-300">⚠️ Jugadores en más de una tira en la misma temporada (${multiTiraRows.length})</div>
+                    <div class="text-[11px] text-slate-300">No pueden jugar partidos Metro hasta que queden en una sola tira (corregilo desde Planteles).</div>
+                    <div class="space-y-1">
+                      ${multiTiraRows
+                        .map(
+                          (r) => `<div class="rounded-lg bg-slate-950/90 border border-amber-400/30 px-3 py-1.5 text-xs text-white">
+                            <strong>${esc(r.player.name)}</strong>
+                            <span class="text-slate-400 ml-1">• Temporada ${esc(r.season)} • Tiras: ${esc(r.tiras.join(', '))}</span>
+                          </div>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>`
+                : ''
+            }
+
             <div class="space-y-3 pt-4 border-t border-slate-800">
               <h4 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">ABM de Torneos</h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <input id="trn-edit-id" type="hidden" value="" />
-                <input id="trn-name" type="text" placeholder="Nombre del torneo"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-                <input id="trn-year" type="number" value="2026"
-                  onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
-                  class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
-                <select id="trn-bestof" class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
-                  <option value="5">Al mejor de 5 sets (Bo5)</option>
-                  <option value="3">Al mejor de 3 sets (Bo3)</option>
-                </select>
-                <button type="button" onclick="saveTournamentFromForm()"
-                  class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-2 text-xs">
-                  + Guardar Torneo
-                </button>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo de torneo</label>
+                  <select id="trn-kind" onchange="updateTournamentFormUi()"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="metro">Metro (FMV)</option>
+                    <option value="abierto">Torneo abierto</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Temporada</label>
+                  <input id="trn-year" type="number" value="2026"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                </div>
+                <div id="trn-metro-mode-wrap">
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Modalidad Metro</label>
+                  <select id="trn-mode" onchange="updateTournamentFormUi()"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="ANUAL">Anual</option>
+                    <option value="SUPERFECHA">Superfecha</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nivel</label>
+                  <select id="trn-level" onchange="updateTournamentFormUi()"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="INFERIORES">Inferiores</option>
+                    <option value="MAYORES">Mayores</option>
+                    <option value="MAXIVOLEY">Maxivóley</option>
+                  </select>
+                </div>
+                <div id="trn-open-name-wrap" style="display:none">
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre del torneo</label>
+                  <input id="trn-name" type="text" placeholder="Nombre del torneo"
+                    onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-white" />
+                </div>
+                <div id="trn-open-sets-wrap" style="display:none">
+                  <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Cantidad de sets</label>
+                  <select id="trn-bestof" onchange="updateTournamentFormUi()"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                    <option value="3">Al mejor de 3 sets (Bo3)</option>
+                    <option value="5">Al mejor de 5 sets (Bo5)</option>
+                  </select>
+                </div>
+                <div class="flex items-end">
+                  <button type="button" onclick="saveTournamentFromForm()"
+                    class="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-2 text-xs">
+                    + Guardar Torneo
+                  </button>
+                </div>
               </div>
-              <label class="inline-flex items-center gap-2 text-xs text-slate-300">
-                <input id="trn-fmv" type="checkbox" class="rounded border-slate-700" />
-                Marcar como Torneo Anual Metro FMV
-              </label>
+              <p id="trn-format-hint" class="text-[11px] text-slate-400">Anual Metro FMV Inferiores: al mejor de 3 sets; Sub-18 y Sub-21 al mejor de 5. Se guarda como "Torneo Anual Metro FMV Inferiores".</p>
 
               <div class="space-y-2">
                 ${tournaments
@@ -4752,7 +5070,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-xs">
                       <div>
                         <span class="font-extrabold text-white">${esc(tr.name)}</span>
-                        <span class="text-slate-400 ml-2">(${esc(tr.year)}) • Bo${esc(tr.bestOf || 5)}</span>
+                        <span class="text-slate-400 ml-2">${esc(describeTournamentFormat(tr))}</span>
                       </div>
                       <div class="flex items-center gap-1.5">
                         <button type="button" onclick="startEditTournament('${esc(tr.id)}')"
@@ -5167,6 +5485,9 @@
         const duplicatePlayerIds = new Set(
           duplicateGroups.flatMap((g) => g.players.map((item) => item.id))
         );
+        if (dbShowDuplicatesOnly && duplicateGroups.length === 0) {
+          dbShowDuplicatesOnly = false;
+        }
         const filteredPlayers = getFilteredDbPlayers(duplicatePlayerIds);
         const selectedProfile = selectedProfilePlayerId ? getPlayerById(selectedProfilePlayerId) : null;
         const canEditProfile = selectedProfile ? canManagePlayer(selectedProfile) : false;
@@ -5247,7 +5568,7 @@
                 : ''
             }
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <input type="text" value="${esc(dbSearchQuery)}" oninput="handleDbSearchInput(this.value)"
                 onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                 placeholder="Buscar por nombre o dorsal..."
@@ -5270,6 +5591,17 @@
                   .map((yr) => `<option value="${esc(yr)}" ${dbFilterSeason === yr ? 'selected' : ''}>Temporada ${esc(yr)}</option>`)
                   .join('')}
               </select>
+              <button type="button" onclick="dbShowDuplicatesOnly=!dbShowDuplicatesOnly; renderApp();" ${duplicateGroups.length || dbShowDuplicatesOnly ? '' : 'disabled'}
+                title="${duplicateGroups.length ? 'Mostrar solo jugadores con posibles duplicados pendientes de validar' : 'No hay posibles duplicados pendientes'}"
+                class="rounded-xl px-3 py-2 text-xs font-extrabold border ${
+                  dbShowDuplicatesOnly
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : duplicateGroups.length
+                    ? 'bg-slate-900 text-amber-200 border-amber-400/40 hover:bg-slate-800'
+                    : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60'
+                }">
+                🔍 Duplicados (${duplicateGroups.length})
+              </button>
               <button type="button" onclick="dbFilterPosition='ALL'; dbFilterTeam='ALL'; dbFilterSeason='ALL'; dbSearchQuery=''; dbShowDuplicatesOnly=false; renderApp();"
                 class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2 text-xs">
                 Limpiar Filtros
