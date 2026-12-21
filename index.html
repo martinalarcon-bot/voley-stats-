@@ -110,6 +110,16 @@
       background-color: #0d172a;
     }
 
+    /* Jugadores disponibles para la acción actual (En Vivo) */
+    .court-zone-card.is-available-zone {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .court-zone-card.is-unavailable-zone {
+      opacity: 0.45;
+    }
+
     .court-zone-card.is-selected-zone {
       background: linear-gradient(135deg, #07261e 0%, #0b1829 100%);
       border-color: #34d399;
@@ -4328,11 +4338,24 @@
         awardPointToTeam(lm, `Bloqueo punto de #${player.number} ${player.name}`);
       } else if (kind === 'TOUCH') {
         addStats(lm.statsByPlayer[player.id], { blkTouch: 1 });
+        // La pelota queda en juego: sigue el armado (lo realiza cualquier jugador de cancha menos quien defendió).
+        lm.receptionFlow = {
+          active: true,
+          mode: 'FORCED_P_MINUS',
+          stage: 'SET',
+          receiverId: player.id,
+          setterId: null,
+          setQuality: 'DEF',
+          setCredit: null
+        };
         lm.plays.unshift({
           id: uid('play'),
           setNumber: lm.currentSet || 1,
           text: `Toque / defensa de #${player.number} ${player.name}.`
         });
+      } else if (kind === 'ERR') {
+        addStats(lm.statsByPlayer[player.id], { defErr: 1, errors: 1 });
+        awardPointToOpponent(lm, `Error de defensa de #${player.number} ${player.name}`);
       }
       persistAll();
       renderApp();
@@ -4382,9 +4405,11 @@
         lm.receptionFlow = {
           active: true,
           mode: 'PERFECT_PP',
+          stage: 'ATTACK',
           receiverId: playerId,
           setterId: setter?.id || null,
-          setQuality: cleanGrade
+          setQuality: cleanGrade,
+          setCredit: 'setPerfect'
         };
         lm.plays.unshift({
           id: uid('play'),
@@ -4398,9 +4423,11 @@
         lm.receptionFlow = {
           active: true,
           mode: 'FORCED_P_MINUS',
+          stage: 'SET',
           receiverId: playerId,
-          setterId: setter?.id || null,
-          setQuality: 'P-'
+          setterId: null,
+          setQuality: 'P-',
+          setCredit: null
         };
         lm.plays.unshift({
           id: uid('play'),
@@ -4412,32 +4439,58 @@
       renderApp();
     }
 
+    // Resuelve la etapa de ATAQUE (y el ERROR DE ARMADO) de la jugada en curso.
+    // attackOutcome: KILL (ataque punto) | CONTINUE (ataque continuo) | FREE_BALL | ERROR |
+    //                SET_ERROR (error de armado) | UNFORCED_ERROR
     function resolvePerfectSetAttack(attackerId, attackOutcome) {
       const lm = getCurrentUserLiveMatch(true);
       if (!lm) return;
       snapshotLiveMatch();
       const flow = lm.receptionFlow || {};
-      const selectedSetterId = safeGetEl('pp-set-error-player')?.value || flow.setterId || '';
-      const setter = getPlayerById(selectedSetterId) || findActiveSetterInCourt(lm);
+      const emptyFlow = () => ({ active: false, mode: null, receiverId: null, setterId: null, setQuality: null });
 
       if (attackOutcome === 'SET_ERROR') {
-        if (setter) {
-          lm.statsByPlayer[setter.id] = lm.statsByPlayer[setter.id] || emptyPlayerStats();
-          addStats(lm.statsByPlayer[setter.id], { setErr: 1, errors: 1 });
+        const selectedSetterId = safeGetEl('pp-set-error-player')?.value || flow.setterId || '';
+        const errSetter = getPlayerById(selectedSetterId) || getPlayerById(flow.setterId) || findActiveSetterInCourt(lm);
+        // El armado asumido/registrado (AP, A+, A-) se reemplaza por el error.
+        const creditedSetter = getPlayerById(flow.setterId);
+        if (creditedSetter && flow.setCredit && lm.statsByPlayer[creditedSetter.id]) {
+          addStats(lm.statsByPlayer[creditedSetter.id], { [flow.setCredit]: -1 });
         }
-        lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
-        awardPointToOpponent(lm, `Error de armado${setter ? ` de #${setter.number} ${setter.name}` : ''}`);
+        if (errSetter) {
+          lm.statsByPlayer[errSetter.id] = lm.statsByPlayer[errSetter.id] || emptyPlayerStats();
+          addStats(lm.statsByPlayer[errSetter.id], { setErr: 1, errors: 1 });
+        }
+        lm.receptionFlow = emptyFlow();
+        awardPointToOpponent(lm, `Error de armado${errSetter ? ` de #${errSetter.number} ${errSetter.name}` : ''}`);
         persistAll();
         renderApp();
         return;
       }
 
       if (attackOutcome === 'FREE_BALL') {
-        lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+        const fbPlayer = getPlayerById(attackerId);
+        if (fbPlayer) {
+          lm.statsByPlayer[fbPlayer.id] = lm.statsByPlayer[fbPlayer.id] || emptyPlayerStats();
+          addStats(lm.statsByPlayer[fbPlayer.id], { freeBall: 1 });
+        }
+        // Tras recepción P-: free ball de un jugador distinto al que armó → el armado cuenta como A+ (no como perfecto).
+        const creditedSetter = getPlayerById(flow.setterId);
+        if (
+          flow.mode === 'FORCED_P_MINUS' &&
+          creditedSetter &&
+          fbPlayer &&
+          fbPlayer.id !== creditedSetter.id &&
+          flow.setCredit === 'setPerfect'
+        ) {
+          lm.statsByPlayer[creditedSetter.id] = lm.statsByPlayer[creditedSetter.id] || emptyPlayerStats();
+          addStats(lm.statsByPlayer[creditedSetter.id], { setPerfect: -1, setPos: 1 });
+        }
+        lm.receptionFlow = emptyFlow();
         lm.plays.unshift({
           id: uid('play'),
           setNumber: lm.currentSet || 1,
-          text: 'Free Ball enviado al campo rival.'
+          text: `Free Ball${fbPlayer ? ` de #${fbPlayer.number} ${fbPlayer.name}` : ''} enviado al campo rival.`
         });
         persistAll();
         renderApp();
@@ -4445,7 +4498,7 @@
       }
 
       if (attackOutcome === 'UNFORCED_ERROR') {
-        lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+        lm.receptionFlow = emptyFlow();
         awardPointToOpponent(lm, 'Error no forzado tras recepción');
         persistAll();
         renderApp();
@@ -4458,19 +4511,33 @@
         addStats(lm.statsByPlayer[attacker.id], { atkTotal: 1 });
         if (attackOutcome === 'KILL') {
           addStats(lm.statsByPlayer[attacker.id], { atkKill: 1, points: 1 });
-          if (setter) {
-            lm.statsByPlayer[setter.id] = lm.statsByPlayer[setter.id] || emptyPlayerStats();
-            addStats(lm.statsByPlayer[setter.id], { assist: 1 });
+          // Tras recepción P-: el armado que termina en punto de ataque cuenta como perfecto (AP) para quien armó.
+          const killSetter = getPlayerById(flow.setterId);
+          if (flow.mode === 'FORCED_P_MINUS' && killSetter && flow.setCredit && flow.setCredit !== 'setPerfect') {
+            lm.statsByPlayer[killSetter.id] = lm.statsByPlayer[killSetter.id] || emptyPlayerStats();
+            addStats(lm.statsByPlayer[killSetter.id], { [flow.setCredit]: -1, setPerfect: 1 });
           }
-          lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+          lm.receptionFlow = emptyFlow();
           awardPointToTeam(lm, `Ataque ganador de #${attacker.number} ${attacker.name}`);
+          persistAll();
+          renderApp();
+          return;
+        }
+        if (attackOutcome === 'CONTINUE') {
+          addStats(lm.statsByPlayer[attacker.id], { atkCont: 1 });
+          lm.receptionFlow = emptyFlow();
+          lm.plays.unshift({
+            id: uid('play'),
+            setNumber: lm.currentSet || 1,
+            text: `Ataque continuo de #${attacker.number} ${attacker.name}.`
+          });
           persistAll();
           renderApp();
           return;
         }
         if (attackOutcome === 'ERROR') {
           addStats(lm.statsByPlayer[attacker.id], { atkErr: 1, errors: 1 });
-          lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+          lm.receptionFlow = emptyFlow();
           awardPointToOpponent(lm, `Error de ataque de #${attacker.number} ${attacker.name}`);
           persistAll();
           renderApp();
@@ -4478,9 +4545,101 @@
         }
       }
 
-      lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+      lm.receptionFlow = emptyFlow();
       persistAll();
       renderApp();
+    }
+
+    // Etapa de ARMADO (tras recepción P- o defensa): AP / A+ / A- / ERR.
+    function recordSetAction(playerId, quality) {
+      const lm = getCurrentUserLiveMatch(true);
+      if (!lm) return;
+      const player = getPlayerById(playerId);
+      if (!player) return;
+      snapshotLiveMatch();
+      const q = String(quality || 'A+').toUpperCase();
+      lm.statsByPlayer[player.id] = lm.statsByPlayer[player.id] || emptyPlayerStats();
+      const flow = lm.receptionFlow || {};
+
+      if (q === 'ERR') {
+        addStats(lm.statsByPlayer[player.id], { setErr: 1, errors: 1 });
+        lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+        awardPointToOpponent(lm, `Error de armado de #${player.number} ${player.name}`);
+      } else {
+        const creditKey = q === 'AP' ? 'setPerfect' : q === 'A-' ? 'setNeg' : 'setPos';
+        addStats(lm.statsByPlayer[player.id], { [creditKey]: 1 });
+        lm.receptionFlow = {
+          ...flow,
+          active: true,
+          mode: 'FORCED_P_MINUS',
+          stage: 'ATTACK',
+          setterId: player.id,
+          setCredit: creditKey
+        };
+        lm.plays.unshift({
+          id: uid('play'),
+          setNumber: lm.currentSet || 1,
+          text: `Armado ${q} de #${player.number} ${player.name}.`
+        });
+      }
+      persistAll();
+      renderApp();
+    }
+
+    // Inicio de set: define quién saca (Local o Rival).
+    function setInitialServe(side) {
+      const lm = getCurrentUserLiveMatch(true);
+      if (!lm) return;
+      if ((lm.score?.team || 0) !== 0 || (lm.score?.opp || 0) !== 0) return;
+      snapshotLiveMatch();
+      lm.servingTeam = side === 'opp' ? 'opp' : 'team';
+      lm.lastPointWinner = null;
+      lm.awaitingServe = lm.servingTeam === 'team';
+      lm.awaitingOpponentServeReception = lm.servingTeam === 'opp';
+      lm.receptionFlow = { active: false, mode: null, receiverId: null, setterId: null, setQuality: null };
+      if (lm.awaitingServe && lm.court?.Z1) {
+        selectedCourtRotationZone = 'Z1';
+        selectedLivePlayerId = lm.court.Z1;
+      }
+      lm.plays.unshift({
+        id: uid('play'),
+        setNumber: lm.currentSet || 1,
+        text: lm.servingTeam === 'team' ? 'Saca el equipo local.' : `Saca el rival (${lm.opponentName || 'Rival'}).`
+      });
+      persistAll();
+      renderApp();
+    }
+
+    // Fase de la jugada en curso, derivada del estado del partido:
+    // SERVE (saca el local) | RECEIVE (saca el rival) | TRANSITION (recepción o defensa) | SET (armado) | ATTACK (ataque)
+    function getLiveRallyPhase(lm) {
+      if (!lm) return 'TRANSITION';
+      if (lm.awaitingServe) return 'SERVE';
+      if (lm.awaitingOpponentServeReception) return 'RECEIVE';
+      const f = lm.receptionFlow;
+      if (f && f.active) {
+        if (f.mode === 'PERFECT_PP') return 'ATTACK';
+        if (f.mode === 'FORCED_P_MINUS') return f.stage === 'ATTACK' ? 'ATTACK' : 'SET';
+      }
+      return 'TRANSITION';
+    }
+
+    // Jugadores de cancha que pueden realizar la acción de la fase actual.
+    function getLiveAvailablePlayerIds(lm, phase) {
+      const court = lm?.court || {};
+      const flow = lm?.receptionFlow || {};
+      const ids = ['Z4', 'Z3', 'Z2', 'Z5', 'Z6', 'Z1'].map((z) => court[z]).filter(Boolean);
+      if (phase === 'SERVE') return court.Z1 ? [court.Z1] : [];
+      if (phase === 'SET') return ids.filter((id) => id !== flow.receiverId);
+      if (phase === 'ATTACK') {
+        return ids.filter((id) => {
+          const pl = getPlayerById(id);
+          if (!pl || isLiberoPlayer(pl)) return false;
+          if (flow.mode === 'FORCED_P_MINUS' && id === flow.setterId) return false;
+          return true;
+        });
+      }
+      return ids;
     }
 
     function cancelPerfectReceptionFlow() {
@@ -4602,7 +4761,7 @@
       const m = (appState.matches || []).find((item) => item.id === matchId);
       if (!m) return;
       try {
-        const headers = ['Jugador', 'Dorsal', 'Puesto', 'Puntos', 'Ace', 'Ataque Ganador', 'Bloqueo', 'Rec PP', 'Asistencias', 'Errores'];
+        const headers = ['Jugador', 'Dorsal', 'Puesto', 'Puntos', 'Ace', 'Ataque Ganador', 'Bloqueo', 'Rec PP', 'AP', 'A+', 'Errores'];
         const rows = Object.entries(m.statsByPlayer || {}).map(([pid, st]) => {
           const p = getPlayerById(pid) || { name: pid, number: '', position: '' };
           const met = computeMetrics(st);
@@ -4615,7 +4774,8 @@
             st.atkKill || 0,
             st.blkPoint || 0,
             st.recPP || 0,
-            st.assist || 0,
+            st.setPerfect || 0,
+            st.setPos || 0,
             met.totalErrors
           ].join(',');
         });
@@ -6116,6 +6276,181 @@
       const attackersInCourt = roster.filter((p) => courtIdsSet.has(p.id) && !isLiberoPlayer(p));
       const setterCandidates = roster.filter((p) => String(p.position || '').toUpperCase().includes('ARM'));
 
+      // Fase de la jugada y jugadores disponibles (se resaltan en "Cancha en Rotación").
+      const phase = getLiveRallyPhase(lm);
+      const availableSet = new Set(getLiveAvailablePlayerIds(lm, phase));
+      const actor =
+        phase === 'SERVE'
+          ? getPlayerById(court.Z1)
+          : selectedPlayer && availableSet.has(selectedPlayer.id)
+          ? selectedPlayer
+          : null;
+      const actorId = actor ? actor.id : '';
+      const phaseLabels = {
+        SERVE: 'Saque',
+        RECEIVE: 'Recepción',
+        TRANSITION: 'Recepción / Defensa',
+        SET: 'Armado',
+        ATTACK: 'Ataque'
+      };
+      const btnOff = actor ? '' : 'disabled';
+      const btnDim = actor ? '' : ' opacity-40 cursor-not-allowed';
+      const canChooseServer =
+        (lm.score?.team || 0) === 0 &&
+        (lm.score?.opp || 0) === 0 &&
+        (lm.awaitingServe || lm.awaitingOpponentServeReception) &&
+        !flow.active;
+      const flowReceiver = getPlayerById(flow.receiverId);
+      const flowSetter = getPlayerById(flow.setterId);
+      const setCreditLabels = { setPerfect: 'AP', setPos: 'A+', setNeg: 'A-' };
+      const playerTag = (pl) => (pl ? `#${getPlayerNumberForTeam(pl, lm.teamId) || '-'} ${pl.name}` : 'Jugador');
+      const actBtn = (fnCall, label, cls) =>
+        `<button type="button" onclick="${fnCall}" ${btnOff} class="rounded-xl ${cls} py-2 text-xs${btnDim}">${label}</button>`;
+      const courtPlayersInZone = roster.filter((p) => courtIdsSet.has(p.id));
+
+      const serveChooserHtml = canChooseServer
+        ? `
+          <div class="space-y-2">
+            <div class="text-[11px] font-bold uppercase text-slate-400">¿Quién saca?</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="setInitialServe('team')"
+                class="rounded-xl py-2 text-xs font-extrabold border ${lm.servingTeam === 'team' ? 'bg-emerald-500 text-slate-950 border-emerald-300' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'}">
+                Saca ${esc(team?.name || 'Local')}
+              </button>
+              <button type="button" onclick="setInitialServe('opp')"
+                class="rounded-xl py-2 text-xs font-extrabold border ${lm.servingTeam === 'opp' ? 'bg-rose-500 text-white border-rose-300' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'}">
+                Saca ${esc(lm.opponentName || 'Rival')}
+              </button>
+            </div>
+          </div>
+        `
+        : '';
+
+      const actorHintHtml = !actor
+        ? `<div class="rounded-xl bg-amber-950/35 border border-amber-400/40 px-3 py-2 text-[11px] text-amber-200">Tocá en la cancha a un jugador resaltado para registrar la acción.</div>`
+        : '';
+
+      const serveHtml =
+        phase === 'SERVE'
+          ? `
+          <div class="space-y-2">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Saque</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${actBtn(`recordServeAction('${esc(actorId)}', 'ACE')`, 'Ace (+1)', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold')}
+              ${actBtn(`recordServeAction('${esc(actorId)}', 'POS')`, 'Saque +', 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold')}
+              ${actBtn(`recordServeAction('${esc(actorId)}', 'ERR')`, 'Error', 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold')}
+            </div>
+          </div>
+        `
+          : '';
+
+      const receptionHtml =
+        phase === 'RECEIVE' || phase === 'TRANSITION'
+          ? `
+          <div class="space-y-2 ${phase === 'TRANSITION' ? '' : ''}">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Recepción</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${actBtn(`recordReceptionAction('${esc(actorId)}', 'PP')`, 'PP', 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold')}
+              ${actBtn(`recordReceptionAction('${esc(actorId)}', 'P+')`, 'P+', 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold')}
+              ${actBtn(`recordReceptionAction('${esc(actorId)}', 'P-')`, 'P-', 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold')}
+              ${actBtn(`recordReceptionAction('${esc(actorId)}', 'ERR')`, 'Error', 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold')}
+            </div>
+          </div>
+        `
+          : '';
+
+      const defenseHtml =
+        phase === 'TRANSITION'
+          ? `
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Defensa</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${actBtn(`recordBlockAction('${esc(actorId)}', 'POINT')`, 'Bloqueo (+1)', 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold')}
+              ${actBtn(`recordBlockAction('${esc(actorId)}', 'TOUCH')`, 'Toque / Defensa', 'bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold')}
+              ${actBtn(`recordBlockAction('${esc(actorId)}', 'ERR')`, 'Error', 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold')}
+            </div>
+          </div>
+        `
+          : '';
+
+      const setHtml =
+        phase === 'SET'
+          ? `
+          <div class="rounded-2xl bg-amber-950/35 border border-amber-400/50 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                ${flow.setQuality === 'DEF' ? 'Defensa' : 'Recepción P-'} de ${esc(playerTag(flowReceiver))} • Armado
+              </span>
+              <button type="button" onclick="cancelPerfectReceptionFlow()"
+                class="text-[11px] font-bold text-slate-400 hover:text-white bg-transparent border-0">
+                Cancelar
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${actBtn(`recordSetAction('${esc(actorId)}', 'AP')`, 'AP', 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold')}
+              ${actBtn(`recordSetAction('${esc(actorId)}', 'A+')`, 'A+', 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold')}
+              ${actBtn(`recordSetAction('${esc(actorId)}', 'A-')`, 'A-', 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold')}
+              ${actBtn(`recordSetAction('${esc(actorId)}', 'ERR')`, 'Error', 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold')}
+            </div>
+          </div>
+        `
+          : '';
+
+      const attackHtml =
+        phase === 'ATTACK'
+          ? `
+          <div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                ${
+                  flow.mode === 'PERFECT_PP'
+                    ? `Recepción ${esc(flow.setQuality || 'PP')} de ${esc(playerTag(flowReceiver))} • Armado perfecto (AP) asumido`
+                    : `Armado ${esc(setCreditLabels[flow.setCredit] || '')} de ${esc(playerTag(flowSetter))}`
+                } • Ataque
+              </span>
+              <button type="button" onclick="cancelPerfectReceptionFlow()"
+                class="text-[11px] font-bold text-slate-400 hover:text-white bg-transparent border-0">
+                Cancelar
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${actBtn(`resolvePerfectSetAttack('${esc(actorId)}', 'KILL')`, 'Ataque (+1)', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold')}
+              ${actBtn(`resolvePerfectSetAttack('${esc(actorId)}', 'CONTINUE')`, 'Ataque continuo', 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold')}
+              ${actBtn(`resolvePerfectSetAttack('${esc(actorId)}', 'FREE_BALL')`, 'Free Ball', 'bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold')}
+              ${actBtn(`resolvePerfectSetAttack('${esc(actorId)}', 'ERROR')`, 'Error', 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold')}
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-emerald-500/25">
+              <div class="text-[11px] font-bold text-slate-300">Error de armado:</div>
+              <div class="flex items-center gap-2">
+                <label for="pp-set-error-player" class="text-[11px] text-slate-400 shrink-0">Armador:</label>
+                <select id="pp-set-error-player" class="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+                  ${courtPlayersInZone
+                    .map(
+                      (sp) =>
+                        `<option value="${esc(sp.id)}" ${sp.id === flow.setterId ? 'selected' : ''}>${esc(playerTag(sp))}</option>`
+                    )
+                    .join('')}
+                </select>
+                <button type="button" onclick="resolvePerfectSetAttack('${esc(actorId)}', 'SET_ERROR')"
+                  class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3 py-1.5 text-xs shrink-0">
+                  Error de armado
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+          : '';
+
+      const livePanelHtml = `
+        ${serveChooserHtml}
+        ${actorHintHtml}
+        ${serveHtml}
+        ${receptionHtml}
+        ${defenseHtml}
+        ${setHtml}
+        ${attackHtml}
+      `;
+
       return `
         <section class="container-main px-4 py-6 space-y-5">
           <div class="rounded-3xl bg-gradient-to-r-slate-emerald border border-slate-800 p-5 sm:p-6 shadow-xl">
@@ -6215,6 +6550,10 @@
                 </div>
               </div>
 
+              <p class="text-[11px] text-slate-400">
+                Fase: <strong class="text-sky-300">${esc(phaseLabels[phase] || '')}</strong> • Los jugadores resaltados son los disponibles para la próxima acción.
+              </p>
+
               <div class="grid grid-cols-3 gap-3">
                 ${zoneOrder
                   .map((z) => {
@@ -6227,10 +6566,11 @@
                       : isSelected
                       ? 'is-selected-zone'
                       : '';
+                    const availClass = !p ? '' : availableSet.has(p.id) ? 'is-available-zone' : 'is-unavailable-zone';
                     return `
                       <button type="button"
                         onclick="selectedCourtRotationZone='${z}'; selectedLivePlayerId='${esc(p?.id || '')}'; renderApp();"
-                        class="court-zone-card ${zoneStateClass} text-left rounded-2xl border p-3.5 transition">
+                        class="court-zone-card ${zoneStateClass} ${availClass} text-left rounded-2xl border p-3.5 transition">
                         <div class="flex items-center justify-between gap-1 text-[10px] font-black uppercase mb-1">
                           <span class="${isServer ? 'text-emerald-300' : 'text-sky-300'}">${z}</span>
                           ${isServer ? '<span class="rounded-full bg-emerald-400/20 border border-emerald-400/50 text-emerald-200 px-2 py-0.5">SAQUE</span>' : ''}
@@ -6251,184 +6591,10 @@
             <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">Registro de Jugada</h3>
-                ${selectedPlayer ? `<span class="text-xs font-extrabold text-white">#${esc(getPlayerNumberForTeam(selectedPlayer, lm.teamId) || '-')} ${esc(selectedPlayer.name)}</span>` : ''}
+                ${actor ? `<span class="text-xs font-extrabold text-white">#${esc(getPlayerNumberForTeam(actor, lm.teamId) || '-')} ${esc(actor.name)}</span>` : ''}
               </div>
 
-              <div class="space-y-2">
-                <div class="text-[11px] font-bold uppercase text-slate-400">Saque</div>
-                <div class="grid grid-cols-3 gap-2">
-                  <button type="button" onclick="recordServeAction('${esc(selectedPlayer?.id || '')}', 'ACE')"
-                    class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2 text-xs">
-                    Ace (+1)
-                  </button>
-                  <button type="button" onclick="recordServeAction('${esc(selectedPlayer?.id || '')}', 'POS')"
-                    class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-2 text-xs">
-                    Saque +
-                  </button>
-                  <button type="button" onclick="recordServeAction('${esc(selectedPlayer?.id || '')}', 'ERR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 text-xs">
-                    Error
-                  </button>
-                </div>
-              </div>
-
-              <div class="space-y-2 pt-2 border-t border-slate-800">
-                <div class="text-[11px] font-bold uppercase text-slate-400">Recepción</div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <button type="button" onclick="recordReceptionAction('${esc(selectedPlayer?.id || '')}', 'PP')"
-                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                    PP
-                  </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(selectedPlayer?.id || '')}', 'P+')"
-                    class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-extrabold py-2 text-xs">
-                    P+
-                  </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(selectedPlayer?.id || '')}', 'P-')"
-                    class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 text-xs">
-                    P-
-                  </button>
-                  <button type="button" onclick="recordReceptionAction('${esc(selectedPlayer?.id || '')}', 'ERR')"
-                    class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-extrabold py-2 text-xs">
-                    Error
-                  </button>
-                </div>
-              </div>
-
-              ${
-                isPerfectReceptionActive
-                  ? `
-                  <div class="rounded-2xl bg-emerald-950/35 border border-emerald-400/50 p-3.5 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                        Recepción ${esc(flow.setQuality || 'PP')} • Resolución de Armado y Ataque
-                      </span>
-                      <button type="button" onclick="cancelPerfectReceptionFlow()"
-                        class="text-[11px] font-bold text-slate-400 hover:text-white bg-transparent border-0">
-                        Cancelar
-                      </button>
-                    </div>
-
-                    <div class="space-y-1.5">
-                      <div class="text-[11px] font-bold text-slate-300">1. Ataque ganador (asistencia automática al armador):</div>
-                      <div class="grid grid-cols-1 gap-1.5">
-                        ${
-                          attackersInCourt.length
-                            ? attackersInCourt
-                                .map((att) => {
-                                  const aNum = getPlayerNumberForTeam(att, lm.teamId);
-                                  return `
-                                    <button type="button" onclick="resolvePerfectSetAttack('${esc(att.id)}', 'KILL')"
-                                      class="w-full text-left rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-2 text-xs">
-                                      🏐 Punto de ataque: #${esc(aNum || '-')} ${esc(att.name)}
-                                    </button>
-                                  `;
-                                })
-                                .join('')
-                            : `<button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'KILL')"
-                                class="w-full text-left rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-2 text-xs">
-                                🏐 Punto de ataque
-                              </button>`
-                        }
-                      </div>
-                    </div>
-
-                    <div class="space-y-1.5 pt-2 border-t border-emerald-500/25">
-                      <div class="text-[11px] font-bold text-slate-300">2. Error de armado o ataque:</div>
-                      <div class="flex items-center gap-2">
-                        <label for="pp-set-error-player" class="text-[11px] text-slate-400 shrink-0">Armador:</label>
-                        <select id="pp-set-error-player" class="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
-                          <option value="">Armador en cancha</option>
-                          ${setterCandidates
-                            .map((s) => {
-                              const sNum = getPlayerNumberForTeam(s, lm.teamId);
-                              const isSel = s.id === flow.setterId;
-                              return `<option value="${esc(s.id)}" ${isSel ? 'selected' : ''}>#${esc(sNum || '-')} ${esc(s.name)}</option>`;
-                            })
-                            .join('')}
-                        </select>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'SET_ERROR')"
-                          class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3 py-1.5 text-xs shrink-0">
-                          Error de armado
-                        </button>
-                      </div>
-                      <div class="grid grid-cols-2 gap-1.5 pt-1">
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'ERROR')"
-                          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
-                          Error de ataque
-                        </button>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'FREE_BALL')"
-                          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1.5 text-[11px]">
-                          Free Ball
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                `
-                  : ''
-              }
-
-              ${
-                isForcedPMinusActive
-                  ? `
-                  <div class="rounded-2xl bg-amber-950/35 border border-amber-400/50 p-3.5 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                        Recepción P- • Definición de Jugada Forzada
-                      </span>
-                      <button type="button" onclick="cancelPerfectReceptionFlow()"
-                        class="text-[11px] font-bold text-slate-400 hover:text-white bg-transparent border-0">
-                        Cancelar
-                      </button>
-                    </div>
-                    <div class="grid grid-cols-1 gap-1.5">
-                      ${
-                        attackersInCourt.length
-                          ? attackersInCourt
-                              .map((att) => {
-                                const aNum = getPlayerNumberForTeam(att, lm.teamId);
-                                return `
-                                  <button type="button" onclick="resolvePerfectSetAttack('${esc(att.id)}', 'KILL')"
-                                    class="w-full text-left rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 text-xs">
-                                    🏐 Punto de ataque: #${esc(aNum || '-')} ${esc(att.name)}
-                                  </button>
-                                `;
-                              })
-                              .join('')
-                          : ''
-                      }
-                      <div class="grid grid-cols-3 gap-1.5">
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'FREE_BALL')"
-                          class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-1.5 text-[11px]">
-                          Free Ball
-                        </button>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'ERROR')"
-                          class="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
-                          Error ataque
-                        </button>
-                        <button type="button" onclick="resolvePerfectSetAttack('${esc(selectedPlayer?.id || '')}', 'UNFORCED_ERROR')"
-                          class="rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-400/40 text-rose-200 font-bold py-1.5 text-[11px]">
-                          Error no forzado
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                `
-                  : ''
-              }
-
-              <div class="space-y-2 pt-2 border-t border-slate-800">
-                <div class="text-[11px] font-bold uppercase text-slate-400">Bloqueo / Defensa</div>
-                <div class="grid grid-cols-2 gap-2">
-                  <button type="button" onclick="recordBlockAction('${esc(selectedPlayer?.id || '')}', 'POINT')"
-                    class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold py-2 text-xs">
-                    Bloqueo Punto (+1)
-                  </button>
-                  <button type="button" onclick="recordBlockAction('${esc(selectedPlayer?.id || '')}', 'TOUCH')"
-                    class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 text-xs">
-                    Toque / Defensa
-                  </button>
-                </div>
-              </div>
+              ${livePanelHtml}
 
               <div class="space-y-2 pt-2 border-t border-slate-800">
                 <div class="text-[11px] font-bold uppercase text-slate-400">Marcador Manual</div>
@@ -6471,9 +6637,10 @@
       const errors = (Number(s.errors) || 0) || ((Number(s.srvErr) || 0) + (Number(s.recErr) || 0) + (Number(s.atkErr) || 0) + (Number(s.setErr) || 0));
       const recPP = Number(s.recPP) || 0;
       const recPos = Number(s.recPos) || 0;
-      const assists = Number(s.assist) || 0;
-      const score = Number((points * 1.5 + recPP * 0.4 + recPos * 0.2 + assists * 0.35 - errors * 1.0).toFixed(1));
-      return { score, points, errors, recPP, assists };
+      const setPerfect = Number(s.setPerfect) || 0;
+      const setPos = Number(s.setPos) || 0;
+      const score = Number((points * 1.5 + recPP * 0.4 + recPos * 0.2 + setPerfect * 0.35 + setPos * 0.2 - errors * 1.0).toFixed(1));
+      return { score, points, errors, recPP, setPerfect, setPos };
     }
 
     function hasActiveLiveStats(lm) {
@@ -6546,6 +6713,10 @@
             (Number(s.recTotal) || 0) > 0 ||
             (Number(s.assist) || 0) > 0 ||
             (Number(s.setPerfect) || 0) > 0 ||
+            (Number(s.setPos) || 0) > 0 ||
+            (Number(s.setNeg) || 0) > 0 ||
+            (Number(s.atkTotal) || 0) > 0 ||
+            (Number(s.freeBall) || 0) > 0 ||
             (Number(s.srvPos) || 0) > 0 ||
             (Number(s.blkTouch) || 0) > 0
           );
@@ -6627,7 +6798,7 @@
               <div class="rounded-2xl bg-slate-900/90 border border-amber-400/35 p-4 text-xs text-slate-300 space-y-1">
                 <div class="font-extrabold text-amber-300">Criterio de cálculo del Índice MVP</div>
                 <div>• Punto directo (Ace, Ataque ganador, Bloqueo punto): <strong>+1.5 pts</strong></div>
-                <div>• Recepción PP: <strong>+0.4 pts</strong> • Recepción P+: <strong>+0.2 pts</strong> • Asistencia de armado: <strong>+0.35 pts</strong></div>
+                <div>• Recepción PP: <strong>+0.4 pts</strong> • Recepción P+: <strong>+0.2 pts</strong> • AP (Armado perfecto): <strong>+0.35 pts</strong> • A+ (Armado positivo): <strong>+0.20 pts</strong></div>
                 <div>• Error registrado (saque, recepción, ataque o armado): <strong>-1.0 pt</strong></div>
               </div>
             `
@@ -6642,7 +6813,7 @@
                   <div class="text-[11px] font-black uppercase tracking-wider text-amber-300">🏅 Líder / MVP Actual</div>
                   <div class="text-xl font-black text-white mt-0.5">#${esc(mvpLeader.player.number || '-')} ${esc(mvpLeader.player.name)}</div>
                   <div class="text-xs text-slate-300 mt-0.5">
-                    Índice MVP: <strong class="text-amber-300">${esc(mvpLeader.mvp.score)}</strong> • Puntos: <strong>${esc(mvpLeader.met.totalPoints)}</strong> • Rec PP: <strong>${esc(mvpLeader.st.recPP || 0)}</strong> • Asist.: <strong>${esc(mvpLeader.st.assist || 0)}</strong> • Errores: <strong>${esc(mvpLeader.met.totalErrors)}</strong>
+                    Índice MVP: <strong class="text-amber-300">${esc(mvpLeader.mvp.score)}</strong> • Puntos: <strong>${esc(mvpLeader.met.totalPoints)}</strong> • Rec PP: <strong>${esc(mvpLeader.st.recPP || 0)}</strong> • AP: <strong>${esc(mvpLeader.st.setPerfect || 0)}</strong> • A+: <strong>${esc(mvpLeader.st.setPos || 0)}</strong> • Errores: <strong>${esc(mvpLeader.met.totalErrors)}</strong>
                   </div>
                 </div>
               </div>
@@ -6658,10 +6829,18 @@
                   <th class="py-2.5 px-3">Puesto</th>
                   <th class="py-2.5 px-3">Pts</th>
                   <th class="py-2.5 px-3">Ace</th>
-                  <th class="py-2.5 px-3">Atq</th>
+                  <th class="py-2.5 px-3" title="Saque positivo">Saq +</th>
+                  <th class="py-2.5 px-3" title="Ataque punto">Atq</th>
+                  <th class="py-2.5 px-3" title="Ataque continuo">Atq cont</th>
+                  <th class="py-2.5 px-3">Free</th>
                   <th class="py-2.5 px-3">Bloq</th>
+                  <th class="py-2.5 px-3" title="Toque / Defensa">Def</th>
                   <th class="py-2.5 px-3">Rec PP</th>
-                  <th class="py-2.5 px-3">Asist</th>
+                  <th class="py-2.5 px-3">Rec P+</th>
+                  <th class="py-2.5 px-3">Rec P-</th>
+                  <th class="py-2.5 px-3" title="Armado perfecto">AP</th>
+                  <th class="py-2.5 px-3" title="Armado positivo">A+</th>
+                  <th class="py-2.5 px-3" title="Armado negativo">A-</th>
                   <th class="py-2.5 px-3">Err</th>
                   <th class="py-2.5 px-3">MVP</th>
                 </tr>
@@ -6677,17 +6856,25 @@
                             <td class="py-2.5 px-3 text-slate-400">${esc(r.player.position || '')}</td>
                             <td class="py-2.5 px-3 font-black text-emerald-400">${esc(r.met.totalPoints)}</td>
                             <td class="py-2.5 px-3 text-slate-200">${esc(r.st.ace || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.st.srvPos || 0)}</td>
                             <td class="py-2.5 px-3 text-slate-200">${esc(r.st.atkKill || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.st.atkCont || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.st.freeBall || 0)}</td>
                             <td class="py-2.5 px-3 text-slate-200">${esc(r.st.blkPoint || 0)}</td>
+                            <td class="py-2.5 px-3 text-slate-200">${esc(r.st.blkTouch || 0)}</td>
                             <td class="py-2.5 px-3 text-sky-300">${esc(r.st.recPP || 0)}</td>
-                            <td class="py-2.5 px-3 text-violet-300">${esc(r.st.assist || 0)}</td>
+                            <td class="py-2.5 px-3 text-sky-300">${esc(r.st.recPos || 0)}</td>
+                            <td class="py-2.5 px-3 text-sky-300">${esc(r.st.recNeg || 0)}</td>
+                            <td class="py-2.5 px-3 text-violet-300">${esc(r.st.setPerfect || 0)}</td>
+                            <td class="py-2.5 px-3 text-violet-300">${esc(r.st.setPos || 0)}</td>
+                            <td class="py-2.5 px-3 text-violet-300">${esc(r.st.setNeg || 0)}</td>
                             <td class="py-2.5 px-3 text-rose-300">${esc(r.met.totalErrors)}</td>
                             <td class="py-2.5 px-3 font-black text-amber-300">${esc(r.mvp.score)}</td>
                           </tr>
                         `
                         )
                         .join('')
-                    : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Sin estadísticas registradas todavía.</td></tr>`
+                    : `<tr><td colspan="18" class="py-6 text-center text-slate-400">Sin estadísticas registradas todavía.</td></tr>`
                 }
               </tbody>
             </table>
@@ -6813,7 +7000,13 @@
           (Number(a.st.srvErr) || 0) - (Number(b.st.srvErr) || 0)
       );
       const bySetter = [...baseEntries].sort(
-        (a, b) => (Number(b.st.assist) || 0) - (Number(a.st.assist) || 0) || (Number(b.st.setPerfect) || 0) - (Number(a.st.setPerfect) || 0)
+        (a, b) => (Number(b.st.setPerfect) || 0) - (Number(a.st.setPerfect) || 0) || (Number(b.st.setPos) || 0) - (Number(a.st.setPos) || 0)
+      );
+      const byAttacker = [...baseEntries].sort(
+        (a, b) => (Number(b.st.atkKill) || 0) - (Number(a.st.atkKill) || 0) || (Number(a.st.atkErr) || 0) - (Number(b.st.atkErr) || 0)
+      );
+      const byDefender = [...baseEntries].sort(
+        (a, b) => (Number(b.st.blkTouch) || 0) - (Number(a.st.blkTouch) || 0) || (Number(a.st.defErr) || 0) - (Number(b.st.defErr) || 0)
       );
       const byReceiver = [...baseEntries].sort(
         (a, b) => (Number(b.st.recPP) || 0) - (Number(a.st.recPP) || 0) || b.recTotal - a.recTotal
@@ -6897,13 +7090,13 @@
             })}
 
             ${renderRankingCategoryCard({
-              title: '🎯 Máximo Asistidor',
-              badgeText: 'Asistencias de Armado',
+              title: '🎯 Mejor Armador',
+              badgeText: 'Armados Perfectos (AP)',
               accentClass: 'text-violet-300',
               entries: bySetter,
-              valueLabel: 'Asist',
-              getPrimaryValue: (x) => Number(x.st.assist) || 0,
-              getSecondaryText: (x) => `Armados limpios: ${x.st.setPerfect || 0}`
+              valueLabel: 'AP',
+              getPrimaryValue: (x) => Number(x.st.setPerfect) || 0,
+              getSecondaryText: (x) => `A+: ${x.st.setPos || 0} • A-: ${x.st.setNeg || 0} • Err. armado: ${x.st.setErr || 0}`
             })}
 
             ${renderRankingCategoryCard({
@@ -6913,7 +7106,27 @@
               entries: byReceiver,
               valueLabel: 'Rec PP',
               getPrimaryValue: (x) => Number(x.st.recPP) || 0,
-              getSecondaryText: (x) => `P+: ${x.st.recPos || 0} • Total rec.: ${x.recTotal}`
+              getSecondaryText: (x) => `P+: ${x.st.recPos || 0} • P-: ${x.st.recNeg || 0} • Err: ${x.st.recErr || 0} • Total rec.: ${x.recTotal}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '⚔️ Máximo Atacante',
+              badgeText: 'Ataques Punto',
+              accentClass: 'text-rose-300',
+              entries: byAttacker,
+              valueLabel: 'Atq',
+              getPrimaryValue: (x) => Number(x.st.atkKill) || 0,
+              getSecondaryText: (x) => `Intentos: ${x.st.atkTotal || 0} • Continuos: ${x.st.atkCont || 0} • Free ball: ${x.st.freeBall || 0} • Err: ${x.st.atkErr || 0}`
+            })}
+
+            ${renderRankingCategoryCard({
+              title: '🧤 Mejor Defensor',
+              badgeText: 'Toques / Defensas',
+              accentClass: 'text-cyan-300',
+              entries: byDefender,
+              valueLabel: 'Def',
+              getPrimaryValue: (x) => Number(x.st.blkTouch) || 0,
+              getSecondaryText: (x) => `${x.player.position || 'Jugador'} • Err. defensa: ${x.st.defErr || 0}`
             })}
 
             ${renderRankingCategoryCard({
