@@ -503,6 +503,13 @@
     let plantelesFilterLine = 'ALL';
     let plantelesFilterSeason = 'ALL';
     let seasonPassTargetYearState = null;
+let seasonPassSourceTeamId = ''; // Plantel de origen elegido en Pase de Temporada (sin plantel por defecto)
+let seasonPassDecisions = {}; // Decisión elegida por jugador (id → 'Categoría::Tira' | 'LEAVE_CLUB')
+let seasonPassCustomName = '';
+let seasonPassReviewOpen = false; // Pantalla de revisión previa a ejecutar el pase
+let seasonPassUndoConfirm = false; // Confirmación en pantalla para deshacer el último pase
+let seasonPassFilter = 'ALL'; // Filtro de la lista: ALL | ALERTS | MODIFIED | LEAVE
+let seasonPassSelected = {}; // Jugadores seleccionados para acciones múltiples (id → true)
     let dbFilterPosition = 'ALL';
     let dbFilterTeam = 'ALL';
     let dbFilterSeason = 'ALL';
@@ -3570,21 +3577,37 @@
       };
     }
 
-    function applyBulkSeasonPassSelection(mode = 'SAME_LINE') {
-      const sourceTeamId = safeGetEl('pass-source-team')?.value || appState.activeTeamId || '';
-      const targetYear = Number(safeGetEl('pass-target-year')?.value || seasonPassTargetYearState) || 2027;
-      const sourceTeam = getTeamById(sourceTeamId);
-      if (!sourceTeam) return;
+    // Plantel de origen y temporada destino vigentes en Pase de Temporada.
+    function getSeasonPassContext() {
+      const sourceTeam = getVisibleTeams().find((t) => t.id === seasonPassSourceTeamId) || null;
+      if (!sourceTeam) return null;
+      const baseYear = Number(sourceTeam.season) || 2026;
+      let targetYear = Number(seasonPassTargetYearState);
+      if (!targetYear || targetYear <= baseYear) targetYear = baseYear + 1;
+      return { sourceTeam, targetYear };
+    }
 
-      const sourcePlayers = getTeamPlayers(sourceTeam.id);
+    // Decisión vigente de un jugador: la elegida (si sigue siendo válida) o la sugerida por edad.
+    function getSeasonPassDecision(player, sourceTeam, targetYear) {
+      const sug = suggestCategoryForPlayer(player, sourceTeam, targetYear);
+      const optionValues = sug.immediateCategories.flatMap((cat) => sug.clubLines.map((ln) => `${cat}::${ln}`));
+      const defaultValue = `${sug.suggestedCat}::${sug.originLine}`;
+      const stored = seasonPassDecisions[player.id];
+      const valid = stored && (stored === 'LEAVE_CLUB' || optionValues.includes(stored));
+      const decision = valid ? stored : defaultValue;
+      return { decision, defaultValue, sug, optionValues, isManual: decision !== defaultValue };
+    }
+
+    function applyBulkSeasonPassSelection(mode = 'SAME_LINE') {
+      const ctx = getSeasonPassContext();
+      if (!ctx) return;
+      const { sourceTeam, targetYear } = ctx;
       let updatedCount = 0;
 
-      sourcePlayers.forEach((player) => {
-        const sel = safeGetEl(`pass-decision-${player.id}`);
-        if (!sel) return;
+      getTeamPlayers(sourceTeam.id).forEach((player) => {
         const sug = suggestCategoryForPlayer(player, sourceTeam, targetYear);
         if (mode === 'LEAVE_ALL') {
-          sel.value = 'LEAVE_CLUB';
+          seasonPassDecisions[player.id] = 'LEAVE_CLUB';
           updatedCount++;
           return;
         }
@@ -3593,9 +3616,9 @@
             ? sug.originLine
             : String(mode || sug.originLine).toUpperCase();
         const targetVal = `${sug.suggestedCat}::${desiredLine}`;
-        const hasOption = Array.from(sel.options).some((opt) => opt.value === targetVal);
-        if (hasOption) {
-          sel.value = targetVal;
+        const optionValues = sug.immediateCategories.flatMap((cat) => sug.clubLines.map((ln) => `${cat}::${ln}`));
+        if (optionValues.includes(targetVal)) {
+          seasonPassDecisions[player.id] = targetVal;
           updatedCount++;
         }
       });
@@ -3606,13 +3629,638 @@
           : `Asignación rápida aplicada (${updatedCount} jugador(es)) respetando su categoría FMV en ${targetYear}.`,
         'info'
       );
+      renderApp();
+    }
+
+    // Elegir el plantel de origen (reinicia lo que dependía del plantel anterior).
+    function selectSeasonPassSourceTeam(teamId) {
+      seasonPassSourceTeamId = teamId || '';
+      seasonPassDecisions = {};
+      seasonPassSelected = {};
+      seasonPassFilter = 'ALL';
+      seasonPassReviewOpen = false;
+      renderApp();
+    }
+
+    function setSeasonPassFilter(filterKey) {
+      seasonPassFilter = ['ALL', 'ALERTS', 'MODIFIED', 'LEAVE'].includes(filterKey) ? filterKey : 'ALL';
+      renderApp();
+    }
+
+    function toggleSeasonPassSelected(playerId) {
+      if (seasonPassSelected[playerId]) delete seasonPassSelected[playerId];
+      else seasonPassSelected[playerId] = true;
+      renderApp();
+    }
+
+    function selectVisibleSeasonPass(flag) {
+      const ctx = getSeasonPassContext();
+      if (!ctx) return;
+      if (!flag) {
+        seasonPassSelected = {};
+      } else {
+        getSeasonPassVisibleRows(getSeasonPassPlan(ctx.sourceTeam, ctx.targetYear)).forEach((r) => {
+          seasonPassSelected[r.player.id] = true;
+        });
+      }
+      renderApp();
+    }
+
+    // Acción sobre los jugadores seleccionados: LEAVE (baja) | RESET (volver a lo sugerido) | LINE (pasar a una tira).
+    function applySeasonPassToSelected(mode) {
+      const ctx = getSeasonPassContext();
+      if (!ctx) return;
+      const { sourceTeam, targetYear } = ctx;
+      const chosenLine = String(safeGetEl('pass-bulk-line')?.value || '').toUpperCase();
+      let updatedCount = 0;
+      getTeamPlayers(sourceTeam.id).forEach((player) => {
+        if (!seasonPassSelected[player.id]) return;
+        const d = getSeasonPassDecision(player, sourceTeam, targetYear);
+        if (mode === 'LEAVE') {
+          seasonPassDecisions[player.id] = 'LEAVE_CLUB';
+          updatedCount++;
+        } else if (mode === 'RESET') {
+          delete seasonPassDecisions[player.id];
+          updatedCount++;
+        } else if (mode === 'LINE' && chosenLine) {
+          const targetVal = `${d.sug.suggestedCat}::${chosenLine}`;
+          if (d.optionValues.includes(targetVal)) {
+            seasonPassDecisions[player.id] = targetVal;
+            updatedCount++;
+          }
+        }
+      });
+      if (!updatedCount) {
+        setBanner('Seleccioná al menos un jugador para aplicar la acción.', 'warning');
+        return;
+      }
+      seasonPassSelected = {};
+      setBanner(`Acción aplicada a ${updatedCount} jugador(es).`, 'info');
+      renderApp();
+    }
+
+    // Estado del pase de un plantel hacia la temporada destino.
+    function getSeasonPassTeamStatus(team, targetYear) {
+      const players = getTeamPlayers(team.id);
+      const log = (appState.seasonPassLog || {})[`${team.id}::${targetYear}`] || null;
+      const passed = players.filter((p) =>
+        (p.teamIds || []).some((tid) => Number(getTeamById(tid)?.season) === Number(targetYear))
+      ).length;
+      let status = 'PENDING';
+      if (!players.length) status = 'EMPTY';
+      else if (log) status = 'DONE';
+      else if (passed > 0) status = 'PARTIAL';
+      return { status, total: players.length, passed, log };
+    }
+
+    // Plan del pase según las decisiones actuales (para la lista y la pantalla de revisión).
+    function getSeasonPassPlan(sourceTeam, targetYear) {
+      const destName = (seasonPassCustomName || '').trim() || sourceTeam.name;
+      const rows = getTeamPlayers(sourceTeam.id).map((player) => {
+        const d = getSeasonPassDecision(player, sourceTeam, targetYear);
+        const sug = d.sug;
+        const noBirthDate = sug.ageInTargetSeason === null;
+        const ageText = noBirthDate ? 'Sin fecha de nacimiento' : `${sug.ageInTargetSeason} años en ${targetYear}`;
+        const base = {
+          player,
+          decision: d.decision,
+          defaultValue: d.defaultValue,
+          isManual: d.isManual,
+          optionValues: d.optionValues,
+          sug,
+          ageText,
+          noBirthDate,
+          originLine: sug.originLine
+        };
+        if (d.decision === 'LEAVE_CLUB') {
+          return { ...base, leaves: true };
+        }
+        const [cat, rawLine] = d.decision.split('::');
+        const line = String(rawLine || '').toUpperCase();
+        const existing =
+          (appState.teams || []).find(
+            (t) =>
+              Number(t.season) === Number(targetYear) &&
+              normalizeFmvCategoryName(t.category) === cat &&
+              String(t.line || 'ÚNICA').toUpperCase() === line
+          ) || null;
+        const alreadyInDest = Boolean(existing && (player.teamIds || []).includes(existing.id));
+        const branch = /^Sub-/i.test(cat) ? 'INFERIORES' : 'MAYORES';
+        const tirasInDest = Array.from(getPlayerTirasBySeason(player.id, false)[`${targetYear}::${branch}`] || []);
+        const otherTiras = line && line !== 'ÚNICA' ? tirasInDest.filter((t) => t !== line) : [];
+        return {
+          ...base,
+          leaves: false,
+          cat,
+          line,
+          lineChanged: line !== sug.originLine,
+          existing,
+          alreadyInDest,
+          otherTiras
+        };
+      });
+      const destMap = new Map();
+      rows
+        .filter((r) => !r.leaves)
+        .forEach((r) => {
+          const key = `${r.cat}::${r.line}`;
+          const cur = destMap.get(key) || { cat: r.cat, line: r.line, count: 0, existing: r.existing };
+          cur.count += 1;
+          destMap.set(key, cur);
+        });
+      return { rows, destinations: Array.from(destMap.values()), destName };
+    }
+
+    function seasonPassRowHasAlert(r) {
+      return Boolean(r.noBirthDate || (!r.leaves && (r.alreadyInDest || (r.otherTiras || []).length)));
+    }
+
+    function getSeasonPassVisibleRows(plan) {
+      return plan.rows.filter((r) => {
+        if (seasonPassFilter === 'ALERTS') return seasonPassRowHasAlert(r);
+        if (seasonPassFilter === 'MODIFIED') return !r.leaves && r.isManual;
+        if (seasonPassFilter === 'LEAVE') return r.leaves;
+        return true;
+      });
+    }
+
+    // ---- Piezas de la pantalla de Pase de Temporada ----
+    function renderSeasonPassStepper(sourceTeam, targetYear, plan, reviewOpen) {
+      const hasTeam = Boolean(sourceTeam);
+      const steps = [
+        { n: 1, title: 'Plantel de origen', detail: hasTeam ? formatTeamLabel(sourceTeam) : 'Elegí un plantel', state: hasTeam ? 'done' : 'active' },
+        { n: 2, title: 'Temporada destino', detail: hasTeam ? String(targetYear) : '—', state: hasTeam ? 'done' : 'locked' },
+        { n: 3, title: 'Revisar jugadores', detail: hasTeam && plan ? `${plan.rows.length} jugador(es)` : '—', state: !hasTeam ? 'locked' : reviewOpen ? 'done' : 'active' },
+        { n: 4, title: 'Confirmar', detail: reviewOpen ? 'Listo para confirmar' : '—', state: reviewOpen ? 'active' : 'locked' }
+      ];
+      const circle = { done: 'bg-emerald-500 text-slate-950', active: 'bg-sky-500 text-slate-950', locked: 'bg-slate-800 text-slate-400' };
+      const box = { done: 'border-emerald-500/40', active: 'border-sky-400/60', locked: 'border-slate-800' };
+      return `
+        <ol class="grid grid-cols-2 md:grid-cols-4 gap-2" aria-label="Pasos del pase de temporada">
+          ${steps
+            .map(
+              (st) => `
+            <li ${st.state === 'active' ? 'aria-current="step"' : ''} class="flex items-center gap-2.5 rounded-xl bg-slate-950/70 border ${box[st.state]} px-3 py-2">
+              <span class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${circle[st.state]}">${st.state === 'done' ? '✓' : st.n}</span>
+              <span class="min-w-0">
+                <span class="block text-[11px] font-extrabold ${st.state === 'locked' ? 'text-slate-500' : 'text-white'}">${esc(st.title)}</span>
+                <span class="block text-[10px] text-slate-400 truncate">${esc(st.detail)}</span>
+              </span>
+            </li>`
+            )
+            .join('')}
+        </ol>
+      `;
+    }
+
+    function renderSeasonPassProgress(allTeams, sourceTeam, targetYearIn) {
+      const seasons = allTeams.map((t) => Number(t.season)).filter(Boolean);
+      let baseSeason = Number(sourceTeam?.season) || 0;
+      // Sin plantel elegido: se respeta la temporada destino ya indicada; si no, la del último pase o la más reciente.
+      if (!baseSeason && Number(seasonPassTargetYearState) > 0) baseSeason = Number(seasonPassTargetYearState) - 1;
+      if (!baseSeason) {
+        const logs = Object.entries(appState.seasonPassLog || {}).sort((a, b) =>
+          String(b[1]?.at || '').localeCompare(String(a[1]?.at || ''))
+        );
+        const lastLoggedTeam = logs.length ? getTeamById(logs[0][0].split('::')[0]) : null;
+        baseSeason = Number(lastLoggedTeam?.season) || (seasons.length ? Math.max(...seasons) : 0);
+      }
+      if (!baseSeason) return '';
+      let target = Number(targetYearIn) || Number(seasonPassTargetYearState) || 0;
+      if (!target || target <= baseSeason) target = baseSeason + 1;
+
+      const teams = allTeams
+        .filter((t) => Number(t.season) === baseSeason)
+        .sort(
+          (a, b) =>
+            CATEGORIES.indexOf(normalizeFmvCategoryName(a.category)) - CATEGORIES.indexOf(normalizeFmvCategoryName(b.category)) ||
+            String(a.line || '').localeCompare(String(b.line || ''))
+        );
+      if (!teams.length) return '';
+
+      const items = teams.map((t) => ({ team: t, st: getSeasonPassTeamStatus(t, target) }));
+      const doneCount = items.filter((i) => i.st.status === 'DONE').length;
+      const chip = {
+        DONE: ['✓ Ejecutado', 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'],
+        PARTIAL: ['◐ Parcial', 'bg-amber-500/20 text-amber-200 border border-amber-400/40'],
+        PENDING: ['○ Pendiente', 'bg-slate-800 text-slate-300 border border-slate-700'],
+        EMPTY: ['— Sin jugadores', 'bg-slate-900 text-slate-500 border border-slate-800']
+      };
+      return `
+        <div class="rounded-2xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Avance del pase a la temporada ${esc(target)}</div>
+            <div class="text-[11px] font-bold text-slate-300">${doneCount} de ${teams.length} plantel(es) ejecutado(s)</div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${items
+              .map(({ team, st }) => {
+                const isSel = sourceTeam && sourceTeam.id === team.id;
+                const detail =
+                  st.status === 'DONE'
+                    ? `${st.log.promoted || 0} pasaron • ${st.log.left || 0} baja(s)`
+                    : st.status === 'PARTIAL'
+                    ? `${st.passed} de ${st.total} ya están en ${target}`
+                    : st.status === 'EMPTY'
+                    ? 'Plantel sin jugadores'
+                    : `${st.total} jugador(es) por revisar`;
+                return `
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-900 border ${isSel ? 'border-sky-400/60' : 'border-slate-800'} px-3 py-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate">${esc(formatTeamLabel(team))}</div>
+                  <div class="text-[11px] text-slate-400">${esc(detail)}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="rounded-full px-2 py-0.5 text-[10px] font-black ${chip[st.status][1]}">${chip[st.status][0]}</span>
+                  ${
+                    isSel
+                      ? `<span class="text-[11px] font-bold text-sky-300">Seleccionado</span>`
+                      : st.status === 'EMPTY'
+                      ? ''
+                      : `<button type="button" onclick="selectSeasonPassSourceTeam('${esc(team.id)}')"
+                          class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">Elegir</button>`
+                  }
+                </div>
+              </div>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSeasonPassList(sourceTeam, targetYear, plan) {
+      const rows = plan.rows;
+      const visible = getSeasonPassVisibleRows(plan);
+      const counts = {
+        ALL: rows.length,
+        ALERTS: rows.filter(seasonPassRowHasAlert).length,
+        MODIFIED: rows.filter((r) => !r.leaves && r.isManual).length,
+        LEAVE: rows.filter((r) => r.leaves).length
+      };
+      const selectedCount = rows.filter((r) => seasonPassSelected[r.player.id]).length;
+      const clubLines = rows.length ? rows[0].sug.clubLines : [];
+      const filterBtn = (key, label) => `
+        <button type="button" onclick="setSeasonPassFilter('${key}')" aria-pressed="${seasonPassFilter === key}"
+          class="rounded-full px-3 py-1 text-[11px] font-bold border ${
+            seasonPassFilter === key
+              ? 'bg-sky-500 text-slate-950 border-sky-300'
+              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+          }">${esc(label)} (${counts[key]})</button>`;
+
+      const groupsMap = new Map();
+      visible.forEach((r) => {
+        const key = r.leaves ? 'BAJA' : `${r.cat}::${r.line}`;
+        const cur = groupsMap.get(key) || { key, cat: r.cat, line: r.line, existing: r.existing || null, rows: [] };
+        cur.rows.push(r);
+        groupsMap.set(key, cur);
+      });
+      const groups = Array.from(groupsMap.values()).sort((a, b) => {
+        if (a.key === 'BAJA') return 1;
+        if (b.key === 'BAJA') return -1;
+        return (
+          CATEGORIES.indexOf(a.cat) - CATEGORIES.indexOf(b.cat) || String(a.line).localeCompare(String(b.line))
+        );
+      });
+
+      const chipHtml = (txt, cls) => `<span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${cls}">${esc(txt)}</span>`;
+      const rowHtml = (r) => {
+        const p = r.player;
+        const num = getPlayerNumberForTeam(p, sourceTeam.id);
+        const chips = [];
+        if (r.leaves) chips.push(chipHtml('✕ Baja', 'bg-rose-500/20 text-rose-200 border border-rose-400/40'));
+        else if (r.isManual) chips.push(chipHtml('✎ Modificado', 'bg-amber-500/20 text-amber-200 border border-amber-400/40'));
+        else chips.push(chipHtml('✓ Sugerido', 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'));
+        if (r.noBirthDate) chips.push(chipHtml('⚠ Sin fecha de nacimiento', 'bg-amber-950/40 text-amber-200 border border-amber-400/40'));
+        if (!r.leaves && r.alreadyInDest) chips.push(chipHtml(`⚠ Ya está en el plantel de ${targetYear}`, 'bg-amber-950/40 text-amber-200 border border-amber-400/40'));
+        if (!r.leaves && r.otherTiras.length) chips.push(chipHtml(`⛔ Ya figura en Tira ${r.otherTiras.join(', ')} en ${targetYear}`, 'bg-rose-950/40 text-rose-200 border border-rose-400/40'));
+        if (!r.leaves && r.lineChanged) chips.push(chipHtml('↔ Cambia de tira', 'bg-sky-950/40 text-sky-200 border border-sky-400/40'));
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 border ${seasonPassSelected[p.id] ? 'border-sky-400/60' : 'border-slate-800'} px-4 py-3 text-xs">
+            <div class="flex items-start gap-3 min-w-0">
+              <input type="checkbox" ${seasonPassSelected[p.id] ? 'checked' : ''} onchange="toggleSeasonPassSelected('${esc(p.id)}')"
+                aria-label="Seleccionar a ${esc(p.name)}" class="mt-1 rounded border-slate-600" />
+              <div class="min-w-0">
+                <div class="font-extrabold text-white">#${esc(num || '-')} ${esc(p.name)}</div>
+                <div class="text-[11px] text-slate-400">
+                  ${esc(r.ageText)} • Sugerida por edad: <strong class="text-emerald-300">${esc(r.sug.suggestedCat)}</strong> (Tira ${esc(r.sug.originLine)})
+                </div>
+                <div class="flex flex-wrap gap-1 mt-1.5">${chips.join('')}</div>
+                ${
+                  !r.leaves && r.lineChanged
+                    ? `<div class="text-[11px] text-sky-300 mt-1.5">Cambia de Tira ${esc(r.originLine)} a Tira ${esc(r.line)}: es válido porque es el cambio de temporada.</div>`
+                    : ''
+                }
+              </div>
+            </div>
+            <select id="pass-decision-${esc(p.id)}" aria-label="Decisión para ${esc(p.name)}"
+              onchange="seasonPassDecisions['${esc(p.id)}']=this.value; renderApp();"
+              class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">
+              ${r.sug.immediateCategories
+                .map((cat) =>
+                  r.sug.clubLines
+                    .map(
+                      (ln) =>
+                        `<option value="${cat}::${ln}" ${`${cat}::${ln}` === r.decision ? 'selected' : ''}>Pasar a ${cat} • Tira ${ln} (${targetYear})</option>`
+                    )
+                    .join('')
+                )
+                .join('')}
+              <option value="LEAVE_CLUB" ${r.decision === 'LEAVE_CLUB' ? 'selected' : ''}>Baja del club (no pasa a ${targetYear})</option>
+            </select>
+          </div>`;
+      };
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950/80 border border-slate-800 px-4 py-3 text-xs">
+          <span class="font-bold text-slate-300">Acciones rápidas para ${rows.length} jugador(es) de este plantel:</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="applyBulkSeasonPassSelection('SAME_LINE')"
+              class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-[11px]">
+              Mantener tira en categoría asignada
+            </button>
+            <button type="button" onclick="applyBulkSeasonPassSelection('LEAVE_ALL')"
+              class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1.5 text-[11px]">
+              Marcar todos como Baja
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar jugadores">
+            ${filterBtn('ALL', 'Todos')}
+            ${filterBtn('ALERTS', 'Con avisos')}
+            ${filterBtn('MODIFIED', 'Modificados')}
+            ${filterBtn('LEAVE', 'Bajas')}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="selectVisibleSeasonPass(true)"
+              class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">Seleccionar visibles</button>
+            <button type="button" onclick="selectVisibleSeasonPass(false)"
+              class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1 text-[11px]">Limpiar selección</button>
+          </div>
+        </div>
+
+        ${
+          selectedCount
+            ? `<div class="flex flex-wrap items-center gap-2 rounded-2xl bg-sky-950/30 border border-sky-400/40 px-4 py-3 text-xs">
+                <span class="font-bold text-sky-200">${selectedCount} seleccionado(s):</span>
+                <label for="pass-bulk-line" class="text-slate-400">Pasar a</label>
+                <select id="pass-bulk-line" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+                  ${clubLines.map((ln) => `<option value="${esc(ln)}">Tira ${esc(ln)}</option>`).join('')}
+                </select>
+                <button type="button" onclick="applySeasonPassToSelected('LINE')"
+                  class="rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-100 font-bold px-2.5 py-1.5 text-[11px]">Aplicar tira</button>
+                <button type="button" onclick="applySeasonPassToSelected('RESET')"
+                  class="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1.5 text-[11px]">Volver a lo sugerido</button>
+                <button type="button" onclick="applySeasonPassToSelected('LEAVE')"
+                  class="rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1.5 text-[11px]">Marcar baja</button>
+              </div>`
+            : ''
+        }
+
+        <div class="space-y-4">
+          ${
+            !rows.length
+              ? `<div class="text-xs text-slate-400 py-4 text-center">Seleccioná un plantel con jugadores para realizar el pase.</div>`
+              : !visible.length
+              ? `<div class="text-xs text-slate-400 py-4 text-center">Ningún jugador coincide con este filtro.</div>`
+              : groups
+                  .map(
+                    (g) => `
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] font-black uppercase tracking-wider ${g.key === 'BAJA' ? 'text-rose-300' : 'text-emerald-300'}">
+                  ${g.key === 'BAJA' ? '✕ Bajas del club' : `${esc(g.cat)}${g.line && g.line !== 'ÚNICA' ? ` • Tira ${esc(g.line)}` : ''} en ${esc(targetYear)}`} (${g.rows.length})
+                </div>
+                ${
+                  g.key === 'BAJA'
+                    ? ''
+                    : `<span class="rounded-full px-2 py-0.5 text-[10px] font-black ${g.existing ? 'bg-slate-700 text-slate-200' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'}">${g.existing ? 'Plantel existente' : 'Se creará'}</span>`
+                }
+              </div>
+              ${g.rows.map(rowHtml).join('')}
+            </div>`
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function renderSeasonPassStickyBar(plan, targetYear) {
+      const passing = plan.rows.filter((r) => !r.leaves).length;
+      const leaving = plan.rows.filter((r) => r.leaves).length;
+      const modified = plan.rows.filter((r) => !r.leaves && r.isManual).length;
+      const alerts = plan.rows.filter(seasonPassRowHasAlert).length;
+      return `
+        <div class="sticky bottom-0 z-10 -mx-6 -mb-6 px-6 py-3 bg-slate-950/95 border-t border-slate-800 rounded-b-3xl flex flex-wrap items-center justify-between gap-3 text-xs" role="region" aria-label="Resumen del pase">
+          <div class="text-slate-300">
+            <strong class="text-emerald-300">${passing}</strong> pasan •
+            <strong class="text-rose-300">${leaving}</strong> bajas •
+            <strong class="text-amber-200">${modified}</strong> modificados •
+            <strong class="${alerts ? 'text-amber-200' : 'text-slate-400'}">${alerts}</strong> con avisos
+          </div>
+          <button type="button" onclick="openSeasonPassReview()"
+            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg">
+            Revisar y ejecutar Pase de Temporada ${esc(targetYear)}
+          </button>
+        </div>
+      `;
+    }
+
+    // Pantalla de revisión previa a ejecutar el pase.
+    function renderSeasonPassReview(sourceTeam, targetYear, plan) {
+      const tag = (r) => `#${getPlayerNumberForTeam(r.player, sourceTeam.id) || '-'} ${r.player.name}`;
+      const passing = plan.rows.filter((r) => !r.leaves);
+      const leaving = plan.rows.filter((r) => r.leaves);
+      const lineChanges = passing.filter((r) => r.lineChanged);
+      const noBirth = plan.rows.filter((r) => r.noBirthDate);
+      const alreadyThere = passing.filter((r) => r.alreadyInDest);
+      const otherTira = passing.filter((r) => r.otherTiras.length);
+      const warnBlock = (title, items, cls) =>
+        items.length
+          ? `<div class="rounded-xl ${cls} px-3.5 py-2.5 text-[11px] space-y-1">
+               <div class="font-extrabold">${esc(title)} (${items.length})</div>
+               <div>${items.map((t) => esc(t)).join(' • ')}</div>
+             </div>`
+          : '';
+      const statCard = (label, value, cls) => `
+        <div class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">${esc(label)}</div>
+          <div class="text-xl font-black ${cls}">${esc(value)}</div>
+        </div>`;
+
+      return `
+        <div class="rounded-2xl bg-slate-950/90 border border-emerald-400/40 p-5 space-y-4">
+          <div>
+            <div class="text-[11px] font-black uppercase tracking-wider text-emerald-300">Revisión del pase</div>
+            <div class="text-sm font-extrabold text-white">${esc(formatTeamLabel(sourceTeam))} → Temporada ${esc(targetYear)}</div>
+            <div class="text-[11px] text-slate-400">Revisá el resumen antes de confirmar. Podés volver a editar o deshacer el pase después.</div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${statCard('Jugadores', plan.rows.length, 'text-white')}
+            ${statCard('Pasan', passing.length, 'text-emerald-300')}
+            ${statCard('Cambian de tira', lineChanges.length, 'text-sky-300')}
+            ${statCard('Bajas', leaving.length, 'text-rose-300')}
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Planteles de destino</div>
+            ${
+              plan.destinations.length
+                ? plan.destinations
+                    .map((d) => {
+                      const label = formatTeamLabel(
+                        d.existing || { name: plan.destName, category: d.cat, line: d.line, season: targetYear }
+                      );
+                      return `<div class="flex items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2 text-xs">
+                        <span class="font-bold text-white">${esc(label)}</span>
+                        <span class="flex items-center gap-2">
+                          <span class="text-slate-300">${d.count} jugador(es)</span>
+                          <span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${d.existing ? 'bg-slate-700 text-slate-200' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'}">${d.existing ? 'Ya existe' : 'Se creará'}</span>
+                        </span>
+                      </div>`;
+                    })
+                    .join('')
+                : `<div class="text-xs text-slate-400">Ningún jugador pasa a la nueva temporada.</div>`
+            }
+          </div>
+
+          ${warnBlock(
+            'Sin fecha de nacimiento: la categoría se estimó a partir de la anterior',
+            noBirth.map(tag),
+            'bg-amber-950/30 border border-amber-400/40 text-amber-200'
+          )}
+          ${warnBlock(
+            `Ya figuran en el plantel de destino de ${targetYear}`,
+            alreadyThere.map(tag),
+            'bg-amber-950/30 border border-amber-400/40 text-amber-200'
+          )}
+          ${warnBlock(
+            `Ya figuran en otra tira en ${targetYear} (un jugador no puede jugar en dos tiras la misma temporada)`,
+            otherTira.map((r) => `${tag(r)} (Tira ${r.otherTiras.join(', ')})`),
+            'bg-rose-950/30 border border-rose-400/40 text-rose-200'
+          )}
+          ${warnBlock(
+            'Cambian de tira (permitido: es el cambio de temporada)',
+            lineChanges.map((r) => `${tag(r)}: Tira ${r.originLine} → Tira ${r.line}`),
+            'bg-sky-950/30 border border-sky-400/40 text-sky-200'
+          )}
+          ${warnBlock('Bajas del club', leaving.map(tag), 'bg-slate-900 border border-slate-700 text-slate-300')}
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="seasonPassReviewOpen=false; renderApp();"
+              class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-2.5 text-xs">
+              Volver a editar
+            </button>
+            <button type="button" onclick="executeSeasonPass(event)" ${plan.rows.length ? '' : 'disabled'}
+              class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg ${plan.rows.length ? '' : 'opacity-40 cursor-not-allowed'}">
+              Confirmar y ejecutar pase ${esc(targetYear)}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLastSeasonPassCard(rec) {
+      if (!rec) return '';
+      const when = rec.at ? new Date(rec.at).toLocaleString('es-AR') : '';
+      const canUndo = canManageTeam(rec.sourceTeamId) || currentSession?.role === 'admin';
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950/80 border border-slate-800 px-4 py-3 text-xs">
+          <div>
+            <div class="font-bold text-slate-300">Último pase ejecutado</div>
+            <div class="text-slate-400">
+              ${esc(rec.sourceLabel || '')} → ${esc(rec.targetYear)} • ${esc(when)} • ${esc(rec.promotedCount || 0)} pasaron, ${esc(rec.leftClubCount || 0)} baja(s)
+            </div>
+          </div>
+          ${
+            !canUndo
+              ? ''
+              : seasonPassUndoConfirm
+              ? `<div class="flex flex-wrap items-center gap-2">
+                   <span class="text-amber-200 font-bold">¿Deshacer este pase?</span>
+                   <button type="button" onclick="undoLastSeasonPass()"
+                     class="rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold px-3 py-1.5 text-[11px]">
+                     Sí, deshacer
+                   </button>
+                   <button type="button" onclick="seasonPassUndoConfirm=false; renderApp();"
+                     class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 text-[11px]">
+                     Cancelar
+                   </button>
+                 </div>`
+              : `<button type="button" onclick="seasonPassUndoConfirm=true; renderApp();"
+                   class="rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold px-3 py-1.5 text-[11px]">
+                   ↩️ Deshacer último pase
+                 </button>`
+          }
+        </div>
+      `;
+    }
+
+    // Revierte solo lo que hizo el último pase (jugadores agregados a planteles destino y planteles creados vacíos).
+    function undoLastSeasonPass() {
+      const rec = appState.lastSeasonPass;
+      if (!rec) return;
+      if (!(canManageTeam(rec.sourceTeamId) || currentSession?.role === 'admin')) {
+        setBanner('No tenés permiso para deshacer este pase.', 'warning');
+        return;
+      }
+      (rec.players || []).forEach((snap) => {
+        const player = (appState.playersDb || []).find((p) => p.id === snap.id);
+        if (!player) return;
+        if (!snap.hadTeam) {
+          player.teamIds = (player.teamIds || []).filter((tid) => tid !== snap.destTeamId);
+        }
+        if (!snap.hadNumber && player.numbersByTeam && typeof player.numbersByTeam === 'object') {
+          const nb = { ...player.numbersByTeam };
+          delete nb[snap.destTeamId];
+          player.numbersByTeam = nb;
+        }
+        if (player.line === snap.setLine) {
+          if (snap.prevLine === undefined) delete player.line;
+          else player.line = snap.prevLine;
+        }
+      });
+      (rec.createdTeamIds || []).forEach((tid) => {
+        const inUse =
+          (appState.playersDb || []).some((p) => (p.teamIds || []).includes(tid)) ||
+          (appState.matches || []).some((m) => m.teamId === tid);
+        if (!inUse) {
+          appState.teams = (appState.teams || []).filter((t) => t.id !== tid);
+        }
+      });
+      if (rec.logKey) {
+        const log = { ...(appState.seasonPassLog || {}) };
+        if (rec.prevLogEntry) log[rec.logKey] = rec.prevLogEntry;
+        else delete log[rec.logKey];
+        appState.seasonPassLog = log;
+      }
+      logAudit('SEASON_PASS_UNDO', `Deshizo el pase de ${rec.sourceLabel || ''} a ${rec.targetYear}`);
+      appState.lastSeasonPass = null;
+      seasonPassUndoConfirm = false;
+      persistAll();
+      setBanner(`Pase de temporada ${rec.targetYear} deshecho.`, 'success');
+      renderApp();
+    }
+
+    function openSeasonPassReview() {
+      const sourceTeam = getTeamById(safeGetEl('pass-source-team')?.value || seasonPassSourceTeamId || '');
+      if (!sourceTeam) {
+        setBanner('Seleccioná un plantel de origen para revisar el Pase de Temporada.', 'warning');
+        return;
+      }
+      seasonPassReviewOpen = true;
+      renderApp();
     }
 
     function executeSeasonPass(event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
-      const sourceTeamId = safeGetEl('pass-source-team')?.value || '';
+      const sourceTeamId = safeGetEl('pass-source-team')?.value || seasonPassSourceTeamId || '';
       const targetYear = Number(safeGetEl('pass-target-year')?.value || seasonPassTargetYearState) || 2027;
-      const customName = (safeGetEl('pass-custom-name')?.value || '').trim();
+      const customName = (safeGetEl('pass-custom-name')?.value || seasonPassCustomName || '').trim();
 
       const sourceTeam = getTeamById(sourceTeamId);
       if (!sourceTeam) {
@@ -3627,6 +4275,8 @@
       const sourcePlayers = getTeamPlayers(sourceTeam.id);
       const createdOrTargetTeams = new Map();
       const defaultLine = String(sourceTeam.line || 'ÚNICA').toUpperCase();
+      const passUndoPlayers = [];
+      const passCreatedTeamIds = [];
 
       const getOrCreateDestinationTeam = (categoryName, lineName = defaultLine) => {
         const cleanCat = normalizeFmvCategoryName(categoryName);
@@ -3651,6 +4301,7 @@
             createdBy: currentSession?.username || 'sistema'
           };
           appState.teams.push(dest);
+          passCreatedTeamIds.push(dest.id);
         }
         createdOrTargetTeams.set(key, dest);
         return dest;
@@ -3660,8 +4311,7 @@
       let leftClubCount = 0;
 
       sourcePlayers.forEach((player) => {
-        const decisionEl = safeGetEl(`pass-decision-${player.id}`);
-        const decision = decisionEl ? decisionEl.value : 'SUGGESTED';
+        const decision = getSeasonPassDecision(player, sourceTeam, targetYear).decision;
 
         if (decision === 'LEAVE_CLUB') {
           leftClubCount++;
@@ -3685,6 +4335,14 @@
 
         const destTeam = getOrCreateDestinationTeam(targetCategory, targetLine);
         const keepJersey = getPlayerNumberForTeam(player, sourceTeam.id) || player.number || '';
+        passUndoPlayers.push({
+          id: player.id,
+          destTeamId: destTeam.id,
+          hadTeam: (player.teamIds || []).includes(destTeam.id),
+          hadNumber: Boolean(player.numbersByTeam && player.numbersByTeam[destTeam.id]),
+          prevLine: player.line,
+          setLine: destTeam.line || player.line || 'ÚNICA'
+        });
         player.teamIds = Array.from(new Set([...(player.teamIds || []), destTeam.id]));
         player.numbersByTeam =
           player.numbersByTeam && typeof player.numbersByTeam === 'object' ? { ...player.numbersByTeam } : {};
@@ -3696,11 +4354,37 @@
       });
 
       logAudit('SEASON_PASS', `Pase de ${formatTeamLabel(sourceTeam)} a ${targetYear}: ${promotedCount} promovidos, ${leftClubCount} bajas`);
+      const passAt = new Date().toISOString();
+      const passLogKey = `${sourceTeam.id}::${targetYear}`;
+      const prevLogEntry = (appState.seasonPassLog && appState.seasonPassLog[passLogKey]) || null;
+      appState.seasonPassLog = {
+        ...(appState.seasonPassLog || {}),
+        [passLogKey]: { at: passAt, by: currentSession?.username || 'sistema', promoted: promotedCount, left: leftClubCount }
+      };
+      appState.lastSeasonPass = {
+        id: uid('pass'),
+        at: passAt,
+        by: currentSession?.username || 'sistema',
+        sourceTeamId: sourceTeam.id,
+        sourceLabel: formatTeamLabel(sourceTeam),
+        targetYear,
+        promotedCount,
+        leftClubCount,
+        createdTeamIds: passCreatedTeamIds,
+        players: passUndoPlayers,
+        logKey: passLogKey,
+        prevLogEntry
+      };
       persistAll();
       setBanner(
         `Pase de temporada ${targetYear} completado: ${promotedCount} jugador(es) asignado(s) y ${leftClubCount} baja(s) del club (historial ${sourceTeam.season} conservado).`,
         'success'
       );
+      seasonPassDecisions = {};
+      seasonPassSelected = {};
+      seasonPassFilter = 'ALL';
+      seasonPassReviewOpen = false;
+      seasonPassUndoConfirm = false;
       renderApp();
     }
 
@@ -5953,103 +6637,65 @@
         `;
       } else if (activeEquiposSubmenu === 'pase') {
         const allTeams = getVisibleTeams();
-        const selectedSourceId = appState.activeTeamId || allTeams[0]?.id || '';
-        const sourceTeam = getTeamById(selectedSourceId) || allTeams[0] || null;
+        // Sin plantel por defecto: el usuario debe elegir el plantel de origen.
+        const sourceTeam = allTeams.find((t) => t.id === seasonPassSourceTeamId) || null;
         const baseYear = Number(sourceTeam?.season) || 2026;
-        if (!seasonPassTargetYearState || Number(seasonPassTargetYearState) <= baseYear) {
+        if (sourceTeam && (!seasonPassTargetYearState || Number(seasonPassTargetYearState) <= baseYear)) {
           seasonPassTargetYearState = baseYear + 1;
         }
-        const targetYear = Number(seasonPassTargetYearState);
-        const playersInSource = sourceTeam ? getTeamPlayers(sourceTeam.id) : [];
+        const targetYear = sourceTeam ? Number(seasonPassTargetYearState) : '';
+        if (!sourceTeam) seasonPassReviewOpen = false;
+        const passPlan = sourceTeam ? getSeasonPassPlan(sourceTeam, targetYear) : null;
 
         submenuBody = `
           <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-6 space-y-5">
             ${subHeader('4 • Pase de Temporada (Categorías FMV)')}
             <p class="text-xs text-slate-400">
               Cada jugador recibe su categoría inmediata según su edad en la nueva temporada y tira del club (Sub-12, Sub-13, Sub-14, Sub-15, Sub-16, Sub-18, Sub-21, Mayores y Maxivoley; sin Sub-17), o puede marcarse como baja del club.
+              Ejemplo: un jugador de Sub-13 que cumple 14 años en la nueva temporada pasa a Sub-14 y mantiene su tira (VERDE); si no tiene fecha de nacimiento se le asigna la categoría siguiente a la actual.
             </p>
+
+            ${renderSeasonPassStepper(sourceTeam, targetYear, passPlan, seasonPassReviewOpen)}
+
+            ${renderLastSeasonPassCard(appState.lastSeasonPass)}
+
+            ${renderSeasonPassProgress(allTeams, sourceTeam, targetYear)}
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel Origen</label>
-                <select id="pass-source-team" onchange="appState.activeTeamId=this.value; const st=getTeamById(this.value); const by=Number(st?.season)||2026; if(Number(seasonPassTargetYearState)<=by){ seasonPassTargetYearState=by+1; } renderApp();"
+                <label for="pass-source-team" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Plantel Origen</label>
+                <select id="pass-source-team" onchange="selectSeasonPassSourceTeam(this.value)"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+                  <option value="" ${sourceTeam ? '' : 'selected'}>— Elegí un plantel —</option>
                   ${allTeams.map((t) => `<option value="${esc(t.id)}" ${sourceTeam?.id === t.id ? 'selected' : ''}>${esc(formatTeamLabel(t))}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nueva Temporada</label>
-                <input id="pass-target-year" type="number" value="${esc(targetYear)}"
-                  onchange="seasonPassTargetYearState=Number(this.value)||(baseYear+1); renderApp();"
+                <label for="pass-target-year" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nueva Temporada</label>
+                <input id="pass-target-year" type="number" value="${esc(targetYear)}" ${sourceTeam ? '' : 'disabled'}
+                  onchange="seasonPassTargetYearState=Number(this.value)||(${baseYear + 1}); seasonPassDecisions={}; seasonPassSelected={}; seasonPassReviewOpen=false; renderApp();"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
               </div>
               <div>
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre / Sigla Destino (Opcional)</label>
-                <input id="pass-custom-name" type="text" placeholder="${esc(sourceTeam?.name || 'Defensores de Banfield')}"
+                <label for="pass-custom-name" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Nombre / Sigla Destino (Opcional)</label>
+                <input id="pass-custom-name" type="text" value="${esc(seasonPassCustomName)}" placeholder="${esc(sourceTeam?.name || 'Defensores de Banfield')}" ${sourceTeam ? '' : 'disabled'}
+                  oninput="seasonPassCustomName=this.value;"
+                  onchange="seasonPassCustomName=this.value; if(seasonPassReviewOpen){ renderApp(); }"
                   onfocus="isTypingInForm = true;" onblur="isTypingInForm = false;"
                   class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white" />
+                <p class="text-[10px] text-slate-500 mt-1">Solo se usa si hay que crear planteles nuevos. Si lo dejás vacío se usa el nombre del plantel de origen (por ejemplo, ${esc(sourceTeam?.name || 'Defensores de Banfield')}).</p>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-950/80 border border-slate-800 px-4 py-3 text-xs">
-              <span class="font-bold text-slate-300">Acciones rápidas para ${playersInSource.length} jugador(es) de este plantel:</span>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="applyBulkSeasonPassSelection('SAME_LINE')"
-                  class="rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold px-3 py-1.5 text-[11px]">
-                  Mantener tira en categoría asignada
-                </button>
-                <button type="button" onclick="applyBulkSeasonPassSelection('LEAVE_ALL')"
-                  class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold px-3 py-1.5 text-[11px]">
-                  Marcar todos como Baja
-                </button>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              ${
-                playersInSource.length
-                  ? playersInSource
-                      .map((p) => {
-                        const sug = suggestCategoryForPlayer(p, sourceTeam, targetYear);
-                        const ageText = sug.ageInTargetSeason !== null ? `${sug.ageInTargetSeason} años en ${targetYear}` : 'Sin fecha nac.';
-                        const currentTeamNum = getPlayerNumberForTeam(p, sourceTeam?.id);
-                        return `
-                          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-xs">
-                            <div>
-                              <div class="font-extrabold text-white">#${esc(currentTeamNum || '-')} ${esc(p.name)}</div>
-                              <div class="text-[11px] text-slate-400">
-                                ${esc(ageText)} • Categoría FMV asignada: <strong class="text-emerald-300">${esc(sug.suggestedCat)}</strong> (Tira ${esc(sug.originLine)})
-                              </div>
-                            </div>
-                            <select id="pass-decision-${esc(p.id)}"
-                              class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">
-                              ${sug.immediateCategories
-                                .map((cat) =>
-                                  sug.clubLines
-                                    .map(
-                                      (ln) =>
-                                        `<option value="${cat}::${ln}" ${cat === sug.suggestedCat && ln === sug.originLine ? 'selected' : ''}>Pasar a ${cat} • Tira ${ln} (${targetYear})</option>`
-                                    )
-                                    .join('')
-                                )
-                                .join('')}
-                              <option value="LEAVE_CLUB">Baja del club (no pasa a ${targetYear})</option>
-                            </select>
-                          </div>
-                        `;
-                      })
-                      .join('')
-                  : `<div class="text-xs text-slate-400 py-4 text-center">Seleccioná un plantel con jugadores para realizar el pase.</div>`
-              }
-            </div>
-
-            <div class="flex justify-end">
-              <button type="button" onclick="executeSeasonPass(event)"
-                class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs shadow-lg">
-                Ejecutar Pase de Temporada ${esc(targetYear)}
-              </button>
-            </div>
+            ${
+              sourceTeam
+                ? `${renderSeasonPassList(sourceTeam, targetYear, passPlan)}
+                   ${seasonPassReviewOpen ? renderSeasonPassReview(sourceTeam, targetYear, passPlan) : renderSeasonPassStickyBar(passPlan, targetYear)}`
+                : `<div class="rounded-2xl bg-slate-950/80 border border-dashed border-slate-700 px-4 py-8 text-center text-xs text-slate-400">
+                    Elegí un plantel de origen para ver sus jugadores y preparar el pase de temporada.
+                  </div>`
+            }
           </div>
         `;
       }
